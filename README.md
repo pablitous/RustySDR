@@ -146,11 +146,14 @@ RustySDR solo se conecta mientras alguien escucha uno de estos modos. En DMR, si
 al canal que elijas con «Solo este». Las llamadas cifradas quedan en silencio. Sin codecserver el panel funciona igual, y en el audio se oye
 el zumbido de la señal.
 
-## Pagers: POCSAG
+## Pagers: POCSAG y FLEX
 
 En **POCSAG** el panel muestra los mensajes de pagers: la dirección del pager, el texto o los números, y la velocidad, que
 se detecta sola (512, 1200 o 2400). Las letras que no se pudieron leer salen como �. Los avisos sin mensaje se ven con el
 botón «Avisos».
+
+En **FLEX** es igual (1600, 3200 o 6400). Además se ve a qué pagers va cada mensaje de grupo, y los mensajes largos que
+llegan en partes se muestran enteros cuando llega la última.
 
 Los mensajes van sin cifrar y pueden traer datos personales, por ejemplo de hospitales o emergencias. En muchos países no
 se pueden divulgar: tenelo en cuenta si tu RustySDR está abierto a otras personas.

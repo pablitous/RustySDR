@@ -1,4 +1,4 @@
-//! Base de las señales digitales en FM, de 4 tonos (DMR, YSF) o de 2 (D-Star, POCSAG): del IQ a los símbolos, y búsqueda de los sincronismos por correlación.
+//! Base de las señales digitales en FM, de 4 tonos (DMR, YSF) o de 2 (D-Star, POCSAG, FLEX): del IQ a los símbolos, y búsqueda de los sincronismos por correlación.
 
 use rsdr_dsp::Complex32;
 use rsdr_dsp::fir::{ComplexFir, complex_bandpass};
@@ -106,6 +106,11 @@ impl Signal {
         }
     }
 
+    /// Cuánto atrasa el filtro (muestras).
+    pub fn delay(&self) -> f64 {
+        (self.taps.len() - 1) as f64 / 2.0
+    }
+
     pub fn push(&mut self, hz: &[f32]) {
         self.raw.extend_from_slice(hz);
         let n = self.taps.len();
@@ -190,6 +195,29 @@ impl Signal {
                 (self.value(t) > s.center) != s.inverted
             })
             .collect()
+    }
+
+    /// `count` símbolos desde `at`, en unidades del sincronismo y siguiendo el reloj del
+    /// transmisor, para tramas largas.
+    pub fn track(&self, s: &Sync, at: f64, count: usize) -> Vec<f32> {
+        let unit = if s.inverted { -s.unit } else { s.unit };
+        let read = |t: f64| (self.value(t) - s.center) / unit;
+        let mut out: Vec<f32> = Vec::with_capacity(count);
+        let mut t = at;
+        for _ in 0..count {
+            let v = read(t);
+            if let Some(&last) = out.last()
+                && (last > 0.0) != (v > 0.0)
+            {
+                // Entre dos símbolos opuestos, a mitad de camino la señal pasa por el promedio.
+                let expected = (last + v) / 2.0;
+                let late = (read(t - self.sps / 2.0) - expected) * v.signum();
+                t -= f64::from(late.clamp(-1.0, 1.0)) * 0.02 * self.sps;
+            }
+            out.push(v);
+            t += self.sps;
+        }
+        out
     }
 }
 

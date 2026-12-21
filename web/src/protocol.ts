@@ -12,7 +12,7 @@ export type ImageModeName = 'sstv' | 'sstvlsb' | 'sstvfm';
 /** Radio digital: da llamadas (quién habla y a quién). */
 export type CallModeName = 'dmr' | 'ysf' | 'dstar';
 /** Modos que dan mensajes sin estación. */
-export type PagerModeName = 'pocsag';
+export type PagerModeName = 'pocsag' | 'flex';
 export type DigitalMode = SpotMode | TextModeName | ImageModeName | CallModeName | PagerModeName;
 
 /** Una llamada de radio digital. */
@@ -147,7 +147,15 @@ export interface Decoded {
   aprs?: AprsInfo;
   ais?: AisInfo;
   /** Mensaje de pager; `callee` es la dirección. */
-  pager?: { kind: 'tone' | 'numeric' | 'text'; function: number; baud: number };
+  pager?: {
+    kind: 'tone' | 'numeric' | 'text' | 'binary';
+    /** Solo en POCSAG. */
+    function?: number;
+    /** Bits por segundo. */
+    baud: number;
+    /** A quiénes va un mensaje de grupo (FLEX). */
+    group?: string[];
+  };
 }
 
 /** Qué emite: barco clase A o B, estación base, ayuda a la navegación, emergencia, aeronave SAR. */

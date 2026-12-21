@@ -25,15 +25,15 @@ const MIN_MATCH: f32 = 0.85;
 /// Palabras seguidas ilegibles antes de dar el mensaje por terminado.
 const MAX_BAD: u32 = 2;
 /// Letra que no se pudo leer.
-const LOST: char = '\u{FFFD}';
+pub const LOST: char = '\u{FFFD}';
 
 /// Los 21 bits de datos con su corrección de errores y la paridad.
-fn encode(data: u32) -> u32 {
+pub fn encode(data: u32) -> u32 {
     cyclic(data, 0x769, 10)
 }
 
 /// Corrige hasta dos errores. `None` si tiene más.
-fn correct(word: u32) -> Option<u32> {
+pub fn correct(word: u32) -> Option<u32> {
     let syndrome = |w: u32| encode(w >> 11) ^ w;
     let s = syndrome(word);
     if s == 0 {
@@ -61,11 +61,13 @@ struct Page {
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
-enum Kind {
+pub enum Kind {
     /// Solo el aviso, sin mensaje.
     Tone,
     Numeric,
     Text,
+    /// Datos para un programa (FLEX).
+    Binary,
 }
 
 impl Page {

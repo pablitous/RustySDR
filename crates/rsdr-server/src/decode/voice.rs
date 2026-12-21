@@ -1,6 +1,6 @@
 //! Radio digital con voz: lo común a todos los protocolos. Un hilo por oyente baja el canal del
 //! IQ del receptor y se lo pasa al decodificador del protocolo, que entrega las llamadas; la voz
-//! comprimida va a codecserver (ver [`super::codec`]). También sirve a POCSAG, que solo trae mensajes.
+//! comprimida va a codecserver (ver [`super::codec`]). También sirve a POCSAG y FLEX, que solo traen mensajes.
 
 use super::codec::{AMBE_3600, AMBE2_2450, AMBE2_3600, Codec, Rate};
 use super::fsk::Discriminator;
@@ -101,7 +101,7 @@ impl VoiceDecoder {
         let codecserver = ctx
             .codecserver
             .clone()
-            .filter(|_| mode != DigitalMode::Pocsag);
+            .filter(|_| !matches!(mode, DigitalMode::Pocsag | DigitalMode::Flex));
         let has_voice = codecserver.is_some();
         let voice = VoiceOut::new(codecserver, usual, ctx.tx.clone());
         let (s, out) = (shared.clone(), ctx.tx.clone());
@@ -237,7 +237,7 @@ impl Channel {
     fn new(setup: (u64, u64, f64), mode: DigitalMode, make: Make) -> Self {
         let width = match mode {
             DigitalMode::Dstar => 4_000.0,
-            DigitalMode::Pocsag => 8_000.0,
+            DigitalMode::Pocsag | DigitalMode::Flex => 8_000.0,
             _ => 6_000.0,
         };
         let (center, rate, offset) = setup;

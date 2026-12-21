@@ -58,6 +58,7 @@ export const DIGITAL: Record<
   ysf: { label: 'YSF', panel: 'call', step: 2_500 },
   dstar: { label: 'D-Star', panel: 'call', step: 2_500 },
   pocsag: { label: 'POCSAG', panel: 'pager', step: 12_500 },
+  flex: { label: 'FLEX', panel: 'pager', step: 12_500 },
 };
 
 const ANALOG_LABELS: Record<AnalogMode, string> = {

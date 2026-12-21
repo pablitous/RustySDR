@@ -9,7 +9,7 @@
 //!   entregan texto corrido.
 //! - DMR, YSF y D-Star tampoco usan el audio: del IQ sacan quién habla y a quién. La voz la decodifica un
 //!   programa aparte, codecserver (ver [`codec`]).
-//! - POCSAG (mensajes de pagers) también sale del IQ.
+//! - POCSAG y FLEX (mensajes de pagers) también salen del IQ.
 //! - SSTV (sobre USB, LSB o FM) recibe imágenes, que se guardan en `images/`.
 //!
 //! Para sumar un modo: una variante en [`DigitalMode`], su fila en [`SPECS`] y su decodificador
@@ -24,6 +24,7 @@ pub mod cw;
 pub mod dmr;
 pub mod dstar;
 pub mod fec;
+pub mod flex;
 pub mod fsk;
 pub mod images;
 pub mod locator;
@@ -81,8 +82,9 @@ pub enum DigitalMode {
     Ysf,
     /// D-Star (GMSK de Icom).
     Dstar,
-    /// POCSAG: mensajes de pagers.
+    /// POCSAG y FLEX: mensajes de pagers.
     Pocsag,
+    Flex,
 }
 
 /// Lo que distingue a un modo, aparte de su decodificador.
@@ -98,7 +100,7 @@ struct Spec {
     interval_ms: u64,
 }
 
-const SPECS: [Spec; 19] = {
+const SPECS: [Spec; 20] = {
     use DigitalMode::*;
     const fn spec(
         mode: DigitalMode,
@@ -144,6 +146,7 @@ const SPECS: [Spec; 19] = {
         spec(Ysf, "ysf", "YSF", Mode::Nfm, (-6000, 6000), 0),
         spec(Dstar, "dstar", "D-Star", Mode::Nfm, (-4000, 4000), 0),
         spec(Pocsag, "pocsag", "POCSAG", Mode::Nfm, (-7500, 7500), 0),
+        spec(Flex, "flex", "FLEX", Mode::Nfm, (-7500, 7500), 0),
     ]
 };
 
@@ -213,6 +216,11 @@ impl DigitalMode {
                 ctx,
                 self,
                 |rate, freq| Box::new(pocsag::Pocsag::new(rate, freq)),
+            ))),
+            DigitalMode::Flex => Some(Box::new(voice::VoiceDecoder::spawn(
+                ctx,
+                self,
+                |rate, freq| Box::new(flex::Flex::new(rate, freq)),
             ))),
             DigitalMode::SstvUsb | DigitalMode::SstvLsb | DigitalMode::SstvFm => {
                 Some(Box::new(sstv::SstvDecoder::new(self, ctx)))
