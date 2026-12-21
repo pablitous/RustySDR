@@ -16,7 +16,7 @@ export const es = {
   },
   app: {
     hints:
-      'Clic para sintonizar · rueda o ←/→ para ajustar · Ctrl+rueda o rueda sobre el espectro: zoom · arrastrar: mover · M: silencio',
+      'Clic: sintonizar · rueda: frecuencia (sobre el espectro: filtro) · clic del medio: filtro normal · Ctrl+rueda: zoom · arrastrar: mover · M: silencio',
   },
   top: {
     outOfBand: (mhz: number) => `${mhz} MHz está fuera de la banda visible; elegí otro perfil.`,
@@ -37,7 +37,8 @@ export const es = {
     stop: 'Detener',
     listen: 'Escuchar',
     mode: 'Modo',
-    digitalModes: 'Modos digitales',
+    allModes: 'Todos los modos',
+    analog: 'Analógicos',
     digital: 'Digitales',
     decodesOver: (mode: string, over: string) => `Decodifica ${mode} sobre ${over}`,
     filterWidth: 'Ancho del filtro',
@@ -359,6 +360,31 @@ export const es = {
     wfAuto: 'Contraste automático de la cascada',
     wfAutoHint: 'Al elegir el perfil, la cascada se ajusta sola al ruido y las señales.',
   },
+  status: {
+    button: 'Estado',
+    title: 'Mostrar u ocultar las estadísticas de la conexión y del servidor',
+    label: 'Estado de la conexión y del servidor',
+    buffer: 'Buffer de audio',
+    output: 'Salida de audio',
+    stream: 'Flujo de audio',
+    network: 'Uso de red',
+    cpu: 'CPU del servidor',
+    clients: 'Clientes',
+  },
+  ruler: {
+    spectrum: 'Espectro',
+    spectrumTitle: 'Mostrar u ocultar el espectro. Sin él, el filtro se mueve desde la curva amarilla',
+    bands: 'Bandas',
+    bandsTitle: 'Mostrar u ocultar las bandas sobre la escala',
+    marks: 'Bookmarks',
+    marksTitle: 'Mostrar u ocultar los bookmarks: hacé clic en uno para sintonizarlo',
+    filterTitle: 'Filtro: arrastralo o usá la rueda para correrlo, o arrastrá un borde. Clic del medio: volver al normal',
+    notDecoded: (signal: string, mode: string) => `RustySDR no decodifica ${signal}: se escucha en ${mode}`,
+    tag: (tag: string) =>
+      ({ hamradio: ' · radioaficionados', broadcast: ' · radiodifusión', public: ' · uso libre', service: ' · servicios' })[
+        tag
+      ] ?? '',
+  },
   waterfall: {
     label: 'Cascada: hacé clic para sintonizar',
     zoom: 'Zoom de la cascada',
@@ -369,6 +395,8 @@ export const es = {
     autoTitle: 'Ajustar el contraste de la cascada al ruido y las señales visibles',
     auto: 'Contraste auto',
     noWebgl: 'Este navegador no soporta WebGL2',
+    dragFilter: 'Arrastrá para correr el filtro',
+    dragEdge: 'Arrastrá para mover este borde del filtro',
   },
   ais: {
     label: 'Barcos (AIS)',

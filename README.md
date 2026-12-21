@@ -60,6 +60,26 @@ incluido su upconverter para HF. Con `device = "auto"` usa el primero que encuen
 
 Si el RTL-SDR está en otra máquina, compartilo con `rtl_tcp` y usá `device = "rtl_tcp:IP:1234"`.
 
+## Filtro, bandas y bookmarks
+
+La **curva amarilla** sobre la escala es el filtro, con sus dos cortes en Hz. En USB, LSB, CW, AM, SAM y NFM se puede
+correr sin cambiar la frecuencia sintonizada, para esquivar una señal vecina:
+
+- arrastrando la curva (desde el medio se corre entera; desde un borde cambia solo ese lado), o
+- con la **rueda sobre el espectro** o la escala. Sobre la cascada, la rueda sigue cambiando la frecuencia.
+- El **clic del medio** vuelve al filtro normal del modo. **Ctrl+rueda** hace zoom.
+
+La casilla **Espectro** lo muestra u oculta (sin él, la cascada usa todo el alto y el filtro se mueve desde la curva).
+Las casillas **Bandas** y **Bookmarks** muestran u ocultan el plan de bandas y las frecuencias conocidas (amarillo:
+bookmarks; verde: modos digitales); un clic en una la sintoniza. Son los que trae OpenWebRX+
+([origen](crates/rsdr-server/data/openwebrxplus/README.md)), según la región ITU de la ubicación configurada.
+
+## Estado
+
+El botón **📊 Estado** muestra u oculta, abajo a la izquierda, las estadísticas de la conexión y del servidor: audio en
+espera, muestras reproducidas, tráfico de audio y total de este navegador, CPU del equipo (con temperatura en Linux) y
+oyentes conectados.
+
 ## Configuración desde la web
 
 Botón **⚙ Configuración** arriba a la derecha (o `http://localhost:8073/settings`). Ahí se elige el hardware

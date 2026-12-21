@@ -1,54 +1,235 @@
-# Configuración de RustySDR. Todo es opcional: sin este archivo arranca un receptor simulado.
+# Configuración de RustySDR. Todo es opcional: sin este archivo se usan estos mismos valores.
 # Cualquier valor se puede pisar con variables de entorno, por ejemplo:
 #   RSDR_SERVER__PORT=8080
 
 [server]
+bind = "0.0.0.0"
 port = 8073
-name = "Mi receptor"
-location = { lat = -34.6, lon = -58.4 }
-# fft_size = 4096       # puntos de la cascada
-# fft_fps = 25          # filas por segundo
-# legacy_protocol = true  # compatibilidad con clientes de OpenWebRX+ en /ws/
-# language = "es"        # idioma para quien entra por primera vez ("es" o "en"); sin valor, el del navegador
+name = "Receptor RustySDR"
+# location = { lat = -34.6, lon = -58.4 }  # ubica el receptor en el mapa y elige las bandas de tu región
+fft_size = 16384          # puntos de la cascada: más dan mejor detalle al hacer zoom y usan más red
+fft_fps = 25              # filas por segundo
+legacy_protocol = true    # compatibilidad con clientes de OpenWebRX+ en /ws/
+# language = "es"         # idioma para quien entra por primera vez ("es" o "en"); sin valor, el del navegador
 
 # Modos digitales y mapa. FT8, FT4 y WSPR usan los programas de WSJT-X (jt9 y wsprd):
 # la imagen de Docker los trae; en una PC, instalá WSJT-X y RustySDR los encuentra solo.
-# [decoders]
+[decoders]
 # wsjt_path = 'C:\WSJT\wsjtx'  # solo si WSJT-X está en otra carpeta
-# decoding_depth = 3              # 1 rápida, 3 encuentra más señales débiles
-# map_hours = 24                  # horas que queda cada estación en el mapa (spots.jsonl)
+decoding_depth = 3              # 1 rápida, 3 encuentra más señales débiles
+map_hours = 24                  # horas que queda cada estación en el mapa (spots.jsonl)
 
 [[receiver]]
 id = "rtl"
-name = "RTL-SDR V4"
+name = "RTL-SDR"
 # auto       = el primer RTL-SDR conectado; si no hay ninguno, un receptor simulado
 # rtlsdr     = el primer RTL-SDR (rtlsdr:1 = el segundo, rtlsdr:00000001 = por número de serie)
 # rtl_tcp:192.168.1.50:1234 = un RTL-SDR compartido con rtl_tcp en otra máquina
 # simulated  = señales de prueba, sin hardware
 device = "auto"
 # gain = 30.0             # dB; sin esta línea la ganancia es automática
-# ppm = 0                 # corrección del cristal
-# bias_tee = false        # alimentar un LNA o antena activa por el coaxial
+ppm = 0                   # corrección del cristal
+bias_tee = false          # alimentar un LNA o antena activa por el coaxial
 
-  [[receiver.profile]]
-  name = "FM comercial"
-  center = "98.0 MHz"
-  sample_rate = "2.4 MHz"
-  mode = "wfm"
+# Perfiles: los mismos que trae RustySDR. Si no ponés ninguno, se usan todos estos.
+[[receiver.profile]]
+name = "FM comercial"
+center = "98 MHz"
+sample_rate = "2.4 MHz"
+mode = "wfm"
+waterfall_auto = true
 
-  [[receiver.profile]]
-  name = "2 m"
-  center = "145.0 MHz"
-  mode = "nfm"
+[[receiver.profile]]
+name = "Onda media (AM)"
+center = "1.1 MHz"
+sample_rate = "1.024 MHz"
+mode = "am"
+tuning_step = 10000
+waterfall_auto = true
 
-  [[receiver.profile]]
-  name = "Banda aérea"
-  center = "123.0 MHz"
-  mode = "am"
+[[receiver.profile]]
+name = "Banda aérea"
+center = "119.5 MHz"
+sample_rate = "2.4 MHz"
+mode = "am"
+tuning_step = 25000
+waterfall_auto = true
 
-  # El V4 recibe HF directo (upconverter incluido): por ejemplo 40 m.
-  [[receiver.profile]]
-  name = "40 m"
-  center = "7.1 MHz"
-  sample_rate = "1.024 MHz"
-  mode = "lsb"
+[[receiver.profile]]
+name = "80 m"
+center = "3.75 MHz"
+sample_rate = "1.024 MHz"
+mode = "lsb"
+waterfall_auto = true
+
+[[receiver.profile]]
+name = "60 m"
+center = "5.36 MHz"
+sample_rate = "1.024 MHz"
+mode = "usb"
+waterfall_auto = true
+
+[[receiver.profile]]
+name = "40 m"
+center = "7.15 MHz"
+sample_rate = "1.024 MHz"
+mode = "lsb"
+waterfall_auto = true
+
+[[receiver.profile]]
+name = "30 m"
+center = "10.125 MHz"
+sample_rate = "1.024 MHz"
+mode = "cw"
+waterfall_auto = true
+
+[[receiver.profile]]
+name = "20 m"
+center = "14.175 MHz"
+sample_rate = "1.024 MHz"
+mode = "usb"
+waterfall_auto = true
+
+[[receiver.profile]]
+name = "17 m"
+center = "18.118 MHz"
+sample_rate = "1.024 MHz"
+mode = "usb"
+waterfall_auto = true
+
+[[receiver.profile]]
+name = "15 m"
+center = "21.225 MHz"
+sample_rate = "1.024 MHz"
+mode = "usb"
+waterfall_auto = true
+
+[[receiver.profile]]
+name = "12 m"
+center = "24.94 MHz"
+sample_rate = "1.024 MHz"
+mode = "usb"
+waterfall_auto = true
+
+[[receiver.profile]]
+name = "11 m (Banda Ciudadana)"
+center = "27.185 MHz"
+sample_rate = "1.024 MHz"
+mode = "am"
+start_freq = "27.185 MHz"
+tuning_step = 5000
+waterfall_auto = true
+
+[[receiver.profile]]
+name = "10 m"
+center = "28.5 MHz"
+sample_rate = "1.024 MHz"
+mode = "usb"
+waterfall_auto = true
+
+[[receiver.profile]]
+name = "FT8 80 m"
+center = "3.75 MHz"
+sample_rate = "1.024 MHz"
+mode = "ft8"
+start_freq = "3.573 MHz"
+waterfall_auto = true
+
+[[receiver.profile]]
+name = "FT8 40 m"
+center = "7.15 MHz"
+sample_rate = "1.024 MHz"
+mode = "ft8"
+start_freq = "7.074 MHz"
+waterfall_auto = true
+
+[[receiver.profile]]
+name = "FT8 20 m"
+center = "14.175 MHz"
+sample_rate = "1.024 MHz"
+mode = "ft8"
+start_freq = "14.074 MHz"
+gain = "auto"
+waterfall_auto = true
+
+[[receiver.profile]]
+name = "FT8 15 m"
+center = "21.225 MHz"
+sample_rate = "1.024 MHz"
+mode = "ft8"
+start_freq = "21.074 MHz"
+waterfall_auto = true
+
+[[receiver.profile]]
+name = "FT8 10 m"
+center = "28.5 MHz"
+sample_rate = "1.024 MHz"
+mode = "ft8"
+start_freq = "28.074 MHz"
+waterfall_auto = true
+
+[[receiver.profile]]
+name = "FT4 40 m"
+center = "7.15 MHz"
+sample_rate = "1.024 MHz"
+mode = "ft4"
+start_freq = "7.0475 MHz"
+waterfall_auto = true
+
+[[receiver.profile]]
+name = "FT4 20 m"
+center = "14.175 MHz"
+sample_rate = "1.024 MHz"
+mode = "ft4"
+start_freq = "14.08 MHz"
+waterfall_auto = true
+
+[[receiver.profile]]
+name = "WSPR 20 m"
+center = "14.175 MHz"
+sample_rate = "1.024 MHz"
+mode = "wspr"
+start_freq = "14.0956 MHz"
+waterfall_auto = true
+
+[[receiver.profile]]
+name = "2 m"
+center = "145 MHz"
+sample_rate = "2.4 MHz"
+mode = "nfm"
+tuning_step = 12500
+waterfall_auto = true
+
+[[receiver.profile]]
+name = "APRS 2 m"
+center = "145 MHz"
+sample_rate = "2.4 MHz"
+mode = "packet"
+start_freq = "144.93 MHz"
+tuning_step = 5000
+waterfall_auto = true
+
+[[receiver.profile]]
+name = "AIS (barcos)"
+center = "162 MHz"
+sample_rate = "2.4 MHz"
+mode = "ais"
+start_freq = "161.975 MHz"
+tuning_step = 25000
+waterfall_auto = true
+
+[[receiver.profile]]
+name = "70 cm"
+center = "435 MHz"
+sample_rate = "2.4 MHz"
+mode = "nfm"
+tuning_step = 12500
+waterfall_auto = true
+
+[[receiver.profile]]
+name = "LoRa APRS 70 cm"
+center = "434 MHz"
+sample_rate = "2.4 MHz"
+mode = "packet"
+start_freq = "433.775 MHz"
+waterfall_auto = true

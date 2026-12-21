@@ -1,9 +1,13 @@
 import { connection } from '../connection';
 import { audioPlayer } from '../audio';
 import { autoStep, useApp } from '../store';
-import { MODE_LABELS, STEPS, isDigital } from '../tuning';
+import { MODE_LABELS, STEPS, isDigital, scaleFilter } from '../tuning';
 import { formatShort } from '../format';
 import { useT } from '../i18n';
+import type { ModeInfo, ModeName } from '../protocol';
+
+/** Modos con botón propio; el resto se elige en la lista, que los tiene todos. */
+const QUICK_MODES: ModeName[] = ['am', 'sam', 'nfm', 'wfm', 'usb', 'lsb', 'cw', 'ft8', 'ais'];
 
 export function ControlPanel() {
   const t = useT();
@@ -29,11 +33,10 @@ export function ControlPanel() {
 
   const width = highCut - lowCut;
   const digital = isDigital(mode);
-  const changeWidth = (factor: number) => {
-    const center = (lowCut + highCut) / 2;
-    const half = Math.max(50, (width * factor) / 2);
-    connection.tune(tunedOffset, mode, Math.round(center - half), Math.round(center + half));
-  };
+  const changeWidth = (factor: number) => connection.setFilter(...scaleFilter(mode, lowCut, highCut, factor));
+
+  const describe = (m: ModeInfo) =>
+    m.kind === 'digital' ? t.controls.decodesOver(MODE_LABELS[m.name], m.underlying?.toUpperCase() ?? '') : undefined;
 
   return (
     <section className="controls" aria-label={t.controls.label}>
@@ -46,34 +49,45 @@ export function ControlPanel() {
         {audioOn ? `■ ${t.controls.stop}` : `▶ ${t.controls.listen}`}
       </button>
 
-      {(['analog', 'digital'] as const).map((kind) => (
-        <div
-          key={kind}
-          className={`group modes-${kind}`}
-          role="radiogroup"
-          aria-label={kind === 'analog' ? t.controls.mode : t.controls.digitalModes}
+      <div className="group" role="radiogroup" aria-label={t.controls.mode}>
+        {QUICK_MODES.map((name) => modes.find((m) => m.name === name))
+          .filter((m) => m !== undefined)
+          .map((m) => (
+            <button
+              key={m.name}
+              role="radio"
+              aria-checked={m.name === mode}
+              className={`chip ${m.name === mode ? 'active' : ''}`}
+              title={describe(m)}
+              onClick={() => connection.tune(tunedOffset, m.name)}
+            >
+              {MODE_LABELS[m.name]}
+            </button>
+          ))}
+        <select
+          className={`chip ${QUICK_MODES.includes(mode) ? '' : 'active'}`}
+          value={mode}
+          aria-label={t.controls.allModes}
+          title={t.controls.allModes}
+          onChange={(e) => {
+            connection.tune(tunedOffset, e.target.value as ModeName);
+            // Sin el foco, las flechas vuelven a mover la frecuencia.
+            e.target.blur();
+          }}
         >
-          {kind === 'digital' && modes.some((m) => m.kind === 'digital') && <span>{t.controls.digital}</span>}
-          {modes
-            .filter((m) => (m.kind ?? 'analog') === kind)
-            .map((m) => (
-              <button
-                key={m.name}
-                role="radio"
-                aria-checked={m.name === mode}
-                className={`chip ${m.name === mode ? 'active' : ''}`}
-                title={
-                  m.kind === 'digital'
-                    ? t.controls.decodesOver(MODE_LABELS[m.name], m.underlying?.toUpperCase() ?? '')
-                    : undefined
-                }
-                onClick={() => connection.tune(tunedOffset, m.name)}
-              >
-                {MODE_LABELS[m.name]}
-              </button>
-            ))}
-        </div>
-      ))}
+          {(['analog', 'digital'] as const).map((kind) => (
+            <optgroup key={kind} label={t.controls[kind]}>
+              {modes
+                .filter((m) => (m.kind ?? 'analog') === kind)
+                .map((m) => (
+                  <option key={m.name} value={m.name} title={describe(m)}>
+                    {MODE_LABELS[m.name]}
+                  </option>
+                ))}
+            </optgroup>
+          ))}
+        </select>
+      </div>
 
       <div className="group" aria-label={t.controls.filterWidth}>
         <button className="chip" onClick={() => changeWidth(0.8)} title={t.controls.narrower}>

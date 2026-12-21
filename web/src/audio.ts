@@ -1,6 +1,9 @@
 // Reproducción de audio: un AudioContext a la misma tasa que envía el servidor
 // (el navegador remuestrea a la placa de sonido) y un AudioWorklet con buffer anti-cortes.
 
+/** Audio acumulado como máximo, en segundos. */
+export const MAX_BUFFER_S = 0.6;
+
 const WORKLET = `
 class RsdrAudio extends AudioWorkletProcessor {
   constructor() {
@@ -9,8 +12,10 @@ class RsdrAudio extends AudioWorkletProcessor {
     this.offset = 0;
     this.buffered = 0;
     this.playing = false;
+    this.played = 0;
+    this.reported = 0;
     this.target = sampleRate * 0.15;   // 150 ms antes de empezar
-    this.max = sampleRate * 0.6;       // más de 600 ms acumulados: se descarta lo viejo
+    this.max = sampleRate * ${MAX_BUFFER_S};       // más de 600 ms acumulados: se descarta lo viejo
     this.port.onmessage = (e) => {
       if (e.data === 'flush') { this.queue = []; this.offset = 0; this.buffered = 0; this.playing = false; return; }
       this.queue.push(e.data);
@@ -23,6 +28,12 @@ class RsdrAudio extends AudioWorkletProcessor {
     };
   }
   process(_inputs, outputs) {
+    // Para el panel de estado, unas 4 veces por segundo.
+    if (currentTime - this.reported >= 0.25) {
+      this.reported = currentTime;
+      this.port.postMessage({ buffered: this.buffered / sampleRate, played: this.played });
+      this.played = 0;
+    }
     const out = outputs[0][0];
     if (!this.playing) {
       if (this.buffered < this.target) { out.fill(0); return true; }
@@ -36,6 +47,7 @@ class RsdrAudio extends AudioWorkletProcessor {
       i += n;
       this.offset += n;
       this.buffered -= n;
+      this.played += n;
       if (this.offset >= cur.length) { this.queue.shift(); this.offset = 0; }
     }
     if (i < out.length) { out.fill(0, i); this.playing = false; } // se vació: volver a llenar
@@ -54,6 +66,10 @@ export class AudioPlayer {
   private rate = 0;
   private volume = 0.8;
   private starting: Promise<void> | null = null;
+  /** Audio en espera, en segundos. */
+  buffered = 0;
+  /** Muestras reproducidas desde que se abrió la página (sin contar los silencios por falta de datos). */
+  played = 0;
 
   /** Debe llamarse desde un clic (política de reproducción automática de los navegadores). */
   async start(rate: number) {
@@ -73,6 +89,11 @@ export class AudioPlayer {
     workletUrl ??= URL.createObjectURL(new Blob([WORKLET], { type: 'application/javascript' }));
     await ctx.audioWorklet.addModule(workletUrl);
     const node = new AudioWorkletNode(ctx, 'rsdr-audio', { outputChannelCount: [1] });
+    node.port.onmessage = (e: MessageEvent<{ buffered: number; played: number }>) => {
+      if (this.node !== node) return;
+      this.buffered = e.data.buffered;
+      this.played += e.data.played;
+    };
     const gain = ctx.createGain();
     gain.gain.value = this.volume;
     node.connect(gain).connect(ctx.destination);
@@ -106,6 +127,7 @@ export class AudioPlayer {
     this.node = null;
     this.gain = null;
     this.rate = 0;
+    this.buffered = 0;
     if (ctx) await ctx.close();
   }
 }

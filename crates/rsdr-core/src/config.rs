@@ -211,7 +211,7 @@ impl Default for ServerConfig {
             port: 8073,
             name: "Receptor RustySDR".into(),
             location: None,
-            fft_size: 4096,
+            fft_size: 16384,
             fft_fps: 25,
             legacy_protocol: true,
             language: None,
@@ -277,7 +277,7 @@ fn spanish_profiles() -> Vec<Profile> {
             None,
             Some(10_000),
         ),
-        p("Banda aérea", 123 * M, wide, "am", None, Some(25_000)),
+        p("Banda aérea", 119_500 * K, wide, "am", None, Some(25_000)),
         // HF: bandas de radioaficionados
         p("80 m", 3_750 * K, narrow, "lsb", None, None),
         p("60 m", 5_360 * K, narrow, "usb", None, None),
@@ -299,14 +299,17 @@ fn spanish_profiles() -> Vec<Profile> {
         // HF: modos digitales (frecuencias del plan de banda de la Región 2)
         p("FT8 80 m", 3_750 * K, narrow, "ft8", Some(3_573 * K), None),
         p("FT8 40 m", 7_150 * K, narrow, "ft8", Some(7_074 * K), None),
-        p(
-            "FT8 20 m",
-            14_175 * K,
-            narrow,
-            "ft8",
-            Some(14_074 * K),
-            None,
-        ),
+        Profile {
+            gain: Some(Gain::Auto),
+            ..p(
+                "FT8 20 m",
+                14_175 * K,
+                narrow,
+                "ft8",
+                Some(14_074 * K),
+                None,
+            )
+        },
         p(
             "FT8 15 m",
             21_225 * K,
@@ -363,7 +366,7 @@ fn spanish_profiles() -> Vec<Profile> {
             "LoRa APRS 70 cm",
             434 * M,
             wide,
-            "nfm",
+            "packet",
             Some(433_775 * K),
             None,
         ),
@@ -611,14 +614,12 @@ mod tests {
         assert_eq!(c.receivers[0].profiles, default_profiles());
     }
 
+    /// Una instalación nueva, con o sin copiar el ejemplo, arranca igual.
     #[test]
-    fn example_config_parses() {
-        let c = Config::from_toml_str(include_str!("../../../config.example.toml")).unwrap();
-        assert_eq!(c.server.name, "Mi receptor");
-        let rtl = &c.receivers[0];
-        assert_eq!(rtl.profiles[0].center, Hz(98_000_000));
-        assert_eq!(rtl.profiles[0].mode, "wfm");
-        assert_eq!(rtl.profiles[1].sample_rate, Hz(2_400_000));
+    fn example_config_is_the_default() {
+        let example = Config::from_toml_str(include_str!("../../../config.example.toml")).unwrap();
+        assert_eq!(example, Config::from_toml_str("").unwrap());
+        assert_eq!(example.receivers[0].profiles.len(), 26);
     }
 
     #[test]

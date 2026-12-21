@@ -103,6 +103,15 @@ impl ComplexFir {
         Self { taps, buf }
     }
 
+    /// Cambia los coeficientes sin perder la historia, para mover el filtro sin cortes.
+    pub fn set_taps(&mut self, taps: Vec<Complex32>) {
+        if taps.len() == self.taps.len() {
+            self.taps = taps.into_iter().rev().collect();
+        } else {
+            *self = Self::new(taps);
+        }
+    }
+
     pub fn process_in_place(&mut self, data: &mut [Complex32]) {
         let n = self.taps.len();
         self.buf.extend_from_slice(data);

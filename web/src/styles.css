@@ -44,12 +44,14 @@ html, body, #root { height: 100%; margin: 0; background: var(--bg); color: var(-
 
 .banner { padding: 8px 16px; background: rgba(248, 113, 113, 0.12); color: var(--bad); font-size: 14px; }
 
-.main { flex: 1; display: grid; grid-template-rows: 24px minmax(0, 1fr); min-height: 0; }
-.scale { position: relative; border-bottom: 1px solid var(--line); font-size: 11px; color: var(--muted); overflow: hidden; }
-.tick { position: absolute; top: 4px; transform: translateX(-50%); white-space: nowrap; }
+.main { flex: 1; display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
+.scale { position: relative; height: 28px; border-bottom: 1px solid var(--line); font-size: 11px; color: var(--muted); overflow: hidden; }
+.tick { position: absolute; top: 2px; bottom: 0; transform: translateX(-50%); white-space: nowrap; }
 .tick::after {
-  content: ''; position: absolute; left: 50%; top: 15px; width: 1px; height: 5px; background: var(--muted);
+  content: ''; position: absolute; left: 50%; bottom: 0; width: 1px; height: 4px; background: var(--muted); opacity: 0.6;
 }
+.tick.mid::after { height: 7px; opacity: 0.8; }
+.tick.major::after { height: 10px; background: var(--text); opacity: 1; }
 
 .waterfall { position: relative; display: grid; grid-template-rows: 160px minmax(0, 1fr); min-height: 0; overflow: hidden; cursor: crosshair; }
 .spectrum-canvas, .waterfall-canvas { width: 100%; height: 100%; min-height: 0; display: block; }
@@ -98,6 +100,55 @@ html, body, #root { height: 100%; margin: 0; background: var(--bg); color: var(-
   background: rgba(250, 204, 21, 0.12); border-left: 1px solid rgba(250, 204, 21, 0.5);
   border-right: 1px solid rgba(250, 204, 21, 0.5);
 }
+.grip { position: absolute; inset: 0; pointer-events: auto; cursor: move; touch-action: none; }
+.grip.low, .grip.high { width: 10px; cursor: ew-resize; }
+.grip.low { left: -5px; right: auto; }
+.grip.high { left: auto; right: -5px; }
+.grip.low:hover, .grip.high:hover { background: rgba(250, 204, 21, 0.35); }
+
+/* --- Panel de estado --- */
+.main { position: relative; }
+.stats {
+  position: absolute; left: 8px; bottom: 8px; display: grid; grid-template-columns: repeat(3, 190px); gap: 4px;
+  max-width: calc(100% - 16px); pointer-events: none;
+}
+.stat {
+  position: relative; overflow: hidden; border-radius: 5px; padding: 3px 8px; text-align: center; white-space: nowrap;
+  font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; background: rgba(6, 50, 60, 0.9);
+}
+.stat span { position: relative; }
+.stat-fill { position: absolute; inset: 0 auto 0 0; background: #0e8f8f; transition: width 0.3s linear; }
+.stat.warn .stat-fill { background: #b91c1c; }
+@media (max-width: 640px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); right: 8px; } }
+
+/* --- Regla: bandas, bookmarks y curva del filtro --- */
+.ruler { position: relative; overflow: hidden; user-select: none; -webkit-user-select: none; }
+.bands { position: relative; height: 15px; overflow: hidden; }
+.band {
+  position: absolute; top: 0; height: 100%; overflow: hidden; white-space: nowrap; text-align: center;
+  font-size: 10px; line-height: 15px; font-weight: 600; color: #fff; background: #475569;
+}
+.band.hamradio { background: #15803d; }
+.band.broadcast { background: #1d4ed8; }
+.band.public { background: #a16207; }
+.band.service { background: #7e22ce; }
+.marks { position: relative; height: 38px; }
+.mark {
+  position: absolute; transform: translateX(-50%); height: 16px; padding: 0 5px; margin-bottom: 1px;
+  border: 1px solid #713f12; border-radius: 4px; background: #fde047; color: #1c1917;
+  font: inherit; font-size: 11px; line-height: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  cursor: pointer;
+}
+.mark.dial { background: #4ade80; border-color: #14532d; }
+.mark:hover, .mark:focus-visible { z-index: 2; max-width: none !important; outline: 2px solid #fff; }
+.filter-strip { height: 20px; overflow: hidden; touch-action: none; }
+.filter-strip svg { display: block; }
+.filter-strip .curve { fill: rgba(250, 204, 21, 0.2); stroke: var(--warn); stroke-width: 2; }
+.filter-strip .carrier { stroke: var(--warn); stroke-dasharray: 2 2; }
+.filter-strip text { fill: var(--warn); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.filter-strip rect { fill: transparent; }
+.filter-strip.movable [data-grip='shift'] { cursor: move; }
+.filter-strip.movable [data-grip='low'], .filter-strip.movable [data-grip='high'] { cursor: ew-resize; }
 
 .controls {
   display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px;
@@ -124,6 +175,7 @@ html, body, #root { height: 100%; margin: 0; background: var(--bg); color: var(-
 }
 
 /* --- Zoom de la cascada y silencio --- */
+.waterfall { user-select: none; -webkit-user-select: none; }
 .waterfall.zoomed { cursor: grab; }
 .waterfall.zoomed:active { cursor: grabbing; }
 .zoom-bar {
@@ -131,6 +183,10 @@ html, body, #root { height: 100%; margin: 0; background: var(--bg); color: var(-
   padding: 4px; border-radius: 10px; background: rgba(11, 15, 20, 0.75); border: 1px solid var(--line);
   backdrop-filter: blur(4px); cursor: default;
 }
+.waterfall.no-spectrum { grid-template-rows: minmax(0, 1fr); }
+.no-spectrum .passband { display: none; }
+.zoom-bar .check { display: flex; align-items: center; gap: 4px; padding: 0 4px; font-size: 13px; cursor: pointer; }
+.zoom-bar .check input { margin: 0; accent-color: var(--accent); cursor: pointer; }
 .zoom-bar .chip { padding: 3px 9px; }
 .zoom-value { min-width: 34px; text-align: center; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .mute { min-width: 38px; }
@@ -232,7 +288,6 @@ code { font-size: 12px; background: rgba(148, 163, 184, 0.12); padding: 1px 5px;
 .workspace { flex: 1; display: flex; min-height: 0; }
 .workspace .main { flex: 1; min-width: 0; }
 .controls .group.disabled { opacity: 0.5; }
-.modes-digital { padding-left: 12px; border-left: 1px solid var(--line); }
 
 .decoded {
   width: 440px; flex: none; display: flex; flex-direction: column; min-height: 0;

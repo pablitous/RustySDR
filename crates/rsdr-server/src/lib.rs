@@ -3,12 +3,14 @@
 mod admin;
 mod assets;
 pub mod auth;
+mod bandplan;
 pub mod decode;
 mod dsp;
 mod legacy;
 mod listener;
 pub mod persist;
 mod receiver;
+mod stats;
 mod ws;
 
 use axum::{Json, Router, extract::State, routing::get};
@@ -72,6 +74,7 @@ pub struct AppState {
     pub sessions: auth::Sessions,
     pub saved: Arc<persist::StateFile>,
     pub spots: Arc<decode::spots::SpotStore>,
+    cpu: Arc<stats::CpuSampler>,
     reload: tokio::sync::Mutex<()>,
 }
 
@@ -166,6 +169,7 @@ pub fn state(config: Config, config_path: PathBuf) -> anyhow::Result<AppState> {
         users,
         sessions,
         saved,
+        cpu: Arc::new(stats::CpuSampler::new()),
         reload: tokio::sync::Mutex::new(()),
     })
 }
@@ -174,6 +178,8 @@ pub fn router(state: Arc<AppState>) -> Router {
     let mut app = Router::new()
         .route("/api/v2/health", get(health))
         .route("/api/v2/status", get(status))
+        .route("/api/v2/stats", get(server_stats))
+        .route("/api/v2/bandplan", get(bandplan))
         .route("/status.json", get(legacy::status_json))
         .route("/api/v2/ws", get(ws::handler))
         .route("/api/v2/map/ws", get(ws::map_handler))
@@ -202,6 +208,32 @@ async fn status(State(state): State<Arc<AppState>>) -> Json<serde_json::Value> {
         "language": live.config.server.language,
         "listeners": receivers,
     }))
+}
+
+/// CPU del equipo y oyentes conectados, para el panel de estado.
+async fn server_stats(State(state): State<Arc<AppState>>) -> Json<serde_json::Value> {
+    let clients: usize = state.live().receivers.iter().map(|r| r.listeners()).sum();
+    let sampler = state.cpu.clone();
+    let cpu = tokio::task::spawn_blocking(move || sampler.sample())
+        .await
+        .ok();
+    Json(serde_json::json!({
+        "clients": clients,
+        "cpu_percent": cpu.map(|c| c.percent),
+        "cpu_temp_c": cpu.and_then(|c| c.temp_c),
+    }))
+}
+
+/// Bandas y bookmarks para la región donde está el receptor.
+async fn bandplan(State(state): State<Arc<AppState>>) -> Json<bandplan::Bandplan> {
+    let region = state
+        .live()
+        .config
+        .server
+        .location
+        .as_ref()
+        .map_or(0, |l| bandplan::itu_region(l.lat, l.lon));
+    Json(bandplan::load(region))
 }
 
 async fn shutdown_signal() {

@@ -10,6 +10,7 @@ import {
   FRAME_HEADER_LEN,
   FrameKind,
   PROTOCOL_VERSION,
+  type Bandplan,
   type ClientMessage,
   type ModeName,
   type ServerMessage,
@@ -22,6 +23,12 @@ class Connection {
   private rowListeners = new Set<RowListener>();
   private retry = 0;
   private audioRate = 12000;
+  /** Bytes recibidos por el WebSocket: en total y solo de audio. */
+  readonly received = { total: 0, audio: 0 };
+  // Cambios de filtro: se envían espaciados, y mientras duran manda lo que muestra la pantalla.
+  private filterSend: ReturnType<typeof setTimeout> | null = null;
+  private filterHold: ReturnType<typeof setTimeout> | null = null;
+  private heldFilter: { lowCut: number; highCut: number } | null = null;
 
   connect() {
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
@@ -38,8 +45,15 @@ class Connection {
       useApp.getState().set({ status: 'open', error: null });
     };
     ws.onmessage = (ev) => {
-      if (typeof ev.data === 'string') this.onText(JSON.parse(ev.data) as ServerMessage);
-      else this.onBinary(new Uint8Array(ev.data as ArrayBuffer));
+      if (typeof ev.data === 'string') {
+        this.received.total += ev.data.length;
+        this.onText(JSON.parse(ev.data) as ServerMessage);
+      } else {
+        const data = new Uint8Array(ev.data as ArrayBuffer);
+        this.received.total += data.length;
+        if (data[0] === FrameKind.Audio) this.received.audio += data.length;
+        this.onBinary(data);
+      }
     };
     ws.onclose = () => {
       useApp.getState().set({ status: 'closed', smeterDb: null });
@@ -62,9 +76,35 @@ class Connection {
   tune(offset: number, mode?: ModeName, lowCut?: number, highCut?: number) {
     const s = useApp.getState();
     const m = mode ?? s.mode;
+    if (m !== s.mode) this.releaseFilter();
     // Respuesta inmediata en pantalla; el servidor confirma con demod_state.
     s.set({ tunedOffset: offset, mode: m });
     this.send({ type: 'tune', offset_hz: Math.round(offset), mode: m, low_cut: lowCut, high_cut: highCut });
+  }
+
+  /** Mueve los bordes del filtro. Se puede llamar en cada movimiento de un arrastre. */
+  setFilter(lowCut: number, highCut: number) {
+    const s = useApp.getState();
+    if (lowCut === s.lowCut && highCut === s.highCut) return;
+    s.set({ lowCut, highCut });
+    this.filterSend ??= setTimeout(() => {
+      this.filterSend = null;
+      const { tunedOffset, mode, lowCut, highCut } = useApp.getState();
+      this.tune(tunedOffset, mode, lowCut, highCut);
+    }, 50);
+    // Las respuestas a pasos anteriores no deben hacer saltar el filtro hacia atrás.
+    if (this.filterHold) clearTimeout(this.filterHold);
+    this.filterHold = setTimeout(() => {
+      const held = this.heldFilter;
+      this.releaseFilter();
+      if (held) useApp.getState().set(held);
+    }, 500);
+  }
+
+  private releaseFilter() {
+    if (this.filterSend) clearTimeout(this.filterSend);
+    if (this.filterHold) clearTimeout(this.filterHold);
+    this.filterSend = this.filterHold = this.heldFilter = null;
   }
 
   setSquelch(db: number | null) {
@@ -84,12 +124,23 @@ class Connection {
     }
   }
 
+  /** Se pide en cada conexión: la región depende de la ubicación configurada. */
+  private async loadBandplan() {
+    try {
+      const r = await fetch('/api/v2/bandplan');
+      if (r.ok) useApp.getState().set({ bandplan: (await r.json()) as Bandplan });
+    } catch {
+      // Sin bandas ni bookmarks se puede escuchar igual.
+    }
+  }
+
   private onText(msg: ServerMessage) {
     const app = useApp.getState();
     switch (msg.type) {
       case 'welcome':
         app.set({ serverName: msg.name, version: msg.version, receivers: msg.receivers, modes: msg.modes });
         document.title = `${msg.name} · RustySDR`;
+        void this.loadBandplan();
         break;
       case 'receiver_state': {
         const { type: _t, ...rx } = msg;
@@ -98,15 +149,18 @@ class Connection {
         app.set(changed ? { rx, wfAuto: rx.waterfall_auto } : { rx });
         break;
       }
-      case 'demod_state':
+      case 'demod_state': {
+        const filter = { lowCut: msg.low_cut, highCut: msg.high_cut };
+        if (msg.mode !== app.mode) this.releaseFilter();
+        if (this.filterHold) this.heldFilter = filter;
         app.set({
           mode: msg.mode,
           tunedOffset: msg.offset_hz,
-          lowCut: msg.low_cut,
-          highCut: msg.high_cut,
           squelchDb: msg.squelch_db,
+          ...(this.filterHold ? {} : filter),
         });
         break;
+      }
       case 'audio_format':
         this.audioRate = msg.sample_rate;
         if (app.audioOn && audioPlayer.sampleRate !== msg.sample_rate) void audioPlayer.start(msg.sample_rate);

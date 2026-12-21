@@ -3,7 +3,8 @@ import { connection } from './connection';
 import { currentStep, useApp } from './store';
 import { TopBar } from './components/TopBar';
 import { Waterfall } from './components/Waterfall';
-import { FrequencyScale } from './components/FrequencyScale';
+import { Ruler } from './components/Ruler';
+import { StatusPanel } from './components/StatusPanel';
 import { ControlPanel } from './components/ControlPanel';
 import { isDigital, snapOffset } from './tuning';
 import { DecodedPanel } from './components/DecodedPanel';
@@ -55,8 +56,9 @@ export function App() {
       )}
       <div className={`workspace ${digital ? 'with-decoded' : ''}`}>
         <main className="main">
-          <FrequencyScale />
+          <Ruler />
           <Waterfall />
+          <StatusPanel />
         </main>
         <DecodedPanel />
       </div>

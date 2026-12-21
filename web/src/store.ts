@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { tuningStep } from './tuning';
-import type { Decoded, DigitalMode, ModeInfo, ModeName, ReceiverInfo, ReceiverState } from './protocol';
+import type { Bandplan, Decoded, DigitalMode, ModeInfo, ModeName, ReceiverInfo, ReceiverState } from './protocol';
 
 /** Mensajes decodificados que se guardan en pantalla. */
 export const MAX_DECODED = 500;
@@ -23,6 +23,14 @@ export interface AppStore {
   // Zoom de la cascada (1 = toda la banda) y centro de la vista (Hz respecto del centro)
   zoom: number;
   viewCenter: number;
+  /** Bandas y bookmarks de la región; `null` hasta que llegan. */
+  bandplan: Bandplan | null;
+  /** Qué partes se muestran (se recuerda en este navegador). */
+  showSpectrum: boolean;
+  showBands: boolean;
+  showMarks: boolean;
+  /** Panel de estado (estadísticas de la conexión y del servidor). */
+  showStatus: boolean;
   /** Contraste automático de la cascada. */
   wfAuto: boolean;
   // Audio
@@ -55,6 +63,11 @@ export const useApp = create<AppStore>((set) => ({
   squelchDb: null,
   zoom: 1,
   viewCenter: 0,
+  bandplan: null,
+  showSpectrum: localStorage.getItem('rustysdr.spectrum') !== 'off',
+  showBands: localStorage.getItem('rustysdr.bands') !== 'off',
+  showMarks: localStorage.getItem('rustysdr.marks') !== 'off',
+  showStatus: localStorage.getItem('rustysdr.status') === 'on',
   wfAuto: false,
   audioOn: false,
   volume: 0.8,
@@ -67,6 +80,16 @@ export const useApp = create<AppStore>((set) => ({
   error: null,
   set: (patch) => set(patch),
 }));
+
+/** Muestra u oculta el espectro, las bandas, los bookmarks o el estado, y lo recuerda en este navegador. */
+export function setVisible(patch: Partial<Pick<AppStore, 'showSpectrum' | 'showBands' | 'showMarks' | 'showStatus'>>) {
+  useApp.getState().set(patch);
+  const s = useApp.getState();
+  localStorage.setItem('rustysdr.spectrum', s.showSpectrum ? 'on' : 'off');
+  localStorage.setItem('rustysdr.bands', s.showBands ? 'on' : 'off');
+  localStorage.setItem('rustysdr.marks', s.showMarks ? 'on' : 'off');
+  localStorage.setItem('rustysdr.status', s.showStatus ? 'on' : 'off');
+}
 
 /** Paso de sintonía actual: el elegido a mano, el del perfil o el del modo. */
 export function currentStep(s: Pick<AppStore, 'mode' | 'rx' | 'receivers' | 'stepOverride'>): number {

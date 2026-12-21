@@ -38,6 +38,32 @@ export interface ModeInfo {
   underlying?: AnalogMode;
 }
 
+/** Respuesta de `/api/v2/stats`, para el panel de estado. */
+export interface ServerStats {
+  clients: number;
+  cpu_percent: number | null;
+  cpu_temp_c: number | null;
+}
+
+/** Respuesta de `/api/v2/bandplan`: bandas y bookmarks de la región del receptor. */
+export interface Bandplan {
+  region: number;
+  bands: { name: string; low_hz: number; high_hz: number; tag: string }[];
+  marks: BandplanMark[];
+}
+
+export interface BandplanMark {
+  name: string;
+  freq_hz: number;
+  /** Modo original; puede ser uno que RustySDR no decodifica. */
+  signal: string;
+  /** Modo con el que se sintoniza. */
+  mode: ModeName;
+  description?: string;
+  /** Frecuencia de trabajo de un modo digital en el plan de bandas. */
+  dial: boolean;
+}
+
 /** Un mensaje decodificado (FT8, FT4, WSPR). */
 export interface Decoded {
   mode: DigitalMode;

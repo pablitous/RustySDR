@@ -131,6 +131,8 @@ pub struct DemodChain {
     if_rate: f64,
     shifter: Shifter,
     decimator: Decimator,
+    /// Banda (Hz a cada lado) que el decimador deja pasar intacta.
+    protect: f64,
     channel: Option<ComplexFir>,
     bfo: Shifter,
     resampler: Resampler,
@@ -177,28 +179,31 @@ impl Pll {
     }
 }
 
+/// Banda que tiene que conservar el decimador para el filtro pedido.
+fn protect_hz(p: &DemodParams, if_rate: f64) -> f64 {
+    let edge = p.low_cut.unsigned_abs().max(p.high_cut.unsigned_abs());
+    (edge as f64 + 1000.0).min(if_rate * 0.45)
+}
+
+/// Coeficientes del filtro de canal. El largo depende solo del modo, no de los cortes.
+fn channel_taps(p: &DemodParams, if_rate: f64) -> Vec<Complex32> {
+    let (lo, hi) = (p.low_cut as f32, p.high_cut as f32);
+    // CW: el filtro se centra en el tono de 700 Hz que se escucha.
+    let (lo, hi, transition) = if p.mode == Mode::Cw {
+        (lo + 700.0, hi + 700.0, 100.0)
+    } else {
+        (lo, hi, 300.0)
+    };
+    complex_bandpass(if_rate as f32, lo, hi, transition)
+}
+
 impl DemodChain {
     pub fn new(in_rate: f64, params: DemodParams) -> Self {
         let mode = params.mode;
         let decim = smooth_decimation((in_rate / mode.if_min()).floor() as usize);
         let if_rate = in_rate / decim as f64;
-        let protect = (params
-            .low_cut
-            .unsigned_abs()
-            .max(params.high_cut.unsigned_abs()) as f64
-            + 1000.0)
-            .min(if_rate * 0.45);
-        let channel = (mode != Mode::Wfm).then(|| {
-            let (lo, hi) = (params.low_cut as f32, params.high_cut as f32);
-            let transition = if mode == Mode::Cw { 100.0 } else { 300.0 };
-            let (lo, hi) = if mode == Mode::Cw {
-                (lo + 700.0, hi + 700.0)
-            } else {
-                (lo, hi)
-            };
-            // CW: el filtro se centra en el tono de 700 Hz que se escucha.
-            ComplexFir::new(complex_bandpass(if_rate as f32, lo, hi, transition))
-        });
+        let protect = protect_hz(&params, if_rate);
+        let channel = (mode != Mode::Wfm).then(|| ComplexFir::new(channel_taps(&params, if_rate)));
         let bfo = Shifter::new(if_rate, if mode == Mode::Cw { 700.0 } else { 0.0 });
         let audio_rate = mode.audio_rate() as f64;
         let resampler = Resampler::new(if_rate, audio_rate, mode.audio_cutoff());
@@ -213,6 +218,7 @@ impl DemodChain {
             in_rate,
             shifter: Shifter::new(in_rate, -params.offset_hz),
             decimator: Decimator::new(in_rate, decim, protect),
+            protect,
             channel,
             bfo,
             resampler,
@@ -248,19 +254,31 @@ impl DemodChain {
         self.level
     }
 
-    /// Aplica nuevos parámetros. Cambiar solo la frecuencia o el squelch es instantáneo;
-    /// cambiar modo o filtro reconstruye la cadena.
+    /// Aplica nuevos parámetros. Cambiar la frecuencia, el squelch o el filtro no corta el audio
+    /// ni reinicia el AGC; cambiar el modo (o el filtro en WFM) reconstruye la cadena.
     pub fn update(&mut self, p: DemodParams) {
-        if p.mode == self.params.mode
-            && p.low_cut == self.params.low_cut
-            && p.high_cut == self.params.high_cut
-            && p.wfm_deemphasis_us == self.params.wfm_deemphasis_us
+        let filter_changed = p.low_cut != self.params.low_cut || p.high_cut != self.params.high_cut;
+        if p.mode != self.params.mode
+            || p.wfm_deemphasis_us != self.params.wfm_deemphasis_us
+            || (filter_changed && self.channel.is_none())
         {
-            self.shifter.set(self.in_rate, -p.offset_hz);
-            self.params = p;
-        } else {
             *self = DemodChain::new(self.in_rate, p);
+            return;
         }
+        if filter_changed {
+            let need = protect_hz(&p, self.if_rate);
+            if need > self.protect {
+                // Con margen, para no rehacer el decimador en cada paso de un arrastre.
+                self.protect = (need + 1000.0).min(self.if_rate * 0.45);
+                let decim = (self.in_rate / self.if_rate).round() as usize;
+                self.decimator = Decimator::new(self.in_rate, decim, self.protect);
+            }
+            if let Some(ch) = &mut self.channel {
+                ch.set_taps(channel_taps(&p, self.if_rate));
+            }
+        }
+        self.shifter.set(self.in_rate, -p.offset_hz);
+        self.params = p;
     }
 
     /// Procesa IQ a la tasa del receptor y agrega audio (−1..1) a `out`.
@@ -467,6 +485,42 @@ mod tests {
             lsb_chain.level_db() < usb_chain.level_db() - 40.0,
             "LSB debería rechazar el tono"
         );
+    }
+
+    #[test]
+    fn shifting_the_filter_is_seamless_and_selective() {
+        // Tono 1500 Hz por debajo de la portadora, en LSB.
+        let sig = signal(198_500.0, 1.0, |_| Complex32::new(0.01, 0.0));
+        let mut p = DemodParams::new(Mode::Lsb);
+        p.offset_hz = 200_000.0;
+        let mut chain = DemodChain::new(RATE, p.clone());
+        let mut out = Vec::new();
+        for (i, block) in sig.chunks(24_000).enumerate() {
+            // A mitad de camino se corre el filtro 200 Hz por bloque; el tono sigue adentro.
+            if (50..55).contains(&i) {
+                p.low_cut -= 200;
+                p.high_cut -= 200;
+                chain.update(p.clone());
+            }
+            chain.process(block, &mut out);
+        }
+        // Ni cortes ni saltos de volumen: cada ventana de 10 ms mantiene su pico.
+        let peak = |w: &[f32]| w.iter().fold(0.0f32, |m, x| m.max(x.abs()));
+        let steady = peak(&out[5_000..5_800]);
+        for w in out[5_800..].chunks_exact(120) {
+            let r = peak(w) / steady;
+            assert!((0.8..1.2).contains(&r), "salto de nivel: {r}");
+        }
+        assert!((dominant_hz(&out[8_000..], 12_000.0) - 1500.0).abs() < 30.0);
+
+        // Corrido más allá del tono, lo rechaza.
+        let before = chain.level_db();
+        (p.low_cut, p.high_cut) = (-4_700, -2_300);
+        chain.update(p);
+        for block in sig.chunks(24_000) {
+            chain.process(block, &mut out);
+        }
+        assert!(chain.level_db() < before - 40.0, "{}", chain.level_db());
     }
 
     #[test]

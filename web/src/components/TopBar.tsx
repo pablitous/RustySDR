@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { connection } from '../connection';
 import { formatMHz } from '../format';
-import { useApp } from '../store';
+import { setVisible, useApp } from '../store';
 import { MODE_LABELS } from '../tuning';
 import { SMeter } from './SMeter';
 import { LangSelect } from './LangSelect';
@@ -14,6 +14,7 @@ export function TopBar() {
   const status = useApp((s) => s.status);
   const tunedOffset = useApp((s) => s.tunedOffset);
   const mode = useApp((s) => s.mode);
+  const showStatus = useApp((s) => s.showStatus);
   const t = useT();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
@@ -98,6 +99,14 @@ export function TopBar() {
             ? t.top.connecting
             : t.top.disconnected}
       </span>
+      <button
+        className={`chip ${showStatus ? 'active' : ''}`}
+        aria-pressed={showStatus}
+        onClick={() => setVisible({ showStatus: !showStatus })}
+        title={t.status.title}
+      >
+        📊 {t.status.button}
+      </button>
       <a className="chip settings-link" href="/map" target="rustysdr-map" title={t.top.mapTitle}>
         🗺 {t.common.map}
       </a>

@@ -17,7 +17,8 @@ export const en: Dict = {
     ago: (s: string) => `${s} ago`,
   },
   app: {
-    hints: 'Click to tune · wheel or ←/→ to adjust · Ctrl+wheel or wheel over the spectrum: zoom · drag: pan · M: mute',
+    hints:
+      'Click: tune · wheel: frequency (over the spectrum: filter) · middle click: normal filter · Ctrl+wheel: zoom · drag: pan · M: mute',
   },
   top: {
     outOfBand: (mhz: number) => `${mhz} MHz is outside the visible band; pick another profile.`,
@@ -38,7 +39,8 @@ export const en: Dict = {
     stop: 'Stop',
     listen: 'Listen',
     mode: 'Mode',
-    digitalModes: 'Digital modes',
+    allModes: 'All modes',
+    analog: 'Analog',
     digital: 'Digital',
     decodesOver: (mode: string, over: string) => `Decodes ${mode} over ${over}`,
     filterWidth: 'Filter width',
@@ -358,6 +360,30 @@ export const en: Dict = {
     wfAuto: 'Automatic waterfall contrast',
     wfAutoHint: 'When the profile is picked, the waterfall adjusts itself to the noise and signals.',
   },
+  status: {
+    button: 'Status',
+    title: 'Show or hide the connection and server statistics',
+    label: 'Connection and server status',
+    buffer: 'Audio buffer',
+    output: 'Audio output',
+    stream: 'Audio stream',
+    network: 'Network usage',
+    cpu: 'Server CPU',
+    clients: 'Clients',
+  },
+  ruler: {
+    spectrum: 'Spectrum',
+    spectrumTitle: 'Show or hide the spectrum. Without it, move the filter from the yellow curve',
+    bands: 'Bands',
+    bandsTitle: 'Show or hide the bands above the scale',
+    marks: 'Bookmarks',
+    marksTitle: 'Show or hide the bookmarks: click one to tune to it',
+    filterTitle: 'Filter: drag it or use the wheel to move it, or drag one edge. Middle click: back to normal',
+    notDecoded: (signal: string, mode: string) => `RustySDR does not decode ${signal}: you hear it in ${mode}`,
+    tag: (tag: string) =>
+      ({ hamradio: ' · amateur radio', broadcast: ' · broadcast', public: ' · public use', service: ' · services' })[tag] ??
+      '',
+  },
   waterfall: {
     label: 'Waterfall: click to tune',
     zoom: 'Waterfall zoom',
@@ -368,6 +394,8 @@ export const en: Dict = {
     autoTitle: 'Fit the waterfall contrast to the visible noise and signals',
     auto: 'Auto contrast',
     noWebgl: 'This browser does not support WebGL2',
+    dragFilter: 'Drag to move the filter',
+    dragEdge: 'Drag to move this edge of the filter',
   },
   ais: {
     label: 'Ships (AIS)',

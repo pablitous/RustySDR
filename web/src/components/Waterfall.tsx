@@ -1,30 +1,49 @@
 import { useEffect, useRef } from 'react';
 import { connection } from '../connection';
-import { currentStep, useApp } from '../store';
+import { currentStep, setVisible, useApp } from '../store';
 import { WaterfallGl } from '../waterfallGl';
 import { buildPalette, paletteCss } from '../palette';
-import { maxZoom, snapOffset, viewRange } from '../tuning';
+import { canShiftFilter, maxZoom, snapOffset, viewRange } from '../tuning';
+import { dragFilter, nudgeFilter, resetFilter, type Grip } from '../filter';
+import { useWidth } from '../useWidth';
+import { zoomAround, zoomAt } from '../zoom';
 import { useT } from '../i18n';
 
-/** Espectro (arriba) y cascada (abajo). Clic para sintonizar, rueda para ajustar,
- *  Ctrl+rueda (o rueda sobre el espectro) para hacer zoom y arrastrar para moverse. */
+/** Ancho mínimo en pantalla (px) para poder agarrar el filtro; con menos hay que acercar el zoom. */
+const MIN_GRIP_PX = 24;
+
+/** Espectro (arriba) y cascada (abajo). Clic para sintonizar, Ctrl+rueda para hacer zoom y
+ *  arrastrar para moverse. La rueda ajusta la frecuencia sobre la cascada y corre el filtro
+ *  sobre el espectro, donde también se lo puede arrastrar; el clic del medio lo restablece. */
 export function Waterfall() {
   const glCanvas = useRef<HTMLCanvasElement>(null);
   const specCanvas = useRef<HTMLCanvasElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const rx = useApp((s) => s.rx);
   const tunedOffset = useApp((s) => s.tunedOffset);
+  const mode = useApp((s) => s.mode);
   const lowCut = useApp((s) => s.lowCut);
   const highCut = useApp((s) => s.highCut);
   const zoom = useApp((s) => s.zoom);
   const wfAuto = useApp((s) => s.wfAuto);
+  const showSpectrum = useApp((s) => s.showSpectrum);
+  const showBands = useApp((s) => s.showBands);
+  const showMarks = useApp((s) => s.showMarks);
   const viewCenter = useApp((s) => s.viewCenter);
   const set = useApp((s) => s.set);
   const t = useT();
   const rxKey = rx ? `${rx.receiver}/${rx.profile}/${rx.fft_size}` : '';
   // Vista actual en fracciones de la banda, para el dibujo (fuera de React).
   const viewRef = useRef({ start: 0, span: 1 });
-  const drag = useRef<{ x: number; center: number; moved: boolean } | null>(null);
+  const drag = useRef<{
+    x: number;
+    center: number;
+    moved: boolean;
+    grip: Grip | null;
+    low: number;
+    high: number;
+  } | null>(null);
+  const boxWidth = useWidth(box);
 
   const view = rx ? viewRange(rx.sample_rate, zoom, viewCenter) : { lo: 0, span: 1, center: 0 };
   if (rx) viewRef.current = { start: view.lo / rx.sample_rate + 0.5, span: view.span / rx.sample_rate };
@@ -91,7 +110,7 @@ export function Waterfall() {
     if (s.tunedOffset < v.lo || s.tunedOffset > v.lo + v.span) s.set({ viewCenter: s.tunedOffset });
   }, [tunedOffset]);
 
-  // Rueda: sintonía fina, o zoom con Ctrl o sobre el espectro (listener no pasivo para cancelar el scroll).
+  // Rueda: sintonía sobre la cascada, filtro sobre el espectro, zoom con Ctrl (listener no pasivo para cancelar el scroll).
   useEffect(() => {
     const el = box.current;
     if (!el) return;
@@ -101,11 +120,13 @@ export function Waterfall() {
       ev.preventDefault();
       const r = el.getBoundingClientRect();
       const overSpectrum = ev.clientY - r.top < (specCanvas.current?.clientHeight ?? 0);
-      if (ev.ctrlKey || overSpectrum) {
-        const frac = (ev.clientX - r.left) / r.width;
-        zoomAt(ev.deltaY < 0 ? 2 : 0.5, frac);
+      if (ev.ctrlKey) {
+        zoomAt(ev.deltaY < 0 ? 2 : 0.5, (ev.clientX - r.left) / r.width);
         return;
       }
+      if (!ev.deltaY) return;
+      // En los modos con filtro fijo (WFM, digitales) la rueda sintoniza también sobre el espectro.
+      if (overSpectrum && nudgeFilter(ev.deltaY < 0 ? 1 : -1)) return;
       const step = currentStep(s) * (ev.shiftKey ? 10 : 1);
       const next = snapOffset(s.rx.center_hz, s.tunedOffset + (ev.deltaY < 0 ? step : -step), step);
       if (Math.abs(next) <= s.rx.sample_rate / 2) connection.tune(next);
@@ -121,16 +142,23 @@ export function Waterfall() {
 
   const onPointerDown = (ev: React.PointerEvent<HTMLDivElement>) => {
     if (ev.button !== 0 || (ev.target as HTMLElement).closest('.zoom-bar')) return;
-    drag.current = { x: ev.clientX, center: view.center, moved: false };
+    // Con texto seleccionado, el navegador cortaría el arrastre para mover esa selección.
+    window.getSelection()?.removeAllRanges();
+    const grip = ((ev.target as HTMLElement).dataset.grip as Grip | undefined) ?? null;
+    drag.current = { x: ev.clientX, center: view.center, moved: false, grip, low: lowCut, high: highCut };
     ev.currentTarget.setPointerCapture(ev.pointerId);
   };
   const onPointerMove = (ev: React.PointerEvent<HTMLDivElement>) => {
     const d = drag.current;
-    if (!d || !rx || zoom === 1) return;
+    if (!d || !rx || (zoom === 1 && !d.grip)) return;
     const dx = ev.clientX - d.x;
     if (!d.moved && Math.abs(dx) < 4) return;
     d.moved = true;
     const w = box.current!.clientWidth;
+    if (d.grip) {
+      dragFilter(d.grip, d.low, d.high, (dx / w) * view.span);
+      return;
+    }
     set({ viewCenter: viewRange(rx.sample_rate, zoom, d.center - (dx / w) * view.span).center });
   };
   const onPointerUp = (ev: React.PointerEvent<HTMLDivElement>) => {
@@ -143,12 +171,19 @@ export function Waterfall() {
   const pos = (hz: number) => ((hz - view.lo) / view.span) * 100;
   const left = pos(tunedOffset + lowCut);
   const right = pos(tunedOffset + highCut);
+  const grips = canShiftFilter(mode) && ((right - left) / 100) * boxWidth >= MIN_GRIP_PX;
   const max = rx ? maxZoom(rx.fft_size) : 1;
 
   return (
     <div
       ref={box}
-      className={`waterfall ${zoom > 1 ? 'zoomed' : ''}`}
+      className={`waterfall ${zoom > 1 ? 'zoomed' : ''} ${showSpectrum ? '' : 'no-spectrum'}`}
+      onMouseDown={(ev) => {
+        // Clic del medio: filtro normal (y sin el desplazamiento automático del navegador).
+        if (ev.button !== 1) return;
+        ev.preventDefault();
+        resetFilter();
+      }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
@@ -156,9 +191,17 @@ export function Waterfall() {
       role="application"
       aria-label={t.waterfall.label}
     >
-      <canvas ref={specCanvas} className="spectrum-canvas" />
+      {showSpectrum && <canvas ref={specCanvas} className="spectrum-canvas" />}
       <canvas ref={glCanvas} className="waterfall-canvas" />
-      <div className="passband" style={{ left: `${left}%`, width: `${Math.max(0.15, right - left)}%` }} />
+      <div className="passband" style={{ left: `${left}%`, width: `${Math.max(0.15, right - left)}%` }}>
+        {grips && (
+          <>
+            <div className="grip" data-grip="shift" title={t.waterfall.dragFilter} />
+            <div className="grip low" data-grip="low" title={t.waterfall.dragEdge} />
+            <div className="grip high" data-grip="high" title={t.waterfall.dragEdge} />
+          </>
+        )}
+      </div>
       <div className="tune-marker" style={{ left: `${pos(tunedOffset)}%` }} />
       <div className="zoom-bar" role="group" aria-label={t.waterfall.zoom}>
         <button className="chip" onClick={() => zoomAround(0.5)} disabled={zoom <= 1} title={t.waterfall.zoomOut}>
@@ -184,6 +227,18 @@ export function Waterfall() {
         >
           {t.waterfall.auto}
         </button>
+        <label className="check" title={t.ruler.spectrumTitle}>
+          <input type="checkbox" checked={showSpectrum} onChange={(e) => setVisible({ showSpectrum: e.target.checked })} />
+          {t.ruler.spectrum}
+        </label>
+        <label className="check" title={t.ruler.bandsTitle}>
+          <input type="checkbox" checked={showBands} onChange={(e) => setVisible({ showBands: e.target.checked })} />
+          {t.ruler.bands}
+        </label>
+        <label className="check" title={t.ruler.marksTitle}>
+          <input type="checkbox" checked={showMarks} onChange={(e) => setVisible({ showMarks: e.target.checked })} />
+          {t.ruler.marks}
+        </label>
       </div>
     </div>
   );
@@ -208,27 +263,6 @@ function levelsOf(row: Uint8Array, hist: Uint32Array, start: number, span: numbe
     }
   }
   return [floor, peak];
-}
-
-/** Zoom manteniendo fijo el punto bajo el cursor (`frac` = posición 0..1 en pantalla). */
-function zoomAt(factor: number, frac: number) {
-  const s = useApp.getState();
-  if (!s.rx) return;
-  const next = Math.max(1, Math.min(maxZoom(s.rx.fft_size), s.zoom * factor));
-  if (next === s.zoom) return;
-  const v = viewRange(s.rx.sample_rate, s.zoom, s.viewCenter);
-  const anchor = v.lo + frac * v.span;
-  const span = s.rx.sample_rate / next;
-  const center = anchor - (frac - 0.5) * span;
-  s.set({ zoom: next, viewCenter: viewRange(s.rx.sample_rate, next, center).center });
-}
-
-/** Zoom centrado en la frecuencia sintonizada (botones + y −). */
-function zoomAround(factor: number) {
-  const s = useApp.getState();
-  if (!s.rx) return;
-  const next = Math.max(1, Math.min(maxZoom(s.rx.fft_size), s.zoom * factor));
-  s.set({ zoom: next, viewCenter: viewRange(s.rx.sample_rate, next, s.tunedOffset).center });
 }
 
 /** Dibuja el espectro de la última fila: máximo por píxel y una línea de picos que decae. */
