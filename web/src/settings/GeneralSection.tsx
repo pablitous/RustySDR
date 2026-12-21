@@ -122,6 +122,32 @@ export function GeneralSection({
             onChange={(e) => update((c) => void (c.decoders.wsjt_path = e.target.value.trim() || null))}
           />
         </Field>
+        <p>
+          {g.sensorsIntro1}{' '}
+          <a href="https://github.com/merbanan/rtl_433/releases" target="_blank" rel="noreferrer">
+            rtl_433
+          </a>
+          . {g.sensorsIntro2}
+        </p>
+        <div className="wsjt-status">
+          <span className={wsjt?.rtl_433 ? 'ok' : 'bad'}>
+            {wsjt?.rtl_433 ? `✓ rtl_433: ${wsjt.rtl_433}` : `✗ ${g.rtl433Missing}`}
+          </span>
+        </div>
+        <Field
+          label={g.rtl433Path}
+          hint={
+            <>
+              {g.wsjtPathHint1} <code>C:\rtl_433</code>. {g.wsjtPathHint2}
+            </>
+          }
+        >
+          <input
+            value={d.rtl_433_path ?? ''}
+            placeholder={g.automatic}
+            onChange={(e) => update((c) => void (c.decoders.rtl_433_path = e.target.value.trim() || null))}
+          />
+        </Field>
         <Field
           label={g.codecserver}
           hint={

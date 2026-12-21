@@ -50,10 +50,18 @@ impl Live {
             .map(|r| ReceiverHandle::start(r.clone(), &config.server, saved.clone()))
             .collect::<anyhow::Result<Vec<_>>>()?;
         let d = &config.decoders;
-        let tools = decode::wsjt::Tools::find(d.wsjt_path.as_deref(), d.decoding_depth);
+        let tools = decode::wsjt::Tools::find(
+            d.wsjt_path.as_deref(),
+            d.rtl_433_path.as_deref(),
+            d.decoding_depth,
+        );
         match (&tools.jt9, &tools.wsprd) {
             (Some(j), Some(w)) => tracing::info!("WSJT-X: {} y {}", j.display(), w.display()),
             _ => tracing::info!("WSJT-X no encontrado: FT8, FT4 y WSPR no se decodifican"),
+        }
+        match &tools.rtl_433 {
+            Some(p) => tracing::info!("rtl_433: {}", p.display()),
+            None => tracing::info!("rtl_433 no encontrado: los sensores (ISM) no se decodifican"),
         }
         spots.set_hours(d.map_hours);
         Ok(Self {

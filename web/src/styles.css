@@ -506,3 +506,5 @@ select.chip { padding: 5px 8px; }
   .profile-extras { min-width: 0; }
   .savebar .path { flex: 1 1 100%; overflow-wrap: anywhere; }
 }
+.aprs-text.acars { font-family: ui-monospace, 'Cascadia Mono', Menlo, monospace; font-size: 12px; }
+.badge.alert { background: #dc2626; color: #fff; }

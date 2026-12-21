@@ -8,7 +8,7 @@ import { MODE_LABELS } from '../tuning';
 
 const when = (ms: number) => new Date(ms).toISOString().slice(0, 16).replace('T', ' ');
 
-/** SSTV: la imagen que está llegando y, abajo, las recibidas. */
+/** SSTV y fax: la imagen que está llegando y, abajo, las recibidas. */
 export function ImagePanel() {
   const mode = useApp((s) => s.mode) as DigitalMode;
   const live = useApp((s) => s.image);
@@ -51,12 +51,17 @@ export function ImagePanel() {
               {live.done ? (
                 live.saved ? t.images.saved : t.images.tooShort
               ) : (
-                <b>{t.images.receiving(Math.round((100 * live.rows) / live.height))}</b>
+                <b>
+                  {live.height
+                    ? t.images.receiving(Math.round((100 * live.rows) / live.height))
+                    : // En vivo llega un renglón de cada dos.
+                      t.images.receivingRows(live.rows * 2)}
+                </b>
               )}
             </figcaption>
           </figure>
         ) : (
-          <p className="muted">{t.images.hint}</p>
+          <p className="muted">{mode === 'fax' ? t.images.hintFax : t.images.hint}</p>
         )}
         {images.length > 0 && (
           <>

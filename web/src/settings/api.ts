@@ -52,6 +52,8 @@ export interface ReceiverCfg {
 export interface DecodersCfg {
   /** Carpeta de WSJT-X (vacío = buscarla sola). */
   wsjt_path: string | null;
+  /** Carpeta de rtl_433 (vacío = buscarlo solo). */
+  rtl_433_path: string | null;
   /** Dirección de codecserver (vacío = sin voz digital). */
   codecserver: string | null;
   decoding_depth: number;
@@ -68,8 +70,8 @@ export interface ConfigResponse {
   config: Config;
   path: string;
   env_overrides: string[];
-  /** Programas de WSJT-X que encontró el servidor (null = no están). */
-  wsjt: { jt9: string | null; wsprd: string | null };
+  /** Programas aparte que encontró el servidor (null = no están). */
+  wsjt: { jt9: string | null; wsprd: string | null; rtl_433: string | null };
   modes: string[];
   default_profiles: ProfileCfg[];
 }

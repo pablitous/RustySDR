@@ -57,7 +57,8 @@ export interface AppStore {
   calls: CallInfo[];
   /** Señal de radio digital a la vista, y su código de color si tiene. */
   signal: { mode: CallModeName; on: boolean; color: number | null } | null;
-  /** Imagen que está llegando, o la última que llegó (los puntos están en `liveImage`). */
+  /** Imagen que está llegando, o la última que llegó (los puntos están en `liveImage`). El alto es 0
+   *  si no se sabe hasta el final (fax). */
   image: { format: string; height: number; rows: number; done: boolean; saved: boolean } | null;
   /** Imágenes guardadas en el servidor, la más nueva primero. */
   images: ImageInfo[];

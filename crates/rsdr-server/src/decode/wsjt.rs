@@ -1,7 +1,9 @@
-//! FT8, FT4 y WSPR con los programas de WSJT-X (`jt9` y `wsprd`), como hace OpenWebRX.
+//! FT8, FT4, WSPR, JT65, JT9, Q65, FST4, FST4W y MSK144 con los programas de WSJT-X (`jt9` y
+//! `wsprd`), como hace OpenWebRX.
 //!
 //! El audio USB (12 kHz) se corta por ciclos UTC; al terminar cada ciclo se escribe un WAV
-//! en una carpeta temporal y se corre el decodificador sobre él.
+//! en una carpeta temporal y se corre el decodificador sobre él. Q65, FST4 y FST4W usan ciclos de
+//! distinta duración según la banda: se escuchan varias a la vez.
 
 use super::DigitalMode;
 use rsdr_core::protocol::Decoded;
@@ -14,7 +16,7 @@ use tokio::sync::Semaphore;
 pub const RATE: u32 = 12_000;
 
 /// Ciclos que se decodifican a la vez (cada `jt9` usa un núcleo durante 1-3 s).
-static SLOTS: LazyLock<Semaphore> = LazyLock::new(|| {
+pub(super) static SLOTS: LazyLock<Semaphore> = LazyLock::new(|| {
     let n = std::thread::available_parallelism().map_or(2, |n| n.get());
     Semaphore::new(n.div_ceil(2).max(1))
 });
@@ -24,16 +26,20 @@ static SLOTS: LazyLock<Semaphore> = LazyLock::new(|| {
 pub struct Tools {
     pub jt9: Option<PathBuf>,
     pub wsprd: Option<PathBuf>,
+    /// El programa de los sensores (modo ISM), que no es de WSJT-X.
+    pub rtl_433: Option<PathBuf>,
     pub depth: u8,
 }
 
 impl Tools {
     /// Busca en la carpeta configurada, en el PATH y en las carpetas de instalación habituales.
-    pub fn find(configured: Option<&str>, depth: u8) -> Self {
+    pub fn find(configured: Option<&str>, rtl_433: Option<&str>, depth: u8) -> Self {
         let dirs = search_dirs(configured);
+        let sensors = search_dirs(rtl_433);
         Self {
             jt9: find_in(&dirs, "jt9"),
             wsprd: find_in(&dirs, "wsprd"),
+            rtl_433: find_in(&sensors, "rtl_433").or_else(|| find_like(rtl_433?, "rtl_433")),
             depth,
         }
     }
@@ -41,13 +47,24 @@ impl Tools {
     pub fn program(&self, mode: DigitalMode) -> Option<&Path> {
         match mode {
             DigitalMode::Wspr => self.wsprd.as_deref(),
-            DigitalMode::Ft8 | DigitalMode::Ft4 => self.jt9.as_deref(),
+            DigitalMode::Ism => self.rtl_433.as_deref(),
+            m if m.is_wsjt() => self.jt9.as_deref(),
             _ => None,
         }
     }
 
     /// Por qué no se puede decodificar `mode`, para mostrarlo en la interfaz.
     pub fn problem(&self, mode: DigitalMode) -> Option<rsdr_core::Text> {
+        if mode == DigitalMode::Ism && self.rtl_433.is_none() {
+            return Some(rsdr_core::text!(
+                "Para leer los sensores hace falta el programa rtl_433. Bajalo de \
+                 https://github.com/merbanan/rtl_433/releases e indicá su carpeta en \
+                 Configuración → General.",
+                "Reading the sensors needs the rtl_433 program. Download it from \
+                 https://github.com/merbanan/rtl_433/releases and set its folder in \
+                 Settings → General."
+            ));
+        }
         (mode.is_wsjt() && self.program(mode).is_none()).then(|| {
             let prog = if mode == DigitalMode::Wspr {
                 "wsprd"
@@ -106,43 +123,116 @@ fn find_in(dirs: &[PathBuf], name: &str) -> Option<PathBuf> {
     dirs.iter().map(|d| d.join(&file)).find(|p| p.is_file())
 }
 
+/// Un programa que empieza así, en la carpeta configurada: los paquetes para Windows le agregan
+/// la variante al nombre.
+fn find_like(dir: &str, name: &str) -> Option<PathBuf> {
+    std::fs::read_dir(dir.trim())
+        .ok()?
+        .filter_map(|e| Some(e.ok()?.path()))
+        .find(|p| {
+            let file = p.file_name().and_then(|f| f.to_str()).unwrap_or_default();
+            file.starts_with(name) && file.ends_with(std::env::consts::EXE_SUFFIX) && p.is_file()
+        })
+}
+
 pub fn now_ms() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| d.as_millis() as i64)
 }
 
+/// Una duración de ciclo de un modo, y cómo se le pide al decodificador.
+#[derive(Debug, PartialEq)]
+pub struct Period {
+    pub ms: u64,
+    args: &'static [&'static str],
+}
+
+impl Period {
+    pub const fn new(ms: u64, args: &'static [&'static str]) -> Self {
+        Self { ms, args }
+    }
+}
+
+/// Lo que se escucha en cada modo.
+fn periods(mode: DigitalMode) -> &'static [Period] {
+    const fn p(ms: u64, args: &'static [&'static str]) -> Period {
+        Period::new(ms, args)
+    }
+    // En Q65 y FST4 el decodificador busca alrededor de 1500 Hz: se abre a toda la banda de audio.
+    match mode {
+        DigitalMode::Ft8 => const { &[p(15_000, &["--ft8"])] },
+        DigitalMode::Ft4 => const { &[p(7_500, &["--ft4"])] },
+        DigitalMode::Wspr => const { &[p(120_000, &[])] },
+        DigitalMode::Jt65 => const { &[p(60_000, &["--jt65"])] },
+        DigitalMode::Jt9 => const { &[p(60_000, &["--jt9"])] },
+        DigitalMode::Q65 => {
+            const {
+                &[
+                    p(30_000, &["--q65", "-p", "30", "-b", "A", "-F", "1300"]),
+                    p(60_000, &["--q65", "-p", "60", "-b", "A", "-F", "1300"]),
+                    p(60_000, &["--q65", "-p", "60", "-b", "C", "-F", "1300"]),
+                    p(120_000, &["--q65", "-p", "120", "-b", "E", "-F", "1300"]),
+                ]
+            }
+        }
+        DigitalMode::Fst4 => {
+            const {
+                &[
+                    p(15_000, &["--fst4", "-p", "15", "-F", "1300"]),
+                    p(30_000, &["--fst4", "-p", "30", "-F", "1300"]),
+                    p(60_000, &["--fst4", "-p", "60", "-F", "1300"]),
+                    p(120_000, &["--fst4", "-p", "120", "-F", "1300"]),
+                ]
+            }
+        }
+        DigitalMode::Fst4w => {
+            const {
+                &[
+                    p(120_000, &["--fst4w", "-p", "120", "-F", "100"]),
+                    p(300_000, &["--fst4w", "-p", "300", "-F", "100"]),
+                ]
+            }
+        }
+        DigitalMode::Msk144 => const { &[p(15_000, &["--msk144", "-p", "15", "-F", "200"])] },
+        _ => &[],
+    }
+}
+
 /// Junta el audio de un ciclo UTC. Cuando empieza el siguiente ciclo, devuelve el anterior
 /// si se grabó lo suficiente (al menos el 80 %).
 pub struct Chopper {
     mode: DigitalMode,
+    period: &'static Period,
     slot: i64,
     samples: Vec<i16>,
 }
 
 pub struct Cycle {
     pub mode: DigitalMode,
+    pub period: &'static Period,
     /// Inicio del ciclo (ms desde 1970, UTC).
     pub start_ms: i64,
     pub samples: Vec<i16>,
 }
 
 impl Chopper {
-    pub fn new(mode: DigitalMode) -> Self {
+    pub(super) fn new(mode: DigitalMode, period: &'static Period) -> Self {
         Self {
             mode,
+            period,
             slot: -1,
             samples: Vec::new(),
         }
     }
 
     fn cycle_len(&self) -> usize {
-        (self.mode.interval_ms() * RATE as u64 / 1000) as usize
+        (self.period.ms * RATE as u64 / 1000) as usize
     }
 
     /// Agrega audio recibido en `now_ms` (el final del bloque).
     pub fn push(&mut self, pcm: &[i16], now_ms: i64) -> Option<Cycle> {
-        let interval = self.mode.interval_ms() as i64;
+        let interval = self.period.ms as i64;
         let slot = now_ms.div_euclid(interval);
         let mut done = None;
         if slot != self.slot {
@@ -158,6 +248,7 @@ impl Chopper {
                 samples.truncate(len);
                 done = Some(Cycle {
                     mode: self.mode,
+                    period: self.period,
                     start_ms: self.slot * interval,
                     samples,
                 });
@@ -232,15 +323,15 @@ pub async fn decode(tools: &Tools, cycle: Cycle, dial_hz: u64) -> anyhow::Result
     let mut cmd = tokio::process::Command::new(program);
     cmd.current_dir(dir.path()).kill_on_drop(true);
     match cycle.mode {
-        DigitalMode::Ft8 => cmd.args(["--ft8", "-d", &tools.depth.to_string()]),
-        DigitalMode::Ft4 => cmd.args(["--ft4", "-d", &tools.depth.to_string()]),
         DigitalMode::Wspr => {
             if tools.depth >= 3 {
                 cmd.arg("-d");
             }
             cmd.args(["-f", &format!("{:.6}", dial_hz as f64 / 1e6)])
         }
-        _ => unreachable!("solo FT8, FT4 y WSPR usan WSJT-X"),
+        _ => cmd
+            .args(cycle.period.args)
+            .args(["-d", &tools.depth.to_string()]),
     };
     cmd.arg(&name);
     #[cfg(windows)]
@@ -249,7 +340,7 @@ pub async fn decode(tools: &Tools, cycle: Cycle, dial_hz: u64) -> anyhow::Result
         cmd.creation_flags(0x0800_0000);
     }
     let out = tokio::time::timeout(
-        std::time::Duration::from_millis(cycle.mode.interval_ms().max(30_000)),
+        std::time::Duration::from_millis(cycle.period.ms.max(30_000)),
         cmd.output(),
     )
     .await??;
@@ -299,12 +390,12 @@ pub fn parse_line(mode: DigitalMode, line: &str, start_ms: i64, dial_hz: u64) ->
     } else {
         let audio: u64 = it.next()?.parse().ok()?;
         let rest: Vec<&str> = it.collect();
-        // El marcador de modo (`~` FT8, `+` FT4) va antes del mensaje.
+        // El marcador de modo (`~` FT8, `+` FT4…) va antes del mensaje.
         let rest = match rest.first() {
-            Some(&("~" | "+" | "#" | "@" | ":" | "&" | "$")) => &rest[1..],
+            Some(&("~" | "+" | "#" | "@" | ":" | "&" | "$" | "`")) => &rest[1..],
             _ => &rest[..],
         };
-        // jt9 agrega a veces "a1", "a2"… (decodificación con información previa) al final.
+        // jt9 agrega a veces "a1", "q0"… (cómo lo decodificó) al final.
         let mut rest = rest.to_vec();
         if rest.len() > 1 && rest.last().is_some_and(|t| is_ap_marker(t)) {
             rest.pop();
@@ -323,7 +414,7 @@ pub fn parse_line(mode: DigitalMode, line: &str, start_ms: i64, dial_hz: u64) ->
         msg: msg.clone(),
         ..Default::default()
     };
-    if mode == DigitalMode::Wspr {
+    if matches!(mode, DigitalMode::Wspr | DigitalMode::Fst4w) {
         parse_wspr(&mut d);
     } else {
         parse_qso(&mut d);
@@ -332,7 +423,7 @@ pub fn parse_line(mode: DigitalMode, line: &str, start_ms: i64, dial_hz: u64) ->
 }
 
 fn is_ap_marker(t: &str) -> bool {
-    t.len() == 2 && t.starts_with('a') && t.as_bytes()[1].is_ascii_digit() || t == "?"
+    t.len() == 2 && t.starts_with(['a', 'q']) && t.as_bytes()[1].is_ascii_digit() || t == "?"
 }
 
 fn is_locator(t: &str) -> bool {
@@ -401,17 +492,26 @@ fn parse_wspr(d: &mut Decoded) {
     }
 }
 
-/// FT8, FT4 o WSPR: graba cada ciclo y lo manda a decodificar cuando termina.
+/// Graba cada ciclo y lo manda a decodificar cuando termina.
 pub struct WsjtDecoder {
-    chopper: Chopper,
+    mode: DigitalMode,
+    choppers: Vec<Chopper>,
     tools: Arc<Tools>,
     tx: tokio::sync::mpsc::Sender<crate::dsp::DspOutput>,
+}
+
+fn choppers(mode: DigitalMode) -> Vec<Chopper> {
+    periods(mode)
+        .iter()
+        .map(|p| Chopper::new(mode, p))
+        .collect()
 }
 
 impl WsjtDecoder {
     pub fn new(mode: DigitalMode, ctx: &super::Context) -> Self {
         Self {
-            chopper: Chopper::new(mode),
+            mode,
+            choppers: choppers(mode),
             tools: ctx.tools.clone(),
             tx: ctx.tx.clone(),
         }
@@ -420,13 +520,14 @@ impl WsjtDecoder {
 
 impl super::Decoder for WsjtDecoder {
     fn audio(&mut self, pcm: &[i16], dial: u64) {
-        if let Some(cycle) = self.chopper.push(pcm, now_ms()) {
+        let now = now_ms();
+        for cycle in self.choppers.iter_mut().filter_map(|c| c.push(pcm, now)) {
             spawn_decode(self.tools.clone(), cycle, dial, self.tx.clone());
         }
     }
 
     fn retune(&mut self) {
-        self.chopper = Chopper::new(self.chopper.mode);
+        self.choppers = choppers(self.mode);
     }
 }
 
@@ -526,8 +627,86 @@ mod tests {
     }
 
     #[test]
+    fn parses_the_other_modes() {
+        let p = |mode, line| parse_line(mode, line, 0, 50_000_000).unwrap();
+        let q65 = "000000 -15  0.0 1500 :  CQ LU1ABC GF05                        q0 ";
+        for (mode, line) in [
+            (DigitalMode::Jt65, "0001 -18  0.0 1271 #  CQ LU1ABC GF05   "),
+            (DigitalMode::Jt9, "0001 -22  0.1 1200 @  CQ LU1ABC GF05   "),
+            (DigitalMode::Fst4, "0001 -15  0.0 1500 `  CQ LU1ABC GF05   "),
+            (
+                DigitalMode::Msk144,
+                "000001   6  5.0 1500 &  CQ LU1ABC GF05 ",
+            ),
+            (DigitalMode::Q65, q65),
+        ] {
+            let d = p(mode, line);
+            assert_eq!(d.msg, "CQ LU1ABC GF05");
+            assert_eq!(d.callsign.as_deref(), Some("LU1ABC"));
+        }
+        let d = p(
+            DigitalMode::Fst4w,
+            "0001 -15 -0.0 1500 `  LU1ABC GF05 37   ",
+        );
+        assert_eq!((d.freq, d.locator.as_deref()), (50_001_500, Some("GF05")));
+    }
+
+    #[test]
+    fn every_mode_has_its_periods() {
+        for m in [
+            DigitalMode::Ft8,
+            DigitalMode::Wspr,
+            DigitalMode::Q65,
+            DigitalMode::Fst4,
+            DigitalMode::Fst4w,
+        ] {
+            assert_eq!(periods(m).iter().map(|p| p.ms).min(), Some(m.interval_ms()));
+        }
+    }
+
+    /// `WSJT_DIR`: carpeta con una subcarpeta por modo, cada una con WAV de un ciclo.
+    #[tokio::test]
+    #[ignore = "necesita WSJT-X y señales generadas"]
+    async fn other_modes_with_jt9() {
+        let tools = Tools::find(None, None, 3);
+        let root = PathBuf::from(std::env::var("WSJT_DIR").unwrap());
+        for (dir, mode) in [
+            ("jt65", DigitalMode::Jt65),
+            ("jt9", DigitalMode::Jt9),
+            ("msk", DigitalMode::Msk144),
+            ("q", DigitalMode::Q65),
+            ("f", DigitalMode::Fst4),
+            ("w", DigitalMode::Fst4w),
+        ] {
+            for file in std::fs::read_dir(root.join(dir)).unwrap().flatten() {
+                if file.path().extension().is_none_or(|x| x != "wav") {
+                    continue;
+                }
+                let bytes = std::fs::read(file.path()).unwrap();
+                let samples: Vec<i16> = bytes[44..]
+                    .chunks_exact(2)
+                    .map(|c| i16::from_le_bytes([c[0], c[1]]))
+                    .collect();
+                let ms = samples.len() as u64 / 12;
+                let mut found = Vec::new();
+                for period in periods(mode).iter().filter(|p| p.ms == ms) {
+                    let cycle = Cycle {
+                        mode,
+                        period,
+                        start_ms: 1_798_200_000_000,
+                        samples: samples.clone(),
+                    };
+                    found.extend(decode(&tools, cycle, 14_000_000).await.unwrap());
+                }
+                let calls: Vec<_> = found.iter().filter_map(|d| d.callsign.clone()).collect();
+                assert_eq!(calls, ["LU1ABC"], "{dir} {ms}");
+            }
+        }
+    }
+
+    #[test]
     fn chopper_cuts_on_cycle_boundaries() {
-        let mut c = Chopper::new(DigitalMode::Ft8);
+        let mut c = choppers(DigitalMode::Ft8).remove(0);
         let frame = vec![1i16; 240]; // 20 ms
         let mut t = 15_000 * 10 + 20;
         let mut cycles = Vec::new();
@@ -551,7 +730,7 @@ mod tests {
     /// Con WSJT-X instalado: genera una señal FT8 con `ft8sim` y la decodifica de punta a punta.
     #[tokio::test]
     async fn decodes_ft8sim_with_jt9() {
-        let tools = Tools::find(None, 3);
+        let tools = Tools::find(None, None, 3);
         let dirs = search_dirs(None);
         let (Some(_), Some(sim)) = (&tools.jt9, find_in(&dirs, "ft8sim")) else {
             eprintln!("WSJT-X no está instalado: se saltea");
@@ -576,6 +755,7 @@ mod tests {
             .collect();
         let cycle = Cycle {
             mode: DigitalMode::Ft8,
+            period: &periods(DigitalMode::Ft8)[0],
             start_ms: 1_798_200_015_000,
             samples,
         };

@@ -2,11 +2,14 @@
 
 pub mod adpcm;
 pub mod agc;
+pub mod channel;
 pub mod demod;
 pub mod fir;
+pub mod modes;
 pub mod nco;
 pub mod rds;
 pub mod resample;
+pub mod vdl2;
 pub mod waterfall;
 
 pub use demod::{DemodChain, DemodParams, Mode};

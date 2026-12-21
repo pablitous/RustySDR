@@ -1,5 +1,5 @@
-// Mapa de estaciones decodificadas, como el de OpenWebRX: FT8, FT4 y WSPR por el cuadro de su
-// locator, APRS en su posición exacta con su símbolo.
+// Mapa de estaciones decodificadas, como el de OpenWebRX: FT8, WSPR y demás por el cuadro de su
+// locator; APRS, barcos y aviones en su posición, con su símbolo.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -19,13 +19,41 @@ interface Init {
   spots: Spot[];
 }
 
-const MODES: SpotMode[] = ['ft8', 'ft4', 'wspr', 'packet', 'ais'];
+/** Cuánto queda un avión en el mapa (ms). */
+const PLANE_KEEP = 10 * 60_000;
+const MODES: SpotMode[] = [
+  'ft8',
+  'ft4',
+  'wspr',
+  'js8',
+  'jt65',
+  'jt9',
+  'q65',
+  'fst4',
+  'fst4w',
+  'msk144',
+  'packet',
+  'ais',
+  'adsb',
+  'vdl2',
+];
+/** Los que tienen una posición exacta (o casi), y no un cuadro. */
+const isPlane = (s: Spot) => s.mode === 'adsb' || s.mode === 'vdl2';
 const MODE_COLORS: Record<SpotMode, string> = {
   ft8: '#38bdf8',
   ft4: '#a78bfa',
   wspr: '#f472b6',
+  js8: '#fb7185',
+  jt65: '#facc15',
+  jt9: '#a3e635',
+  q65: '#2dd4bf',
+  fst4: '#818cf8',
+  fst4w: '#e879f9',
+  msk144: '#fb923c',
   packet: '#34d399',
   ais: '#f59e0b',
+  adsb: '#60a5fa',
+  vdl2: '#22d3ee',
 };
 const BAND_ORDER = [
   '2200 m',
@@ -42,8 +70,10 @@ const BAND_ORDER = [
   '10 m',
   '6 m',
   '2 m',
+  'VHF aérea',
   'VHF marina',
   '70 cm',
+  '1090 MHz',
 ];
 const BAND_COLORS = [
   '#94a3b8',
@@ -60,8 +90,10 @@ const BAND_COLORS = [
   '#6366f1',
   '#a855f7',
   '#d946ef',
+  '#22d3ee',
   '#0ea5e9',
   '#ec4899',
+  '#60a5fa',
 ];
 const PERIODS = [1, 3, 6, 12, 24, 72, 168];
 
@@ -108,7 +140,7 @@ function ago(ms: number, now: number, t: Dict) {
 
 /** Nombre de la banda (las de radioaficionados van en metros; la marina, traducida). */
 const bandLabel = (band: string | null | undefined, t: Dict) =>
-  band === 'VHF marina' ? t.map.marineVhf : (band ?? '');
+  band === 'VHF marina' ? t.map.marineVhf : band === 'VHF aérea' ? t.map.airVhf : (band ?? '');
 
 /** Descripción de un barco en el idioma elegido (los spots viejos traen el texto armado). */
 function shipText(s: Spot, t: Dict): string {
@@ -233,7 +265,8 @@ export function MapPage() {
 
   const visible = useMemo(() => {
     const cutoff = now - hours * 3_600_000;
-    return spots.filter((s) => s.time >= cutoff && modes.has(s.mode) && (!band || s.band === band));
+    const planes = Math.max(cutoff, now - PLANE_KEEP);
+    return spots.filter((s) => s.time >= (s.mode === 'adsb' ? planes : cutoff) && modes.has(s.mode) && (!band || s.band === band));
   }, [spots, now, hours, modes, band]);
 
   // Cuadros por locator.
@@ -274,6 +307,45 @@ export function MapPage() {
         marker.openPopup();
       }
     }
+    // Aviones: una silueta que apunta a su rumbo.
+    for (const s of visible.filter(isPlane)) {
+      const a = s.adsb;
+      const label = s.name ?? s.callsign;
+      const color = MODE_COLORS[s.mode];
+      const marker = L.marker([s.lat, s.lon], {
+        icon: L.divIcon({
+          className: 'ship-marker',
+          html:
+            `<span class="ship-shape"><svg viewBox="-12 -12 24 24" width="26" height="26" style="transform: rotate(${Number(s.course ?? 0)}deg)">` +
+            `<path d="M0,-11 L2,-7 L2,-3 L11,3 L11,5 L2,2 L1.5,7 L4,9 L4,10.5 L0,9.5 L-4,10.5 L-4,9 L-1.5,7 L-2,2 L-11,5 L-11,3 L-2,-3 L-2,-7 Z" fill="${color}" stroke="#0b0f14" stroke-width="1"/></svg></span>` +
+            `<span class="aprs-call">${esc(label)}</span>`,
+          iconSize: [0, 0],
+        }),
+        opacity: Math.max(0.45, 1 - (now - s.time) / (s.mode === 'adsb' ? PLANE_KEEP : hours * 3_600_000)),
+      });
+      const dist = info?.location ? ` · ${Math.round(distanceKm(info.location, s))} km` : '';
+      const detail = a
+        ? [
+            a.on_ground ? t.planes.ground : a.altitude_ft != null && `${a.altitude_ft.toLocaleString()} ft`,
+            a.speed_kn != null && t.ais.knots(String(Math.round(a.speed_kn))),
+            a.course != null && t.ais.course(Math.round(a.course)),
+            a.squawk && `squawk ${a.squawk}`,
+          ]
+            .filter(Boolean)
+            .join(' · ')
+        : s.msg;
+      marker.bindPopup(
+        `<div class="spot-popup"><strong>✈ ${esc(label)}</strong><span class="muted"> ${a ? `ICAO ${esc(s.callsign)}` : ''}${dist}</span>` +
+          `<div>${esc(detail)}</div>` +
+          `<div class="muted">${MODE_LABELS[s.mode]} · ${esc(ago(s.time, now, t))}</div></div>`,
+      );
+      marker.addTo(g);
+      if (wantCall && s.callsign.toUpperCase() === wantCall && !focused.current && map.current) {
+        focused.current = true;
+        map.current.setView([s.lat, s.lon], 9);
+        marker.openPopup();
+      }
+    }
     for (const s of visible.filter((s) => s.symbol)) {
       const sym = aprsSymbol(s.symbol, t);
       const age = (now - s.time) / (hours * 3_600_000);
@@ -300,7 +372,7 @@ export function MapPage() {
       }
     }
     const bySquare = new Map<string, Spot[]>();
-    for (const s of visible.filter((s) => !s.symbol && s.mode !== 'ais')) {
+    for (const s of visible.filter((s) => !s.symbol && s.mode !== 'ais' && !isPlane(s))) {
       const k = s.locator.toUpperCase();
       bySquare.set(k, [...(bySquare.get(k) ?? []), s]);
     }
@@ -339,6 +411,9 @@ export function MapPage() {
       }
     }
   }, [visible, colorBy, now, hours, info, t]);
+
+  // Los que tienen alguna estación: la lista entera es larga.
+  const modesSeen = useMemo(() => new Set(spots.map((s) => s.mode)), [spots]);
 
   const recent = useMemo(
     () =>
@@ -379,7 +454,7 @@ export function MapPage() {
         <aside className="map-side">
           <section>
             <h3>{t.map.modes}</h3>
-            {MODES.map((m) => (
+            {MODES.filter((m) => m === 'ft8' || modesSeen.has(m)).map((m) => (
               <label key={m} className="check">
                 <input type="checkbox" checked={modes.has(m)} onChange={() => toggleMode(m)} />
                 <span className="swatch" style={{ background: MODE_COLORS[m] }} /> {MODE_LABELS[m]}
@@ -435,8 +510,8 @@ export function MapPage() {
                 <li key={`${s.callsign}-${s.mode}-${s.band}`}>
                   <button
                     onClick={() => {
-                      if (s.symbol || s.mode === 'ais') {
-                        map.current?.setView([s.lat, s.lon], 12);
+                      if (s.symbol || s.mode === 'ais' || isPlane(s)) {
+                        map.current?.setView([s.lat, s.lon], isPlane(s) ? 9 : 12);
                         return;
                       }
                       const b = squareBounds(s.locator);
@@ -445,6 +520,7 @@ export function MapPage() {
                   >
                     {s.symbol && <span>{aprsSymbol(s.symbol, t).icon}</span>}
                     {s.mode === 'ais' && <span>🚢</span>}
+                    {isPlane(s) && <span>✈️</span>}
                     <b>{s.name ?? s.callsign}</b> <span className="muted">{s.locator}</span>
                     <span className="right muted">
                       {MODE_LABELS[s.mode]} {bandLabel(s.band, t)} · {ago(s.time, now, t)}

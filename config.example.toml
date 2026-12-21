@@ -16,6 +16,7 @@ legacy_protocol = true    # compatibilidad con clientes de OpenWebRX+ en /ws/
 # la imagen de Docker los trae; en una PC, instalá WSJT-X y RustySDR los encuentra solo.
 [decoders]
 # wsjt_path = 'C:\WSJT\wsjtx'  # solo si WSJT-X está en otra carpeta
+# rtl_433_path = 'C:\rtl_433'  # sensores (modo ISM): programa aparte, https://github.com/merbanan/rtl_433
 # codecserver = "localhost:1073"  # voz de DMR, YSF y D-Star: programa aparte, https://github.com/jketterl/codecserver
 decoding_depth = 3              # 1 rápida, 3 encuentra más señales débiles
 map_hours = 24                  # horas que queda cada estación en el mapa (spots.jsonl)
@@ -233,4 +234,37 @@ center = "434 MHz"
 sample_rate = "2.4 MHz"
 mode = "packet"
 start_freq = "433.775 MHz"
+waterfall_auto = true
+
+[[receiver.profile]]
+name = "Sensores 433 MHz"
+center = "434 MHz"
+sample_rate = "1.024 MHz"
+mode = "ism"
+start_freq = "433.92 MHz"
+waterfall_auto = true
+
+[[receiver.profile]]
+name = "ACARS (aviones)"
+center = "131 MHz"
+sample_rate = "2.4 MHz"
+mode = "acars"
+start_freq = "131.55 MHz"
+tuning_step = 25000
+waterfall_auto = true
+
+[[receiver.profile]]
+name = "VDL2 (aviones)"
+center = "136.5 MHz"
+sample_rate = "2.4 MHz"
+mode = "vdl2"
+start_freq = "136.975 MHz"
+tuning_step = 25000
+waterfall_auto = true
+
+[[receiver.profile]]
+name = "ADS-B (aviones)"
+center = "1090 MHz"
+sample_rate = "2.4 MHz"
+mode = "adsb"
 waterfall_auto = true

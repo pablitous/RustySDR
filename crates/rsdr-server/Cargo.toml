@@ -9,6 +9,7 @@ rust-version.workspace = true
 [dependencies]
 anyhow.workspace = true
 axum.workspace = true
+flate2.workspace = true
 futures-util.workspace = true
 getrandom.workspace = true
 hex.workspace = true

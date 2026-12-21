@@ -82,7 +82,7 @@ pub struct Band {
 pub struct Mark {
     pub name: String,
     pub freq_hz: u64,
-    /// Modo original (puede ser uno que RustySDR no decodifica, como `fax`).
+    /// Modo original (puede ser uno que RustySDR no decodifica, como `hfdl`).
     pub signal: String,
     /// Modo de RustySDR con el que se sintoniza.
     pub mode: String,
@@ -118,10 +118,8 @@ fn listen_mode(signal: &str, underlying: Option<&str>, freq: u64) -> String {
         return u.into();
     }
     match signal {
-        "acars" | "vdl2" => "am",
         "cwskimmer" => "cw",
         // En HF van sobre USB; el resto es FM angosta (o datos que solo se ven en la cascada).
-        "q65" | "msk144" | "jt65" => "usb",
         _ if freq < 30_000_000 => "usb",
         _ => "nfm",
     }

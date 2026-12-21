@@ -3,11 +3,14 @@ import { useApp } from '../store';
 import { DIGITAL, MODE_LABELS, isDigital } from '../tuning';
 import { formatMHz } from '../format';
 import type { Decoded, DigitalMode } from '../protocol';
+import { AcarsPanel } from './AcarsPanel';
 import { AprsPanel } from './AprsPanel';
 import { AisPanel } from './AisPanel';
 import { CallPanel } from './CallPanel';
 import { ImagePanel } from './ImagePanel';
 import { PagerPanel } from './PagerPanel';
+import { PlanePanel } from './PlanePanel';
+import { SensorPanel } from './SensorPanel';
 import { TextPanel } from './TextPanel';
 import { useT } from '../i18n';
 
@@ -27,7 +30,21 @@ function useCountdown(mode: DigitalMode | null) {
   return { left: Math.ceil((len - (now % len)) / 1000), progress: (now % len) / len };
 }
 
-const PANELS = { wsjt: WsjtPanel, aprs: AprsPanel, ais: AisPanel, text: TextPanel, image: ImagePanel, call: CallPanel, pager: PagerPanel };
+const PANELS = {
+  wsjt: WsjtPanel,
+  aprs: AprsPanel,
+  ais: AisPanel,
+  text: TextPanel,
+  image: ImagePanel,
+  call: CallPanel,
+  pager: PagerPanel,
+  plane: PlanePanel,
+  acars: AcarsPanel,
+  sensor: SensorPanel,
+};
+
+/** Un llamado general. En JS8 va después de quien llama: `LU1ABC: CQ CQ CQ GF05`. */
+const isCq = (d: Decoded) => /^(\S+: )?(@ALLCALL )?CQ( |$)/.test(d.msg);
 
 /** Panel de mensajes del modo digital elegido, con una pestaña para abrirlo y cerrarlo. */
 export function DecodedPanel() {
@@ -63,7 +80,7 @@ export function DecodedPanel() {
   );
 }
 
-/** Mensajes de FT8, FT4 y WSPR del modo elegido, el más nuevo arriba. */
+/** Mensajes de FT8, WSPR, JS8 y demás modos por ciclos, del modo elegido, el más nuevo arriba. */
 function WsjtPanel() {
   const mode = useApp((s) => s.mode);
   const decoded = useApp((s) => s.decoded);
@@ -78,7 +95,7 @@ function WsjtPanel() {
   const dial = rx ? rx.center_hz + tunedOffset : 0;
 
   const rows = useMemo(() => {
-    const list = decoded.filter((d) => d.mode === digital && (!onlyCq || d.msg.startsWith('CQ ')));
+    const list = decoded.filter((d) => d.mode === digital && (!onlyCq || isCq(d)));
     return list.slice().reverse();
   }, [decoded, digital, onlyCq]);
 
@@ -155,7 +172,7 @@ function WsjtPanel() {
 }
 
 function Row({ d, dial, newCycle }: { d: Decoded; dial: number; newCycle: boolean }) {
-  const cq = d.msg.startsWith('CQ ');
+  const cq = isCq(d);
   return (
     <tr className={`${cq ? 'cq' : ''} ${newCycle ? 'cycle-start' : ''}`}>
       <td className="num">{utc(d.time)}</td>
@@ -172,11 +189,14 @@ function Row({ d, dial, newCycle }: { d: Decoded; dial: number; newCycle: boolea
 /** El mensaje con el indicativo resaltado y el locator como enlace al mapa. */
 function Message({ d }: { d: Decoded }) {
   const t = useT();
+  // En JS8 un texto largo va en varios ciclos, y solo el primero dice de quién es.
+  const known = d.mode === 'js8' && d.callsign && !d.msg.includes(d.callsign);
   return (
     <>
+      {known && <span className="muted">{d.callsign}… </span>}
       {d.msg.split(' ').map((w, i) => {
         const clean = w.replace(/[<>]/g, '');
-        if (d.callsign && clean === d.callsign) return <b key={i}>{w} </b>;
+        if (d.callsign && clean.replace(/:$/, '') === d.callsign) return <b key={i}>{w} </b>;
         if (d.locator && w === d.locator)
           return (
             <a

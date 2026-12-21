@@ -4,16 +4,32 @@ export const PROTOCOL_VERSION = 2;
 
 export type AnalogMode = 'am' | 'sam' | 'nfm' | 'wfm' | 'usb' | 'lsb' | 'cw';
 /** Modos que dan mensajes con estación: van a la lista y al mapa. */
-export type SpotMode = 'ft8' | 'ft4' | 'wspr' | 'packet' | 'ais';
+export type SpotMode =
+  | 'ft8'
+  | 'ft4'
+  | 'wspr'
+  | 'jt65'
+  | 'jt9'
+  | 'q65'
+  | 'fst4'
+  | 'fst4w'
+  | 'msk144'
+  | 'js8'
+  | 'packet'
+  | 'ais'
+  | 'adsb'
+  | 'vdl2';
 /** Modos que dan texto corrido. */
 export type TextModeName = 'cwdecoder' | 'rtty170' | 'rtty450' | 'rtty85' | 'bpsk31' | 'bpsk63' | 'navtex';
 /** Modos que dan imágenes. */
-export type ImageModeName = 'sstv' | 'sstvlsb' | 'sstvfm';
+export type ImageModeName = 'sstv' | 'sstvlsb' | 'sstvfm' | 'fax';
 /** Radio digital: da llamadas (quién habla y a quién). */
 export type CallModeName = 'dmr' | 'ysf' | 'dstar';
 /** Modos que dan mensajes sin estación. */
 export type PagerModeName = 'pocsag' | 'flex';
-export type DigitalMode = SpotMode | TextModeName | ImageModeName | CallModeName | PagerModeName;
+/** Mensajes de aparatos sin posición: aviones por ACARS, y sensores. */
+export type DeviceModeName = 'acars' | 'ism';
+export type DigitalMode = SpotMode | TextModeName | ImageModeName | CallModeName | PagerModeName | DeviceModeName;
 
 /** Una llamada de radio digital. */
 export interface CallInfo {
@@ -128,7 +144,7 @@ export interface BandplanMark {
 
 /** Un mensaje decodificado (FT8, FT4, WSPR). */
 export interface Decoded {
-  mode: SpotMode | PagerModeName;
+  mode: SpotMode | PagerModeName | DeviceModeName;
   /** Inicio del ciclo, ms desde 1970 (UTC). */
   time: number;
   db?: number;
@@ -146,6 +162,19 @@ export interface Decoded {
   symbol?: string;
   aprs?: AprsInfo;
   ais?: AisInfo;
+  adsb?: AircraftInfo;
+  /** Mensaje de un avión o para un avión (`callsign` es la matrícula). */
+  acars?: {
+    flight?: string | null;
+    /** Tipo de mensaje: dos caracteres, o `XID` si es un aviso de conexión de VDL2. */
+    label: string;
+    /** Del avión a tierra. */
+    downlink: boolean;
+    /** El mensaje sigue en otro bloque. */
+    more?: boolean;
+  };
+  /** Lo que mandó un sensor, con los nombres de rtl_433. */
+  ism?: Record<string, unknown>;
   /** Mensaje de pager; `callee` es la dirección. */
   pager?: {
     kind: 'tone' | 'numeric' | 'text' | 'binary';
@@ -176,6 +205,22 @@ export interface AisInfo {
   course: number | null;
   heading: number | null;
   destination: string | null;
+}
+
+/** Lo último que se sabe de un avión (ADS-B). */
+export interface AircraftInfo {
+  /** Dirección de 24 bits, en hexadecimal. */
+  icao: string;
+  flight: string | null;
+  /** `A1` liviano a `A5` pesado, `A7` helicóptero… */
+  category: string | null;
+  altitude_ft: number | null;
+  on_ground: boolean;
+  speed_kn: number | null;
+  course: number | null;
+  climb_fpm: number | null;
+  squawk: string | null;
+  messages: number;
 }
 
 export interface AprsInfo {
@@ -210,7 +255,9 @@ export interface Spot {
   msg: string;
   symbol?: string;
   comment?: string;
-  /** Nombre del barco (AIS: `callsign` es el MMSI). */
+  /** Datos del avión (`callsign` es su dirección ICAO). */
+  adsb?: AircraftInfo;
+  /** Nombre del barco (AIS: `callsign` es el MMSI), o vuelo del avión. */
   name?: string;
   course?: number;
   speed_kmh?: number;

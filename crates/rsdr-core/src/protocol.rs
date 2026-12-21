@@ -252,6 +252,15 @@ pub struct Decoded {
     /// Detalle del mensaje AIS (nombre del barco, tipo, velocidad, rumbo…).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ais: Option<serde_json::Value>,
+    /// Lo que se sabe de un avión (ADS-B): vuelo, altura, velocidad, rumbo…
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub adsb: Option<serde_json::Value>,
+    /// Detalle de un mensaje ACARS (matrícula, vuelo, tipo…).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub acars: Option<serde_json::Value>,
+    /// Lo que mandó un sensor (ISM), tal como lo entrega `rtl_433`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ism: Option<serde_json::Value>,
     /// Detalle del mensaje de pager (tipo, función y velocidad); la dirección va en `callee`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pager: Option<serde_json::Value>,

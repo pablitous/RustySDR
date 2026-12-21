@@ -25,6 +25,8 @@ pub struct DecodersConfig {
     /// Carpeta donde están `jt9` y `wsprd` (WSJT-X). Vacío = buscar en el PATH y en las
     /// carpetas habituales de instalación de WSJT-X.
     pub wsjt_path: Option<String>,
+    /// Carpeta donde está `rtl_433` (sensores, modo ISM). Vacío = buscarlo en el PATH.
+    pub rtl_433_path: Option<String>,
     /// Profundidad de decodificación de WSJT-X (1 = rápida, 3 = la que más decodifica).
     pub decoding_depth: u8,
     /// Dirección (`equipo` o `equipo:puerto`) de codecserver, que decodifica la voz digital.
@@ -38,6 +40,7 @@ impl Default for DecodersConfig {
     fn default() -> Self {
         Self {
             wsjt_path: None,
+            rtl_433_path: None,
             codecserver: None,
             decoding_depth: 3,
             map_hours: 24,
@@ -225,7 +228,7 @@ impl Default for ServerConfig {
 
 /// Perfiles por defecto: bandas de radioaficionados de la Región 2 (América), radiodifusión,
 /// aviación y servicios con modos digitales. Pensados para un RTL-SDR (V4 incluido, que recibe HF
-/// directo). FT8, FT4, WSPR (con WSJT-X), APRS y AIS se decodifican.
+/// directo). FT8, FT4, WSPR (con WSJT-X), APRS, AIS, ADS-B y demás se decodifican.
 pub fn default_profiles() -> Vec<Profile> {
     default_profiles_in(Lang::Es)
 }
@@ -241,6 +244,10 @@ pub fn default_profiles_in(lang: Lang) -> Vec<Profile> {
                 "Banda aérea" => "Airband",
                 "11 m (Banda Ciudadana)" => "11 m (Citizens Band)",
                 "AIS (barcos)" => "AIS (ships)",
+                "ADS-B (aviones)" => "ADS-B (aircraft)",
+                "ACARS (aviones)" => "ACARS (aircraft)",
+                "VDL2 (aviones)" => "VDL2 (aircraft)",
+                "Sensores 433 MHz" => "433 MHz sensors",
                 _ => continue,
             };
             p.name = en.into();
@@ -374,6 +381,32 @@ fn spanish_profiles() -> Vec<Profile> {
             Some(433_775 * K),
             None,
         ),
+        p(
+            "Sensores 433 MHz",
+            434 * M,
+            narrow,
+            "ism",
+            Some(433_920 * K),
+            None,
+        ),
+        // Aviones
+        p(
+            "ACARS (aviones)",
+            131 * M,
+            wide,
+            "acars",
+            Some(131_550 * K),
+            Some(25_000),
+        ),
+        p(
+            "VDL2 (aviones)",
+            136_500 * K,
+            wide,
+            "vdl2",
+            Some(136_975 * K),
+            Some(25_000),
+        ),
+        p("ADS-B (aviones)", 1_090 * M, wide, "adsb", None, None),
     ]
 }
 
@@ -623,7 +656,7 @@ mod tests {
     fn example_config_is_the_default() {
         let example = Config::from_toml_str(include_str!("../../../config.example.toml")).unwrap();
         assert_eq!(example, Config::from_toml_str("").unwrap());
-        assert_eq!(example.receivers[0].profiles.len(), 26);
+        assert_eq!(example.receivers[0].profiles.len(), 30);
     }
 
     #[test]

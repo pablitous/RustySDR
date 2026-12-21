@@ -139,6 +139,9 @@ export const en: Dict = {
   images: {
     label: 'Received images',
     hint: 'Waiting for an image. It is detected automatically when a transmission starts, and takes from 30 seconds to 5 minutes.',
+    hintFax:
+      'Waiting for a fax. It shows up when a transmission starts, or within seconds if it had already begun (in that case the edge may be shifted). A chart takes about 10 minutes.',
+    receivingRows: (rows: number) => `receiving, line ${rows}`,
     receiving: (pct: number) => `receiving, ${pct}%`,
     saved: 'saved',
     tooShort: 'incomplete, not saved',
@@ -258,13 +261,17 @@ export const en: Dict = {
     fps: 'Rows per second',
     fpsHint: 'Between 1 and 60.',
     digital: 'Digital modes and map',
-    wsjtIntro1: 'FT8, FT4 and WSPR are decoded with the programs from',
+    wsjtIntro1: 'FT8, FT4, WSPR, JT65, JT9, Q65, FST4 and MSK144 are decoded with the programs from',
     and: 'and',
     or: 'or',
     wsjtIntro2:
       'The Docker image already includes them; on Windows, Linux or macOS install WSJT-X and RustySDR finds them.',
-    jt9Missing: 'jt9 not found (FT8 and FT4)',
+    jt9Missing: 'jt9 not found (FT8, FT4 and the others)',
     wsprdMissing: 'wsprd not found (WSPR)',
+    sensorsIntro1: 'The 433, 868 and 915 MHz sensors (ISM mode) are decoded with the program',
+    sensorsIntro2: 'The Docker image already includes it; on a PC, download it and set below the folder where you extracted it.',
+    rtl433Missing: 'rtl_433 not found (sensors)',
+    rtl433Path: 'rtl_433 folder',
     codecserver: 'Digital voice: codecserver address',
     codecserverHint1: 'Hearing DMR, YSF and D-Star voice needs',
     codecserverHint2:
@@ -472,6 +479,45 @@ export const en: Dict = {
     dragFilter: 'Drag to move the filter',
     dragEdge: 'Drag to move this edge of the filter',
   },
+  planes: {
+    label: 'Aircraft (ADS-B)',
+    counts: (planes: number, placed: number) => `${planes} aircraft · ${placed} with position`,
+    mapTitle: 'Map of the aircraft, in another tab',
+    listening:
+      'Listening… aircraft show up as they transmit, several times per second. You need a 1090 MHz antenna with a view of the sky.',
+    ground: 'on the ground',
+    messages: (count: number) => n(count, 'message', 'messages'),
+    squawkTitle: 'Transponder code (squawk)',
+    alerts: { 7500: 'unlawful interference', 7600: 'radio failure', 7700: 'emergency' } as Record<string, string>,
+  },
+  acars: {
+    label: 'Aircraft messages',
+    counts: (messages: number, planes: number) => `${n(messages, 'message', 'messages')} · ${planes} aircraft`,
+    empty: 'No text',
+    emptyTitle: 'Also show the ones without text, such as link tests',
+    onlyEmpty: (count: number) => `${count} arrived without text.`,
+    listening: 'Waiting for messages. They are short and sparse: it can take a while between one and the next.',
+    labelTitle: 'Message type',
+    labels: { _d: 'acknowledgement', Q0: 'link test', SQ: 'station notice', XID: 'connection', TXT: 'text' } as Record<string, string>,
+    down: 'From the aircraft to the ground',
+    up: 'From the ground to the aircraft',
+    more: 'continues in another message',
+  },
+  sensors: {
+    label: 'Sensors (ISM)',
+    counts: (sensors: number, messages: number) => `${n(sensors, 'sensor', 'sensors')} · ${n(messages, 'message', 'messages')}`,
+    listening:
+      'Waiting for messages from thermometers, weather stations, tyre sensors and other devices. Most transmit once a minute or less.',
+    lowBattery: 'low battery',
+    received: (count: number) => `received ${count === 1 ? 'once' : `${count} times`}`,
+    fields: {
+      moisture: 'soil moisture',
+      wind_avg: 'wind',
+      wind_max: 'gusts',
+      wind_dir: 'wind from',
+      rain_rate: 'rain',
+    } as Record<string, string>,
+  },
   ais: {
     label: 'Ships (AIS)',
     channels: '161.975 and 162.025 MHz',
@@ -567,6 +613,7 @@ export const en: Dict = {
   map: {
     justNow: 'just now',
     marineVhf: 'Marine VHF',
+    airVhf: 'Airband VHF',
     destination: (d: string) => `bound for ${d}`,
     receiver: (name: string) => `${name} (receiver)`,
     receiverLink: 'Receiver',
@@ -578,6 +625,6 @@ export const en: Dict = {
     lastHours: (h: number) => `Last ${h} h`,
     colorBy: 'Color by',
     recent: 'Latest stations',
-    empty: 'No stations yet. Pick FT8, FT4, WSPR, APRS or AIS in the receiver.',
+    empty: 'No stations yet. Pick FT8, WSPR, JS8, APRS, AIS or ADS-B in the receiver.',
   },
 };

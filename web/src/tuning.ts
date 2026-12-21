@@ -32,7 +32,7 @@ export const DIGITAL: Record<
   {
     label: string;
     /** Con qué panel se muestran los mensajes. */
-    panel: 'wsjt' | 'aprs' | 'ais' | 'text' | 'image' | 'call' | 'pager';
+    panel: 'wsjt' | 'aprs' | 'ais' | 'text' | 'image' | 'call' | 'pager' | 'plane' | 'acars' | 'sensor';
     /** Paso de sintonía (Hz). */
     step: number;
     /** Duración del ciclo (ms), en los modos que decodifican por ciclos. */
@@ -42,8 +42,19 @@ export const DIGITAL: Record<
   ft8: { label: 'FT8', panel: 'wsjt', step: 1_000, cycle: 15_000 },
   ft4: { label: 'FT4', panel: 'wsjt', step: 1_000, cycle: 7_500 },
   wspr: { label: 'WSPR', panel: 'wsjt', step: 1_000, cycle: 120_000 },
+  jt65: { label: 'JT65', panel: 'wsjt', step: 1_000, cycle: 60_000 },
+  jt9: { label: 'JT9', panel: 'wsjt', step: 1_000, cycle: 60_000 },
+  q65: { label: 'Q65', panel: 'wsjt', step: 1_000, cycle: 30_000 },
+  fst4: { label: 'FST4', panel: 'wsjt', step: 1_000, cycle: 15_000 },
+  fst4w: { label: 'FST4W', panel: 'wsjt', step: 1_000, cycle: 120_000 },
+  msk144: { label: 'MSK144', panel: 'wsjt', step: 1_000, cycle: 15_000 },
+  js8: { label: 'JS8', panel: 'wsjt', step: 1_000, cycle: 15_000 },
   packet: { label: 'APRS', panel: 'aprs', step: 5_000 },
   ais: { label: 'AIS', panel: 'ais', step: 25_000 },
+  adsb: { label: 'ADS-B', panel: 'plane', step: 100_000 },
+  acars: { label: 'ACARS', panel: 'acars', step: 25_000 },
+  vdl2: { label: 'VDL2', panel: 'acars', step: 25_000 },
+  ism: { label: 'ISM', panel: 'sensor', step: 10_000 },
   cwdecoder: { label: 'CW Decoder', panel: 'text', step: 10 },
   rtty170: { label: 'RTTY 45/170', panel: 'text', step: 10 },
   rtty450: { label: 'RTTY 50/450', panel: 'text', step: 10 },
@@ -54,6 +65,7 @@ export const DIGITAL: Record<
   sstv: { label: 'SSTV USB', panel: 'image', step: 100 },
   sstvlsb: { label: 'SSTV LSB', panel: 'image', step: 100 },
   sstvfm: { label: 'SSTV FM', panel: 'image', step: 5_000 },
+  fax: { label: 'Fax', panel: 'image', step: 100 },
   dmr: { label: 'DMR', panel: 'call', step: 2_500 },
   ysf: { label: 'YSF', panel: 'call', step: 2_500 },
   dstar: { label: 'D-Star', panel: 'call', step: 2_500 },
@@ -95,6 +107,14 @@ function filterLimits(mode: ModeName): [number, number] {
     case 'ft8':
     case 'ft4':
     case 'wspr':
+    case 'jt65':
+    case 'jt9':
+    case 'q65':
+    case 'fst4':
+    case 'fst4w':
+    case 'msk144':
+    case 'js8':
+    case 'fax':
     case 'sstv':
       return [0, 5_000];
     case 'cw':
@@ -108,6 +128,7 @@ function filterLimits(mode: ModeName): [number, number] {
       return [-650, 3_000];
     case 'am':
     case 'sam':
+    case 'acars':
       return [-5_000, 5_000];
     case 'wfm':
       return [-120_000, 120_000];

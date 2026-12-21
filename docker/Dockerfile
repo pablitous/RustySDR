@@ -34,6 +34,7 @@ FROM debian:trixie-slim
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       libfftw3-single3 libgfortran5 libgomp1 libqt5core5t64 \
+      rtl-433 \
  && rm -rf /var/lib/apt/lists/*
 COPY --from=wsjtx /out/jt9 /out/wsprd /usr/local/bin/
 RUN useradd --system --uid 1000 --home /data rustysdr \

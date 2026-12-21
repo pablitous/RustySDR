@@ -1,10 +1,15 @@
 //! Modos digitales: se demodulan con un modo analógico de base y un decodificador saca los mensajes.
 //!
-//! - FT8, FT4 y WSPR (sobre USB) usan los programas de WSJT-X (`jt9`, `wsprd`), igual que
+//! - FT8, FT4, WSPR, JT65, JT9, Q65, FST4, FST4W y MSK144 (sobre USB) usan los programas de WSJT-X (`jt9`, `wsprd`), igual que
 //!   OpenWebRX: el audio de cada ciclo UTC se graba en un WAV de 12 kHz y se decodifica al final.
+//! - JS8 (sobre USB) va por ciclos como FT8, pero se decodifica acá mismo.
 //! - APRS (sobre NFM) se decodifica acá mismo, en Rust: AFSK 1200, AX.25 y APRS.
 //! - AIS no usa el audio: decodifica sus dos canales directo del IQ del receptor (el audio que
 //!   se escucha es NFM de la frecuencia sintonizada).
+//! - ACARS (sobre AM) saca los mensajes de los aviones del audio.
+//! - ADS-B (aviones) lee toda la banda del receptor, centrado en 1090 MHz; VDL2, el canal sintonizado; e ISM
+//!   (sensores), lo que lo rodea, con el programa `rtl_433`.
+//! - El fax meteorológico entrega imágenes, como la SSTV.
 //! - CW, RTTY, PSK31/63 y NAVTEX (sobre CW: se sintoniza el centro de la señal y se oye en 700 Hz)
 //!   entregan texto corrido.
 //! - DMR, YSF y D-Star tampoco usan el audio: del IQ sacan quién habla y a quién. La voz la decodifica un
@@ -15,6 +20,8 @@
 //! Para sumar un modo: una variante en [`DigitalMode`], su fila en [`SPECS`] y su decodificador
 //! en [`DigitalMode::start`], o en [`text::decoder`] si es de texto. En la web, su fila en `DIGITAL` (`web/src/tuning.ts`).
 
+pub mod acars;
+pub mod adsb;
 pub mod afsk;
 pub mod ais;
 pub mod aprs;
@@ -23,10 +30,14 @@ pub mod codec;
 pub mod cw;
 pub mod dmr;
 pub mod dstar;
+pub mod fax;
 pub mod fec;
 pub mod flex;
 pub mod fsk;
 pub mod images;
+pub mod iq;
+pub mod ism;
+pub mod js8;
 pub mod locator;
 pub mod navtex;
 pub mod pocsag;
@@ -36,6 +47,7 @@ pub mod spots;
 pub mod sstv;
 pub mod text;
 pub mod tone;
+pub mod vdl2;
 pub mod voice;
 pub mod wsjt;
 pub mod ysf;
@@ -54,10 +66,27 @@ pub enum DigitalMode {
     Ft8,
     Ft4,
     Wspr,
+    /// Los demás de WSJT-X: HF, LF, y MSK144 para reflejos en meteoros.
+    Jt65,
+    Jt9,
+    Q65,
+    Fst4,
+    Fst4w,
+    Msk144,
+    /// JS8 (JS8Call): conversaciones por teclado.
+    Js8,
     /// APRS: paquetes AX.25 a 1200 baudios.
     Packet,
     /// AIS: barcos, en 161,975 y 162,025 MHz.
     Ais,
+    /// ADS-B: aviones, en 1090 MHz.
+    Adsb,
+    /// VDL modo 2: el ACARS digital, en 136,975 MHz.
+    Vdl2,
+    /// Sensores de 433, 868 y 915 MHz, con `rtl_433`.
+    Ism,
+    /// ACARS: mensajes de los aviones, sobre AM.
+    Acars,
     /// RTTY de radioaficionados: 170 Hz, 45,45 baudios.
     Rtty170,
     /// RTTY meteorológico (DWD): 450 Hz, 50 baudios.
@@ -76,6 +105,8 @@ pub enum DigitalMode {
     SstvUsb,
     SstvLsb,
     SstvFm,
+    /// Fax meteorológico.
+    Fax,
     /// DMR: radio digital de dos canales de tiempo.
     Dmr,
     /// YSF (C4FM de Yaesu).
@@ -96,11 +127,11 @@ struct Spec {
     underlying: Mode,
     /// Filtro (Hz respecto de la frecuencia de dial).
     passband: (i32, i32),
-    /// Duración del ciclo en milisegundos (0 si no va por ciclos).
+    /// Duración del ciclo más corto en milisegundos (0 si no va por ciclos).
     interval_ms: u64,
 }
 
-const SPECS: [Spec; 20] = {
+const SPECS: [Spec; 32] = {
     use DigitalMode::*;
     const fn spec(
         mode: DigitalMode,
@@ -123,8 +154,19 @@ const SPECS: [Spec; 20] = {
         spec(Ft8, "ft8", "FT8", Mode::Usb, (0, 3000), 15_000),
         spec(Ft4, "ft4", "FT4", Mode::Usb, (0, 3000), 7_500),
         spec(Wspr, "wspr", "WSPR", Mode::Usb, (1350, 1650), 120_000),
+        spec(Jt65, "jt65", "JT65", Mode::Usb, (0, 3000), 60_000),
+        spec(Jt9, "jt9", "JT9", Mode::Usb, (0, 3000), 60_000),
+        spec(Q65, "q65", "Q65", Mode::Usb, (0, 3000), 30_000),
+        spec(Fst4, "fst4", "FST4", Mode::Usb, (0, 3000), 15_000),
+        spec(Fst4w, "fst4w", "FST4W", Mode::Usb, (1350, 1650), 120_000),
+        spec(Msk144, "msk144", "MSK144", Mode::Usb, (0, 3000), 15_000),
+        spec(Js8, "js8", "JS8", Mode::Usb, (0, 3000), 15_000),
         spec(Packet, "packet", "APRS", Mode::Nfm, (-6000, 6000), 0),
         spec(Ais, "ais", "AIS", Mode::Nfm, (-6000, 6000), 0),
+        spec(Adsb, "adsb", "ADS-B", Mode::Am, (-4000, 4000), 0),
+        spec(Vdl2, "vdl2", "VDL2", Mode::Am, (-9_000, 9_000), 0),
+        spec(Acars, "acars", "ACARS", Mode::Am, (-4000, 4000), 0),
+        spec(Ism, "ism", "ISM", Mode::Am, (-10_000, 10_000), 0),
         spec(Rtty170, "rtty170", "RTTY 45/170", Mode::Cw, (-170, 170), 0),
         spec(Rtty450, "rtty450", "RTTY 50/450", Mode::Cw, (-320, 320), 0),
         spec(Rtty85, "rtty85", "RTTY 50/85", Mode::Cw, (-130, 130), 0),
@@ -142,6 +184,7 @@ const SPECS: [Spec; 20] = {
         spec(SstvUsb, "sstv", "SSTV USB", Mode::Usb, (700, 2800), 0),
         spec(SstvLsb, "sstvlsb", "SSTV LSB", Mode::Lsb, (-2800, -700), 0),
         spec(SstvFm, "sstvfm", "SSTV FM", Mode::Nfm, (-6000, 6000), 0),
+        spec(Fax, "fax", "Fax", Mode::Usb, (900, 2900), 0),
         spec(Dmr, "dmr", "DMR", Mode::Nfm, (-6000, 6000), 0),
         spec(Ysf, "ysf", "YSF", Mode::Nfm, (-6000, 6000), 0),
         spec(Dstar, "dstar", "D-Star", Mode::Nfm, (-4000, 4000), 0),
@@ -191,12 +234,36 @@ impl DigitalMode {
     /// Arranca el decodificador, o `None` si falta un programa externo.
     pub fn start(self, ctx: &Context) -> Option<Box<dyn Decoder>> {
         match self {
-            DigitalMode::Ft8 | DigitalMode::Ft4 | DigitalMode::Wspr => {
+            _ if self.is_wsjt() => {
                 ctx.tools.program(self)?;
                 Some(Box::new(wsjt::WsjtDecoder::new(self, ctx)))
             }
+            DigitalMode::Js8 => Some(Box::new(js8::Js8Decoder::new(ctx))),
             DigitalMode::Packet => Some(Box::new(aprs::AprsDecoder::new(ctx))),
             DigitalMode::Ais => Some(Box::new(ais::AisDecoder::spawn(&ctx.rx, ctx.tx.clone()))),
+            DigitalMode::Acars => Some(Box::new(acars::AcarsDecoder::new(ctx))),
+            DigitalMode::Vdl2 => Some(Box::new(iq::IqDecoder::spawn(
+                ctx,
+                self,
+                true,
+                Box::new(|t| Ok(Box::new(vdl2::Vdl2::new(t)?))),
+            ))),
+            DigitalMode::Ism => {
+                let program = ctx.tools.rtl_433.clone()?;
+                Some(Box::new(iq::IqDecoder::spawn(
+                    ctx,
+                    self,
+                    true,
+                    Box::new(move |t| Ok(Box::new(ism::Ism::new(t, &program)?))),
+                )))
+            }
+            DigitalMode::Fax => Some(Box::new(fax::FaxDecoder::new(ctx))),
+            DigitalMode::Adsb => Some(Box::new(iq::IqDecoder::spawn(
+                ctx,
+                self,
+                false,
+                Box::new(|t| Ok(Box::new(adsb::Adsb::new(t)?))),
+            ))),
             DigitalMode::Dmr => Some(Box::new(voice::VoiceDecoder::spawn(
                 ctx,
                 self,
@@ -234,7 +301,7 @@ impl DigitalMode {
 
     /// Se decodifica con WSJT-X, por ciclos.
     pub fn is_wsjt(self) -> bool {
-        self.interval_ms() > 0
+        self.interval_ms() > 0 && self != DigitalMode::Js8
     }
 
     /// Entrega texto corrido (los modos sobre CW).

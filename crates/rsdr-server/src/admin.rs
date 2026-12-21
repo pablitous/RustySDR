@@ -270,6 +270,7 @@ async fn get_config(_: Admin, State(app): State<Arc<AppState>>) -> Json<Value> {
         "wsjt": {
             "jt9": live.tools.jt9.as_ref().map(|p| p.display().to_string()),
             "wsprd": live.tools.wsprd.as_ref().map(|p| p.display().to_string()),
+            "rtl_433": live.tools.rtl_433.as_ref().map(|p| p.display().to_string()),
         },
     }))
 }

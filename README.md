@@ -4,7 +4,7 @@ Receptor SDR web escrito en Rust, inspirado en [OpenWebRX+](https://github.com/0
 La misma aplicación funciona como **servidor web en Docker** y como **app de escritorio** en Windows, macOS y Linux.
 
 > Estado: **Fase 2**. Receptor RTL-SDR (V4 incluido) o simulado, cascada en vivo, AM / SAM / NFM / WFM / USB / LSB / CW
-> con audio, squelch y S-meter, configuración web, y decodificación de **FT8, FT4, WSPR, APRS y AIS** con mapa de estaciones.
+> con audio, squelch y S-meter, configuración web, y decodificación de **FT8, WSPR, JS8, APRS, barcos (AIS), aviones (ADS-B, ACARS, VDL2), sensores** y más, con mapa de estaciones.
 > Arquitectura completa: [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md).
 
 ## Estructura
@@ -120,6 +120,13 @@ La imagen aparece renglón por renglón en el panel de la derecha, y al terminar
 `images`, junto a `config.toml` (se conservan las últimas 500, y las ven todos los que entran a la web). Las que llegan
 muy cortadas, menos de un quinto, no se guardan.
 
+## Fax meteorológico
+
+**Fax** recibe los mapas del tiempo que varias estaciones transmiten en HF (los bookmarks traen sus frecuencias, ya
+corridas 1,9 kHz como hace falta en USB). La imagen aparece a medida que llega y se guarda como las de SSTV. Una carta
+tarda unos 10 minutos. Si se llega con la transmisión empezada se recibe desde ahí, pero el borde puede quedar corrido:
+dónde empieza cada renglón se avisa solo al principio. Lo que dura menos de medio minuto no se guarda.
+
 ## Radio digital: DMR, YSF y D-Star
 
 En **DMR** el panel muestra quién habla en cada canal de tiempo, a qué grupo o radio, el nombre que manda la radio si lo
@@ -159,6 +166,28 @@ llegan en partes se muestran enteros cuando llega la última.
 Los mensajes van sin cifrar y pueden traer datos personales, por ejemplo de hospitales o emergencias. En muchos países no
 se pueden divulgar: tenelo en cuenta si tu RustySDR está abierto a otras personas.
 
+## Aviones: ADS-B, ACARS y VDL2
+
+Los tres se decodifican dentro de RustySDR, sin programas aparte.
+
+- **ADS-B** (1090 MHz; perfil «ADS-B (aviones)», de 2,4 MHz) lee la posición, la altura, la velocidad, el rumbo, el vuelo
+  y el código de cada avión, y lo muestra en la lista y en el mapa, apuntando hacia donde va. Los aviones salen del mapa a
+  los 10 minutos y no se guardan. El perfil tiene que estar centrado en 1090 MHz y tener al menos 2 MHz de ancho.
+- **ACARS** son mensajes de texto cortos entre los aviones y las aerolíneas, en AM (por ejemplo 131,550 MHz). Las letras
+  dañadas se corrigen si son pocas; si no, el mensaje no se muestra.
+- **VDL2** es la versión digital, más rápida (136,975 MHz y vecinas). Se ven los mensajes ACARS que lleva adentro y los
+  avisos de conexión, que a veces traen la posición del avión. Los demás datos de la red no se interpretan.
+
+En ACARS y VDL2 el botón «Sin texto» muestra también los mensajes que son solo pruebas de enlace.
+
+## Sensores: ISM
+
+**ISM** muestra lo que mandan los termómetros, estaciones meteorológicas, sensores de neumáticos, medidores y otros
+aparatos de 433, 868 y 915 MHz, con el programa [rtl_433](https://github.com/merbanan/rtl_433). La imagen de Docker ya lo
+trae. En una PC, bajalo de [su página](https://github.com/merbanan/rtl_433/releases), descomprimilo e indicá la carpeta en
+Configuración → General (o `rtl_433_path` en `config.toml`); si está en el PATH, lo encuentra solo. Escucha 250 kHz
+alrededor de la frecuencia sintonizada, o 1 MHz por encima de 800 MHz.
+
 ## Estado
 
 El botón **📊 Estado** muestra u oculta, abajo a la izquierda, las estadísticas de la conexión y del servidor: audio en
@@ -192,7 +221,7 @@ en castellano.
 Para sumar un idioma: copiar `web/src/i18n/en.ts`, traducirlo y agregarlo en `web/src/i18n/index.ts`
 (TypeScript avisa si falta algún texto), y agregar la variante en `crates/rsdr-core/src/i18n.rs`.
 
-## FT8, FT4, WSPR, APRS, AIS y mapa
+## FT8, WSPR, JS8, APRS, AIS y mapa
 
 Elegí **FT8**, **FT4** o **WSPR** en los modos digitales (o un perfil como «FT8 20 m»): el audio USB de cada ciclo
 UTC (15 s, 7,5 s o 2 min) se decodifica con los programas de [WSJT-X](https://wsjt.sourceforge.io/wsjtx.html)
@@ -205,6 +234,14 @@ con locator se ubican en el **🗺 Mapa** (`/map`), con filtros por modo, banda 
   Configuración → General. Ahí también se ve si los encontró.
 - Las estaciones del mapa se guardan 24 h (configurable) en `spots.jsonl`, junto a `config.toml`.
 - Se decodifica mientras haya alguien en ese modo, aunque no tenga el audio prendido.
+
+**JT65, JT9, Q65, FST4, FST4W** y **MSK144** andan igual, también con `jt9`. Q65, FST4 y FST4W tienen ciclos de distinta
+duración según la banda: se escuchan las más usadas a la vez (Q65: 30A, 60A, 60C y 120E; FST4: 15, 30, 60 y 120 s; FST4W:
+120 y 300 s).
+
+**JS8** (conversaciones por teclado, como [JS8Call](https://github.com/js8call/js8call)) se decodifica dentro de RustySDR,
+en sus cuatro velocidades a la vez. Los textos largos van en varios ciclos: cada parte se muestra al llegar, con el
+indicativo de quien la manda adelante, en gris.
 
 **APRS** (modo «APRS», sobre NFM; perfil «APRS 2 m» en 144,930 MHz) se decodifica dentro de RustySDR, sin
 programas externos: demodulador AFSK 1200 baudios, tramas AX.25 y paquetes APRS (posiciones normales,
@@ -241,4 +278,4 @@ cd web && npm run typecheck
 
 ## Licencia
 
-AGPL-3.0-or-later, igual que OpenWebRX+.
+AGPL-3.0-or-later, igual que OpenWebRX+. El diccionario de JS8 es el de JS8Call, © Jordan Sherer KN4CRD, GPL-3.0.

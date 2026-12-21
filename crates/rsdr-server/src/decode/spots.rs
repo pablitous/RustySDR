@@ -2,7 +2,8 @@
 //!
 //! Se guarda el último spot de cada indicativo por modo y banda durante `map_hours` horas,
 //! en memoria y en `spots.jsonl` (junto a `config.toml`), una línea JSON por spot. Al arrancar
-//! se lee el archivo, se descartan los viejos y se reescribe compacto.
+//! se lee el archivo, se descartan los viejos y se reescribe compacto. Los aviones (ADS-B) quedan
+//! solo en memoria y unos minutos: después ya están en otro lado.
 
 use super::{band, locator};
 use rsdr_core::protocol::Decoded;
@@ -34,7 +35,10 @@ pub struct Spot {
     /// Datos de un barco AIS para armar su descripción (ver `ais_info`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ais: Option<serde_json::Value>,
-    /// Nombre (barcos AIS: el indicativo es el MMSI).
+    /// Datos de un avión: categoría, altura, código… (el indicativo es su dirección ICAO).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub adsb: Option<serde_json::Value>,
+    /// Nombre de un barco (el indicativo es el MMSI), o vuelo de un avión.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
     /// Rumbo (grados) y velocidad (km/h), si se mueve.
@@ -47,6 +51,10 @@ pub struct Spot {
     #[serde(default)]
     pub receiver: String,
 }
+
+/// Cuánto queda un avión en el mapa, y cada cuánto se informa que se movió (ms).
+const PLANE_KEEP: i64 = 10 * 60_000;
+const PLANE_EVERY: i64 = 3_000;
 
 type Key = (String, String, Option<String>);
 
@@ -97,8 +105,8 @@ impl SpotStore {
     fn compact(&self) {
         let Some(path) = &self.path else { return };
         let mut text = String::new();
-        for s in self.snapshot() {
-            text.push_str(&serde_json::to_string(&s).expect("serializable"));
+        for s in self.snapshot().iter().filter(|s| s.adsb.is_none()) {
+            text.push_str(&serde_json::to_string(s).expect("serializable"));
             text.push('\n');
         }
         if let Err(e) = crate::auth::write_private(path, text.as_bytes()) {
@@ -113,9 +121,9 @@ impl SpotStore {
 
     /// Spots vigentes, del más viejo al más nuevo.
     pub fn snapshot(&self) -> Vec<Spot> {
-        let cutoff = super::wsjt::now_ms() - *self.keep_ms.lock().unwrap();
+        let keep = *self.keep_ms.lock().unwrap();
         let mut spots = self.spots.lock().unwrap();
-        spots.retain(|_, s| s.time >= cutoff);
+        forget(&mut spots, keep);
         let mut v: Vec<Spot> = spots.values().cloned().collect();
         v.sort_by_key(|s| s.time);
         v
@@ -146,15 +154,18 @@ impl SpotStore {
             symbol: d.symbol.clone(),
             comment: comment(d),
             ais: ais_info(d),
+            adsb: d.adsb.clone(),
             name: d
                 .ais
                 .as_ref()
                 .and_then(|a| a["name"].as_str())
+                .or_else(|| d.adsb.as_ref()?["flight"].as_str())
                 .map(String::from),
             course: d
                 .aprs
                 .as_ref()
                 .or(d.ais.as_ref())
+                .or(d.adsb.as_ref())
                 .and_then(|a| a["course"].as_f64()),
             speed_kmh: d
                 .aprs
@@ -163,6 +174,7 @@ impl SpotStore {
                 .or_else(|| {
                     d.ais
                         .as_ref()
+                        .or(d.adsb.as_ref())
                         .and_then(|a| a["speed_kn"].as_f64())
                         .map(|kn| kn * 1.852)
                 }),
@@ -172,19 +184,25 @@ impl SpotStore {
         {
             let mut spots = self.spots.lock().unwrap();
             let key = key(&spot);
+            let every = if spot.adsb.is_some() {
+                PLANE_EVERY
+            } else {
+                10_000
+            };
             if spots.get(&key).is_some_and(|s| {
-                s.time >= spot.time || (s.msg == spot.msg && spot.time - s.time < 10_000)
+                s.time >= spot.time || (s.msg == spot.msg && spot.time - s.time < every)
             }) {
                 return None;
             }
             spots.insert(key, spot.clone());
             // Cada tanto se descartan los viejos.
             if spots.len().is_multiple_of(512) {
-                let cutoff = super::wsjt::now_ms() - *self.keep_ms.lock().unwrap();
-                spots.retain(|_, s| s.time >= cutoff);
+                forget(&mut spots, *self.keep_ms.lock().unwrap());
             }
         }
-        self.append(&spot);
+        if spot.adsb.is_none() {
+            self.append(&spot);
+        }
         let _ = self.events.send(spot.clone());
         Some(spot)
     }
@@ -231,6 +249,19 @@ fn ais_info(d: &Decoded) -> Option<serde_json::Value> {
     }))
 }
 
+/// Saca los que ya tienen más de `keep` ms.
+fn forget(spots: &mut HashMap<Key, Spot>, keep: i64) {
+    let now = super::wsjt::now_ms();
+    spots.retain(|_, s| {
+        let keep = if s.adsb.is_some() {
+            keep.min(PLANE_KEEP)
+        } else {
+            keep
+        };
+        now - s.time <= keep
+    });
+}
+
 fn key(s: &Spot) -> Key {
     (s.callsign.clone(), s.mode.clone(), s.band.clone())
 }
@@ -258,6 +289,38 @@ mod tests {
             locator: Some("GF05".into()),
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn planes_move_and_are_not_saved() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("spots.jsonl");
+        let now = super::super::wsjt::now_ms();
+        let store = SpotStore::open(Some(path.clone()), 24);
+        let plane = |ago: i64| Decoded {
+            mode: "adsb".into(),
+            time: now - ago,
+            freq: 1_090_000_000,
+            callsign: Some("E06545".into()),
+            lat: Some(-34.8),
+            lon: Some(-58.5),
+            adsb: Some(serde_json::json!({
+                "flight": "ARG1303", "speed_kn": 100.0, "course": 90.0
+            })),
+            ..Default::default()
+        };
+        let spot = store.add(&plane(9_000), "rtl").unwrap();
+        assert_eq!(spot.name.as_deref(), Some("ARG1303"));
+        assert!((spot.speed_kmh.unwrap() - 185.2).abs() < 1e-6);
+        assert_eq!(spot.course, Some(90.0));
+        assert_eq!(spot.band.as_deref(), Some("1090 MHz"));
+        assert!(store.add(&plane(8_000), "rtl").is_none(), "muy seguido");
+        assert!(store.add(&plane(5_000), "rtl").is_some());
+        assert_eq!(store.snapshot().len(), 1);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "");
+        let store = SpotStore::open(None, 24);
+        store.add(&plane(PLANE_KEEP + 1_000), "rtl");
+        assert!(store.snapshot().is_empty());
     }
 
     #[test]
