@@ -217,6 +217,9 @@ y los perfiles de cada receptor (2 m, 40 m, FM…): frecuencia central, ancho de
 frecuencia inicial y paso de sintonía. **Guardar y aplicar** reescribe `config.toml` y reinicia los receptores
 sin cortar el servidor; solo la dirección, el puerto y la compatibilidad con OpenWebRX piden reiniciar.
 
+Al actualizar RustySDR, los perfiles por defecto nuevos se agregan solos al final de la lista. Los que ya tenés no se tocan, y
+los que borraste no vuelven. Un receptor que solo tiene perfiles propios queda como está.
+
 La configuración está protegida con usuario y contraseña (`users.json`, junto a `config.toml`; mismo formato
 que OpenWebRX+, así que se puede copiar el de una instalación existente). El primer usuario se crea:
 

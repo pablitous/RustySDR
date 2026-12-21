@@ -428,7 +428,7 @@ fn stamp() -> String {
 }
 
 /// Antes de reescribir un archivo, guarda una copia en `backups/` (quedan las últimas 10 de cada tipo).
-fn backup_file(path: &std::path::Path, kind: &str, ext: &str) {
+pub(crate) fn backup_file(path: &std::path::Path, kind: &str, ext: &str) {
     if !path.exists() {
         return;
     }

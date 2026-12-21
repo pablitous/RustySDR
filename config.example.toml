@@ -50,6 +50,22 @@ tuning_step = 10000
 waterfall_auto = true
 
 [[receiver.profile]]
+name = "Onda corta 49 m"
+center = "6.1 MHz"
+sample_rate = "1.024 MHz"
+mode = "am"
+tuning_step = 5000
+waterfall_auto = true
+
+[[receiver.profile]]
+name = "Onda corta 31 m"
+center = "9.65 MHz"
+sample_rate = "1.024 MHz"
+mode = "am"
+tuning_step = 5000
+waterfall_auto = true
+
+[[receiver.profile]]
 name = "Banda aérea"
 center = "119.5 MHz"
 sample_rate = "2.4 MHz"
@@ -130,6 +146,14 @@ mode = "usb"
 waterfall_auto = true
 
 [[receiver.profile]]
+name = "CW 40 m"
+center = "7.15 MHz"
+sample_rate = "1.024 MHz"
+mode = "cwdecoder"
+start_freq = "7.03 MHz"
+waterfall_auto = true
+
+[[receiver.profile]]
 name = "FT8 80 m"
 center = "3.75 MHz"
 sample_rate = "1.024 MHz"
@@ -143,6 +167,14 @@ center = "7.15 MHz"
 sample_rate = "1.024 MHz"
 mode = "ft8"
 start_freq = "7.074 MHz"
+waterfall_auto = true
+
+[[receiver.profile]]
+name = "FT8 30 m"
+center = "10.125 MHz"
+sample_rate = "1.024 MHz"
+mode = "ft8"
+start_freq = "10.136 MHz"
 waterfall_auto = true
 
 [[receiver.profile]]
@@ -171,6 +203,14 @@ start_freq = "28.074 MHz"
 waterfall_auto = true
 
 [[receiver.profile]]
+name = "FT8 6 m"
+center = "50.3 MHz"
+sample_rate = "1.024 MHz"
+mode = "ft8"
+start_freq = "50.313 MHz"
+waterfall_auto = true
+
+[[receiver.profile]]
 name = "FT4 40 m"
 center = "7.15 MHz"
 sample_rate = "1.024 MHz"
@@ -187,11 +227,51 @@ start_freq = "14.08 MHz"
 waterfall_auto = true
 
 [[receiver.profile]]
+name = "WSPR 40 m"
+center = "7.15 MHz"
+sample_rate = "1.024 MHz"
+mode = "wspr"
+start_freq = "7.0386 MHz"
+waterfall_auto = true
+
+[[receiver.profile]]
 name = "WSPR 20 m"
 center = "14.175 MHz"
 sample_rate = "1.024 MHz"
 mode = "wspr"
 start_freq = "14.0956 MHz"
+waterfall_auto = true
+
+[[receiver.profile]]
+name = "JS8 40 m"
+center = "7.15 MHz"
+sample_rate = "1.024 MHz"
+mode = "js8"
+start_freq = "7.078 MHz"
+waterfall_auto = true
+
+[[receiver.profile]]
+name = "SSTV 20 m"
+center = "14.175 MHz"
+sample_rate = "1.024 MHz"
+mode = "sstv"
+start_freq = "14.23 MHz"
+waterfall_auto = true
+
+[[receiver.profile]]
+name = "NAVTEX (avisos a barcos)"
+center = "0.7 MHz"
+sample_rate = "1.024 MHz"
+mode = "navtex"
+start_freq = "0.518 MHz"
+waterfall_auto = true
+
+[[receiver.profile]]
+name = "Fax meteorológico"
+center = "8.6 MHz"
+sample_rate = "1.024 MHz"
+mode = "fax"
+start_freq = "8.6751 MHz"
 waterfall_auto = true
 
 [[receiver.profile]]
@@ -212,6 +292,15 @@ tuning_step = 5000
 waterfall_auto = true
 
 [[receiver.profile]]
+name = "VHF marina"
+center = "157 MHz"
+sample_rate = "2.4 MHz"
+mode = "nfm"
+start_freq = "156.8 MHz"
+tuning_step = 25000
+waterfall_auto = true
+
+[[receiver.profile]]
 name = "AIS (barcos)"
 center = "162 MHz"
 sample_rate = "2.4 MHz"
@@ -229,6 +318,14 @@ tuning_step = 12500
 waterfall_auto = true
 
 [[receiver.profile]]
+name = "DMR 70 cm"
+center = "439 MHz"
+sample_rate = "2.4 MHz"
+mode = "dmr"
+tuning_step = 12500
+waterfall_auto = true
+
+[[receiver.profile]]
 name = "LoRa APRS 70 cm"
 center = "434 MHz"
 sample_rate = "2.4 MHz"
@@ -237,11 +334,36 @@ start_freq = "433.775 MHz"
 waterfall_auto = true
 
 [[receiver.profile]]
+name = "Handys FRS / GMRS"
+center = "463 MHz"
+sample_rate = "2.4 MHz"
+mode = "nfm"
+start_freq = "462.5625 MHz"
+tuning_step = 12500
+waterfall_auto = true
+
+[[receiver.profile]]
 name = "Sensores 433 MHz"
 center = "434 MHz"
 sample_rate = "1.024 MHz"
 mode = "ism"
 start_freq = "433.92 MHz"
+waterfall_auto = true
+
+[[receiver.profile]]
+name = "Sensores 915 MHz"
+center = "915 MHz"
+sample_rate = "1.024 MHz"
+mode = "ism"
+waterfall_auto = true
+
+[[receiver.profile]]
+name = "Pagers 930 MHz"
+center = "930.5 MHz"
+sample_rate = "2.4 MHz"
+mode = "flex"
+start_freq = "929.6125 MHz"
+tuning_step = 12500
 waterfall_auto = true
 
 [[receiver.profile]]

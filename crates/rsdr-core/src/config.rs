@@ -238,22 +238,70 @@ pub fn default_profiles_in(lang: Lang) -> Vec<Profile> {
     let mut list = spanish_profiles();
     if lang == Lang::En {
         for p in &mut list {
-            let en = match p.name.as_str() {
-                "FM comercial" => "FM broadcast",
-                "Onda media (AM)" => "Medium wave (AM)",
-                "Banda aérea" => "Airband",
-                "11 m (Banda Ciudadana)" => "11 m (Citizens Band)",
-                "AIS (barcos)" => "AIS (ships)",
-                "ADS-B (aviones)" => "ADS-B (aircraft)",
-                "ACARS (aviones)" => "ACARS (aircraft)",
-                "VDL2 (aviones)" => "VDL2 (aircraft)",
-                "Sensores 433 MHz" => "433 MHz sensors",
-                _ => continue,
-            };
-            p.name = en.into();
+            p.name = english_name(&p.name).into();
         }
     }
     list
+}
+
+/// Nombre en inglés de un perfil por defecto; el mismo si no cambia.
+fn english_name(name: &str) -> &str {
+    match name {
+        "FM comercial" => "FM broadcast",
+        "Onda media (AM)" => "Medium wave (AM)",
+        "Banda aérea" => "Airband",
+        "11 m (Banda Ciudadana)" => "11 m (Citizens Band)",
+        "AIS (barcos)" => "AIS (ships)",
+        "ADS-B (aviones)" => "ADS-B (aircraft)",
+        "ACARS (aviones)" => "ACARS (aircraft)",
+        "VDL2 (aviones)" => "VDL2 (aircraft)",
+        "Sensores 433 MHz" => "433 MHz sensors",
+        "Onda corta 49 m" => "49 m shortwave",
+        "Onda corta 31 m" => "31 m shortwave",
+        "NAVTEX (avisos a barcos)" => "NAVTEX (ship warnings)",
+        "Fax meteorológico" => "Weather fax",
+        "VHF marina" => "Marine VHF",
+        "Handys FRS / GMRS" => "FRS / GMRS radios",
+        "Sensores 915 MHz" => "915 MHz sensors",
+        "Pagers 930 MHz" => "930 MHz pagers",
+        _ => name,
+    }
+}
+
+/// Los que aparecieron en la versión que empezó a agregarlos sola: a una instalación anterior le
+/// faltan estos, y cualquier otro que no tenga es porque lo borraron.
+const FIRST_ADDED: [&str; 19] = [
+    "Onda corta 49 m",
+    "Onda corta 31 m",
+    "CW 40 m",
+    "FT8 30 m",
+    "FT8 6 m",
+    "WSPR 40 m",
+    "JS8 40 m",
+    "SSTV 20 m",
+    "NAVTEX (avisos a barcos)",
+    "Fax meteorológico",
+    "VHF marina",
+    "DMR 70 cm",
+    "Handys FRS / GMRS",
+    "Sensores 433 MHz",
+    "Sensores 915 MHz",
+    "Pagers 930 MHz",
+    "ACARS (aviones)",
+    "VDL2 (aviones)",
+    "ADS-B (aviones)",
+];
+
+/// Los perfiles por defecto que ya conocía una instalación que no los anotaba.
+pub fn old_default_names() -> Vec<String> {
+    let mut names = default_names();
+    names.retain(|n| !FIRST_ADDED.contains(&n.as_str()));
+    names
+}
+
+/// Nombres (en castellano) de todos los perfiles por defecto.
+pub fn default_names() -> Vec<String> {
+    spanish_profiles().into_iter().map(|p| p.name).collect()
 }
 
 fn spanish_profiles() -> Vec<Profile> {
@@ -288,6 +336,22 @@ fn spanish_profiles() -> Vec<Profile> {
             None,
             Some(10_000),
         ),
+        p(
+            "Onda corta 49 m",
+            6_100_000,
+            narrow,
+            "am",
+            None,
+            Some(5_000),
+        ),
+        p(
+            "Onda corta 31 m",
+            9_650_000,
+            narrow,
+            "am",
+            None,
+            Some(5_000),
+        ),
         p("Banda aérea", 119_500 * K, wide, "am", None, Some(25_000)),
         // HF: bandas de radioaficionados
         p("80 m", 3_750 * K, narrow, "lsb", None, None),
@@ -307,9 +371,25 @@ fn spanish_profiles() -> Vec<Profile> {
             Some(5_000),
         ),
         p("10 m", 28_500 * K, narrow, "usb", None, None),
+        p(
+            "CW 40 m",
+            7_150_000,
+            narrow,
+            "cwdecoder",
+            Some(7_030_000),
+            None,
+        ),
         // HF: modos digitales (frecuencias del plan de banda de la Región 2)
         p("FT8 80 m", 3_750 * K, narrow, "ft8", Some(3_573 * K), None),
         p("FT8 40 m", 7_150 * K, narrow, "ft8", Some(7_074 * K), None),
+        p(
+            "FT8 30 m",
+            10_125_000,
+            narrow,
+            "ft8",
+            Some(10_136_000),
+            None,
+        ),
         Profile {
             gain: Some(Gain::Auto),
             ..p(
@@ -337,6 +417,7 @@ fn spanish_profiles() -> Vec<Profile> {
             Some(28_074 * K),
             None,
         ),
+        p("FT8 6 m", 50_300_000, narrow, "ft8", Some(50_313_000), None),
         p("FT4 40 m", 7_150 * K, narrow, "ft4", Some(7_047_500), None),
         p(
             "FT4 20 m",
@@ -347,11 +428,44 @@ fn spanish_profiles() -> Vec<Profile> {
             None,
         ),
         p(
+            "WSPR 40 m",
+            7_150_000,
+            narrow,
+            "wspr",
+            Some(7_038_600),
+            None,
+        ),
+        p(
             "WSPR 20 m",
             14_175 * K,
             narrow,
             "wspr",
             Some(14_095_600),
+            None,
+        ),
+        p("JS8 40 m", 7_150_000, narrow, "js8", Some(7_078_000), None),
+        p(
+            "SSTV 20 m",
+            14_175_000,
+            narrow,
+            "sstv",
+            Some(14_230_000),
+            None,
+        ),
+        p(
+            "NAVTEX (avisos a barcos)",
+            700_000,
+            narrow,
+            "navtex",
+            Some(518_000),
+            None,
+        ),
+        p(
+            "Fax meteorológico",
+            8_600_000,
+            narrow,
+            "fax",
+            Some(8_675_100),
             None,
         ),
         // VHF / UHF
@@ -365,6 +479,14 @@ fn spanish_profiles() -> Vec<Profile> {
             Some(5_000),
         ),
         p(
+            "VHF marina",
+            157_000_000,
+            wide,
+            "nfm",
+            Some(156_800_000),
+            Some(25_000),
+        ),
+        p(
             "AIS (barcos)",
             162 * M,
             wide,
@@ -373,6 +495,7 @@ fn spanish_profiles() -> Vec<Profile> {
             Some(25_000),
         ),
         p("70 cm", 435 * M, wide, "nfm", None, Some(12_500)),
+        p("DMR 70 cm", 439_000_000, wide, "dmr", None, Some(12_500)),
         p(
             "LoRa APRS 70 cm",
             434 * M,
@@ -382,12 +505,29 @@ fn spanish_profiles() -> Vec<Profile> {
             None,
         ),
         p(
+            "Handys FRS / GMRS",
+            463_000_000,
+            wide,
+            "nfm",
+            Some(462_562_500),
+            Some(12_500),
+        ),
+        p(
             "Sensores 433 MHz",
             434 * M,
             narrow,
             "ism",
             Some(433_920 * K),
             None,
+        ),
+        p("Sensores 915 MHz", 915_000_000, narrow, "ism", None, None),
+        p(
+            "Pagers 930 MHz",
+            930_500_000,
+            wide,
+            "flex",
+            Some(929_612_500),
+            Some(12_500),
         ),
         // Aviones
         p(
@@ -478,6 +618,33 @@ impl Config {
             "# Configuración de RustySDR. La pantalla de configuración de la web reescribe este archivo.\n\
              # Ejemplo comentado: config.example.toml\n\n{body}"
         )
+    }
+
+    /// Agrega, al final de cada receptor, los perfiles por defecto que no están en `known` (los que
+    /// la instalación ya conocía). No cambia los que hay ni repone los borrados. Un receptor que
+    /// no usa ninguno de los perfiles por defecto queda como está. Devuelve los nombres agregados.
+    pub fn add_new_profiles(&mut self, known: &[String]) -> Vec<String> {
+        let mut added = Vec::new();
+        for r in &mut self.receivers {
+            let has = |name: &str| r.profiles.iter().any(|p| p.name == name);
+            let uses = |name: &String| has(name) || has(english_name(name));
+            if !known.iter().any(uses) {
+                continue;
+            }
+            let english = known
+                .iter()
+                .any(|n| english_name(n) != n && has(english_name(n)));
+            let mut new = spanish_profiles();
+            new.retain(|p| !known.contains(&p.name) && !uses(&p.name));
+            for mut p in new {
+                if english {
+                    p.name = english_name(&p.name).into();
+                }
+                added.push(p.name.clone());
+                r.profiles.push(p);
+            }
+        }
+        added
     }
 
     /// Sin receptores configurados, arranca uno automático (el primer RTL-SDR, o uno simulado
@@ -656,7 +823,49 @@ mod tests {
     fn example_config_is_the_default() {
         let example = Config::from_toml_str(include_str!("../../../config.example.toml")).unwrap();
         assert_eq!(example, Config::from_toml_str("").unwrap());
-        assert_eq!(example.receivers[0].profiles.len(), 30);
+        assert_eq!(example.receivers[0].profiles.len(), 45);
+    }
+
+    #[test]
+    fn an_update_only_adds_new_profiles() {
+        let mut c = Config::from_toml_str("").unwrap();
+        let known = old_default_names();
+        assert_eq!(known.len(), 26);
+        let list = &mut c.receivers[0].profiles;
+        // Una instalación anterior, con uno borrado, uno cambiado y uno propio en el medio.
+        list.retain(|p| known.contains(&p.name) && p.name != "80 m");
+        list[0].center = Hz(99_000_000);
+        let mut own = list[1].clone();
+        own.name = "Repetidora".into();
+        list.insert(3, own);
+        let before = list.clone();
+        let mut only_own = c.receivers[0].clone();
+        only_own.id = "otro".into();
+        only_own.profiles.retain(|p| p.name == "Repetidora");
+        c.receivers.push(only_own.clone());
+
+        let mut english = c.clone();
+        for p in &mut english.receivers[0].profiles {
+            p.name = english_name(&p.name).into();
+        }
+
+        assert_eq!(c.add_new_profiles(&known).len(), 19);
+        let now = &c.receivers[0].profiles;
+        assert_eq!(now[..before.len()], before);
+        assert!(now.iter().any(|p| p.name == "ADS-B (aviones)"));
+        assert!(
+            !now.iter().any(|p| p.name == "80 m"),
+            "no repone los borrados"
+        );
+        assert_eq!(c.receivers[1], only_own);
+
+        // La segunda vez ya no hay nada que agregar, aunque borren alguno.
+        c.receivers[0].profiles.pop();
+        assert!(c.add_new_profiles(&default_names()).is_empty());
+
+        let added = english.add_new_profiles(&known);
+        assert!(added.contains(&"ADS-B (aircraft)".to_string()));
+        assert_eq!(added.len(), 19);
     }
 
     #[test]

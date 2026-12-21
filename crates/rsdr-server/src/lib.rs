@@ -168,11 +168,36 @@ pub async fn serve(
     Ok(())
 }
 
-pub fn state(config: Config, config_path: PathBuf) -> anyhow::Result<AppState> {
+/// Después de una actualización, suma los perfiles por defecto nuevos a la configuración que hay.
+fn add_new_profiles(config: &mut Config, path: &std::path::Path, saved: &persist::StateFile) {
+    let known = saved.known_profiles();
+    let added = config.add_new_profiles(&known);
+    if !added.is_empty() {
+        // Al archivo va lo que ya decía más los nuevos, sin lo que venga de variables de entorno.
+        let write = || -> anyhow::Result<()> {
+            let mut file = Config::from_toml_str(&std::fs::read_to_string(path)?)?;
+            file.add_new_profiles(&known);
+            admin::backup_file(path, "config", "toml");
+            Ok(auth::write_private(path, file.to_toml().as_bytes())?)
+        };
+        if path.exists()
+            && let Err(e) = write()
+        {
+            // Se intenta de nuevo la próxima vez.
+            tracing::warn!("no se pudieron guardar los perfiles nuevos: {e:#}");
+            return;
+        }
+        tracing::info!("perfiles nuevos de esta versión: {}", added.join(", "));
+    }
+    saved.learn_profiles();
+}
+
+pub fn state(mut config: Config, config_path: PathBuf) -> anyhow::Result<AppState> {
     let users = auth::UserStore::open(auth::UserStore::path_for(&config_path))?;
     let saved = Arc::new(persist::StateFile::open(persist::StateFile::path_for(
         &config_path,
     )));
+    add_new_profiles(&mut config, &config_path, &saved);
     let sessions = auth::Sessions::open(auth::Sessions::path_for(&config_path));
     let spots = Arc::new(decode::spots::SpotStore::open(
         Some(decode::spots::SpotStore::path_for(&config_path)),

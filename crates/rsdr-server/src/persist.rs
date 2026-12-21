@@ -62,11 +62,16 @@ impl Tuning {
 #[derive(Default, Serialize, Deserialize)]
 struct FileFormat {
     receivers: BTreeMap<String, LastState>,
+    /// Perfiles por defecto que esta instalación ya conoce: los que aparezcan después son nuevos.
+    /// Falta en las instalaciones anteriores a que se anotara.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    default_profiles: Option<Vec<String>>,
 }
 
 pub struct StateFile {
     path: PathBuf,
     receivers: Mutex<BTreeMap<String, LastState>>,
+    default_profiles: Mutex<Option<Vec<String>>>,
     dirty: AtomicBool,
 }
 
@@ -74,19 +79,24 @@ impl StateFile {
     /// Lee `state.json`. Si falta o está dañado se empieza de cero (no es información crítica).
     pub fn open(path: impl Into<PathBuf>) -> Self {
         let path = path.into();
-        let receivers = std::fs::read_to_string(&path)
+        let f = std::fs::read_to_string(&path)
             .ok()
             .and_then(|s| match serde_json::from_str::<FileFormat>(&s) {
-                Ok(f) => Some(f.receivers),
+                Ok(f) => Some(f),
                 Err(e) => {
                     tracing::warn!("ignoro {}: {e}", path.display());
                     None
                 }
             })
-            .unwrap_or_default();
+            // La primera vez los perfiles son los que eligió quien instala: nada es nuevo.
+            .unwrap_or_else(|| FileFormat {
+                default_profiles: Some(rsdr_core::config::default_names()),
+                ..Default::default()
+            });
         Self {
             path,
-            receivers: Mutex::new(receivers),
+            receivers: Mutex::new(f.receivers),
+            default_profiles: Mutex::new(f.default_profiles),
             dirty: AtomicBool::new(false),
         }
     }
@@ -96,6 +106,28 @@ impl StateFile {
             .parent()
             .unwrap_or(Path::new("."))
             .join("state.json")
+    }
+
+    /// Los perfiles por defecto que esta instalación ya conoce.
+    pub fn known_profiles(&self) -> Vec<String> {
+        let known = self.default_profiles.lock().unwrap().clone();
+        known.unwrap_or_else(rsdr_core::config::old_default_names)
+    }
+
+    /// Anota que los de esta versión ya se conocen.
+    pub fn learn_profiles(&self) {
+        // Se suman a los anteriores: al volver a una versión vieja no se olvida nada.
+        let mut names = self.known_profiles();
+        for n in rsdr_core::config::default_names() {
+            if !names.contains(&n) {
+                names.push(n);
+            }
+        }
+        let mut known = self.default_profiles.lock().unwrap();
+        if known.as_ref() != Some(&names) {
+            *known = Some(names);
+            self.dirty.store(true, Ordering::Relaxed);
+        }
     }
 
     pub fn get(&self, receiver: &str) -> Option<LastState> {
@@ -114,13 +146,19 @@ impl StateFile {
 
     pub fn snapshot(&self) -> serde_json::Value {
         let receivers = self.receivers.lock().unwrap().clone();
-        serde_json::to_value(FileFormat { receivers }).expect("serializable")
+        let default_profiles = self.default_profiles.lock().unwrap().clone();
+        serde_json::to_value(FileFormat {
+            receivers,
+            default_profiles,
+        })
+        .expect("serializable")
     }
 
     /// Reemplaza todo (al restaurar una copia de seguridad).
     pub fn replace(&self, v: serde_json::Value) -> Result<(), serde_json::Error> {
         let f: FileFormat = serde_json::from_value(v)?;
         *self.receivers.lock().unwrap() = f.receivers;
+        *self.default_profiles.lock().unwrap() = f.default_profiles;
         self.dirty.store(true, Ordering::Relaxed);
         Ok(())
     }
