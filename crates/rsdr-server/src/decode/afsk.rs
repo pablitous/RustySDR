@@ -340,7 +340,9 @@ fn afsk_wav() {
     let b = std::fs::read(path).unwrap();
     let rate = u32::from_le_bytes([b[24], b[25], b[26], b[27]]);
     let audio: Vec<f32> = b[44..]
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .map(|c| i16::from_le_bytes([c[0], c[1]]) as f32 / 32768.0)
         .collect();
     let mut d = AfskDemod::new(rate);

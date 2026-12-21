@@ -92,13 +92,18 @@ function Stats() {
   );
 }
 
-function Stat({ name, value, fill = 0, warn = false }: { name: string; value: string; fill?: number; warn?: boolean }) {
+function Stat({ name, value, fill, warn = false }: { name: string; value: string; fill?: number; warn?: boolean }) {
   return (
     <div className={`stat ${warn ? 'warn' : ''}`}>
-      <div className="stat-fill" style={{ width: `${Math.max(0, Math.min(1, fill)) * 100}%` }} />
-      <span>
-        {name} [{value}]
-      </span>
+      <div className="stat-head">
+        <span className="stat-name">{name}</span>
+        <span className="stat-value">{value}</span>
+      </div>
+      {fill !== undefined && (
+        <div className="stat-bar">
+          <div className="stat-fill" style={{ width: `${Math.max(0, Math.min(1, fill)) * 100}%` }} />
+        </div>
+      )}
     </div>
   );
 }

@@ -562,7 +562,7 @@ mod tests {
         // Ni cortes ni saltos de volumen: cada ventana de 10 ms mantiene su pico.
         let peak = |w: &[f32]| w.iter().fold(0.0f32, |m, x| m.max(x.abs()));
         let steady = peak(&out[5_000..5_800]);
-        for w in out[5_800..].chunks_exact(120) {
+        for w in out[5_800..].as_chunks::<120>().0 {
             let r = peak(w) / steady;
             assert!((0.8..1.2).contains(&r), "salto de nivel: {r}");
         }

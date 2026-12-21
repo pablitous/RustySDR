@@ -684,7 +684,9 @@ mod tests {
                 }
                 let bytes = std::fs::read(file.path()).unwrap();
                 let samples: Vec<i16> = bytes[44..]
-                    .chunks_exact(2)
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
                     .map(|c| i16::from_le_bytes([c[0], c[1]]))
                     .collect();
                 let ms = samples.len() as u64 / 12;
@@ -750,7 +752,9 @@ mod tests {
             .unwrap();
         let bytes = std::fs::read(wav.path()).unwrap();
         let samples: Vec<i16> = bytes[44..]
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .map(|c| i16::from_le_bytes([c[0], c[1]]))
             .collect();
         let cycle = Cycle {

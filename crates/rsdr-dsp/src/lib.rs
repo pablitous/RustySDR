@@ -6,6 +6,7 @@ pub mod channel;
 pub mod demod;
 pub mod denoise;
 pub mod fir;
+pub mod gmsk;
 pub mod modes;
 pub mod nco;
 pub mod rds;

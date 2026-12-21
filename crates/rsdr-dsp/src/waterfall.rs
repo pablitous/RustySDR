@@ -117,7 +117,9 @@ pub fn channel_noise(row: &[f32], rate: f64, offset: f64, low: i32, high: i32) -
     let half = (width * 5.0).max(50_000.0).max(bin * 200.0);
     let at = |hz: f64| (((hz + rate / 2.0) / bin).max(0.0) as usize).min(row.len());
     let mut groups: Vec<f32> = row[at(center - half)..at(center + half)]
-        .chunks_exact(GROUP)
+        .as_chunks::<GROUP>()
+        .0
+        .iter()
         .map(|c| c.iter().map(|db| 10f32.powf(db / 10.0)).sum::<f32>() / GROUP as f32)
         .collect();
     if groups.is_empty() {

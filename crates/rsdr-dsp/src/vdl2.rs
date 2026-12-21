@@ -320,7 +320,9 @@ fn spread(bytes: &[u8], lens: &[usize]) -> Vec<Vec<u8>> {
 /// Corrige los datos y saca las tramas.
 fn data(bits: &[bool], length: usize) -> Option<Vec<Vec<u8>>> {
     let bytes: Vec<u8> = bits
-        .chunks_exact(8)
+        .as_chunks::<8>()
+        .0
+        .iter()
         .map(|c| c.iter().rev().fold(0, |b, &x| b << 1 | u8::from(x)))
         .collect();
     let len = length.div_ceil(8);
@@ -771,7 +773,9 @@ mod tests {
         let rate: f64 = std::env::var("VDL2_RATE").unwrap().parse().unwrap();
         let part = |a: u8, b: u8| f32::from(i16::from_le_bytes([a, b])) / 32_768.0;
         let iq: Vec<Complex32> = raw[44..]
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .map(|c| Complex32::new(part(c[0], c[1]), part(c[2], c[3])))
             .collect();
         let mut v = Vdl2::new(rate, 0.0);

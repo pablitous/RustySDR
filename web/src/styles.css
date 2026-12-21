@@ -114,16 +114,18 @@ html, body, #root { height: 100%; margin: 0; background: var(--bg); color: var(-
 /* --- Panel de estado --- */
 .main { position: relative; }
 .stats {
-  position: absolute; left: 8px; bottom: 8px; display: grid; grid-template-columns: repeat(3, 190px); gap: 4px;
-  max-width: calc(100% - 16px); pointer-events: none;
+  position: absolute; left: 8px; bottom: 8px; display: grid; grid-template-columns: repeat(3, 150px); gap: 6px 14px;
+  max-width: calc(100% - 16px); padding: 8px 12px; border-radius: 10px; background: rgba(11, 15, 20, 0.75);
+  border: 1px solid var(--line); backdrop-filter: blur(4px); pointer-events: none;
 }
-.stat {
-  position: relative; overflow: hidden; border-radius: 5px; padding: 3px 8px; text-align: center; white-space: nowrap;
-  font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; background: rgba(6, 50, 60, 0.9);
-}
-.stat span { position: relative; }
-.stat-fill { position: absolute; inset: 0 auto 0 0; background: #0e8f8f; transition: width 0.3s linear; }
-.stat.warn .stat-fill { background: #b91c1c; }
+.stat { display: flex; flex-direction: column; justify-content: center; gap: 3px; min-width: 0; }
+.stat-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; white-space: nowrap; }
+.stat-name { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+.stat-value { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.stat-bar { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.stat-fill { height: 100%; border-radius: 2px; background: var(--accent); transition: width 0.3s linear; }
+.stat.warn .stat-value { color: var(--bad); }
+.stat.warn .stat-fill { background: var(--bad); }
 @media (max-width: 640px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); right: 8px; } }
 
 /* --- Regla: bandas, bookmarks y curva del filtro --- */

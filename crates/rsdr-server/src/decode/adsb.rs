@@ -457,7 +457,9 @@ mod tests {
     fn real_recording() {
         let raw = std::fs::read(std::env::var("MODES_FILE").unwrap()).unwrap();
         let iq: Vec<Complex32> = raw
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .map(|c| Complex32::new(f32::from(c[0]) - 127.5, f32::from(c[1]) - 127.5) / 127.5)
             .collect();
         let mut a = Adsb::new(Tuning {

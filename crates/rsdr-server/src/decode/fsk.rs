@@ -356,7 +356,9 @@ pub mod testing {
     pub fn recording(path: &str, scale: f32) -> Vec<f32> {
         let v: Vec<f32> = std::fs::read(path)
             .unwrap()
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .map(|b| i16::from_le_bytes([b[0], b[1]]) as f32)
             .collect();
         if !path.ends_with(".wav") {
@@ -364,7 +366,9 @@ pub mod testing {
         }
         // La única que hay tiene I y Q cambiados.
         let mut iq: Vec<Complex32> = v[22..]
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .map(|c| Complex32::new(c[1], c[0]))
             .collect();
         let mut hz = Vec::new();

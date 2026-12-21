@@ -748,7 +748,9 @@ mod tests {
         let raw = std::fs::read(std::env::var("RDS_FILE").unwrap()).unwrap();
         let rate = std::env::var("RDS_RATE").map_or(192_000.0, |r| r.parse().unwrap());
         let x: Vec<f32> = raw
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .map(|b| i16::from_le_bytes([b[0], b[1]]) as f32 / 32768.0)
             .collect();
         let mut rds = Rds::new(rate);

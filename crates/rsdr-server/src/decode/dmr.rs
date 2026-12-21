@@ -521,7 +521,9 @@ fn alias_text(blocks: &[Option<[u8; 7]>; 4]) -> Option<String> {
         2 => String::from_utf8_lossy(&bytes[1..bytes.len().min(1 + len)]).into(),
         _ => {
             let units: Vec<u16> = bytes[1..]
-                .chunks_exact(2)
+                .as_chunks::<2>()
+                .0
+                .iter()
                 .take(len)
                 .map(|b| u16::from_be_bytes([b[0], b[1]]))
                 .collect();

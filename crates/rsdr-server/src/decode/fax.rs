@@ -783,7 +783,9 @@ mod tests {
         let path = std::env::var("FAX_FILE").unwrap();
         let raw = std::fs::read(&path).unwrap();
         let x: Vec<f32> = raw
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .map(|c| f32::from(i16::from_le_bytes([c[0], c[1]])) / 32_768.0)
             .collect();
         let mut fax = Fax::default();

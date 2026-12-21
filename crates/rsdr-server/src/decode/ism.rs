@@ -248,7 +248,9 @@ mod tests {
         std::io::Read::read_exact(&mut std::io::stdin(), &mut b).unwrap();
         // El tono sintonizado queda quieto en el centro.
         let quiet = b[50_000..]
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .all(|c| i16::from_le_bytes([c[0], c[1]]).abs_diff(16_383) < 600);
         println!();
         if quiet {
@@ -299,7 +301,9 @@ mod tests {
         let program = std::env::var("RTL_433").unwrap();
         let raw = std::fs::read(std::env::var("ISM_FILE").unwrap()).unwrap();
         let mut iq: Vec<Complex32> = raw
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .map(|c| Complex32::new(f32::from(c[0]) - 127.5, f32::from(c[1]) - 127.5) / 127.5)
             .collect();
         iq.resize(iq.len() + 500_000, Complex32::default());

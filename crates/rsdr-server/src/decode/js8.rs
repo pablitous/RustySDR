@@ -262,7 +262,7 @@ impl<'a> Band<'a> {
         let word = correct(&tones)?;
         // La potencia de los tonos que se mandaron contra la de los demás.
         let (mut own, mut others) = (0.0, Vec::new());
-        for (row, tone) in data_rows(&tones).zip(word.chunks_exact(3)) {
+        for (row, tone) in data_rows(&tones).zip(word.as_chunks::<3>().0) {
             let tone = tone.iter().fold(0, |t, &b| t << 1 | usize::from(b));
             own += row[tone] / DATA_SYMBOLS as f32;
             others.extend((0..8).filter(|&t| t != tone).map(|t| row[t]));

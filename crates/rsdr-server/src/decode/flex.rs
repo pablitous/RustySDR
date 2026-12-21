@@ -120,7 +120,9 @@ fn digits(words: &[Option<Word>], skip: usize) -> String {
         .skip(skip)
         .collect();
     let s: String = bits
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .map(|c| {
             c.iter()
                 .rev()

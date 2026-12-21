@@ -116,7 +116,7 @@ pub fn open(spec: &str, opts: DeviceOptions) -> Result<Opened, DeviceError> {
 
 /// Convierte muestras de 8 bits sin signo (formato RTL-SDR) a complejos en −1..1.
 pub(crate) fn u8_to_iq(bytes: &[u8], out: &mut [Complex32]) {
-    for (o, p) in out.iter_mut().zip(bytes.chunks_exact(2)) {
+    for (o, p) in out.iter_mut().zip(bytes.as_chunks::<2>().0) {
         *o = Complex32::new((p[0] as f32 - 127.4) / 128.0, (p[1] as f32 - 127.4) / 128.0);
     }
 }

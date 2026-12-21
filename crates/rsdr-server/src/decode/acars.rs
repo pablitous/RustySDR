@@ -412,7 +412,9 @@ mod tests {
         let rate = f32::from(word(24));
         let start = raw.windows(4).position(|w| w == b"data").unwrap() + 8;
         let x: Vec<f32> = raw[start..]
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .map(|c| f32::from(i16::from_le_bytes([c[0], c[1]])) / 32_768.0)
             .collect();
         for c in 0..channels {

@@ -1,8 +1,8 @@
 //! AIS (barcos): GMSK a 9600 baudios en los canales 87B (161,975 MHz) y 88B (162,025 MHz).
 //!
-//! Cada canal se baja a banda base desde el IQ del receptor, se decima a unos 48 kHz, se
-//! demodula en FM y se recupera el reloj de bits; las tramas son HDLC (NRZI, relleno de bits,
-//! CRC-16) y el mensaje va con los bits de cada byte al revés. Se interpretan los mensajes más
+//! Cada canal se baja a banda base desde el IQ del receptor, se decima a unos 48 kHz y
+//! se leen las ráfagas (`rsdr_dsp::gmsk`). Las tramas son HDLC (NRZI, relleno de bits,
+//! CRC-16) y cada byte del mensaje empieza por su bit más alto. Se interpretan los mensajes más
 //! comunes: posición clase A (1-3) y B (18, 19), estación base (4), datos del barco (5, 24),
 //! ayudas a la navegación (21) y posición de largo alcance (27).
 
@@ -12,6 +12,7 @@ use crate::receiver::{IqBlock, ReceiverHandle};
 use rsdr_core::protocol::Decoded;
 use rsdr_dsp::Complex32;
 use rsdr_dsp::fir::{Decimator, smooth_decimation};
+use rsdr_dsp::gmsk::BurstDemod;
 use rsdr_dsp::nco::Shifter;
 use serde::Serialize;
 use std::collections::HashMap;
@@ -21,70 +22,21 @@ use tokio::sync::broadcast::error::RecvError;
 use tokio::sync::mpsc;
 
 pub const CHANNELS: [(char, u64); 2] = [('A', 161_975_000), ('B', 162_025_000)];
+#[cfg(test)]
 const BAUD: f64 = 9600.0;
 
-/// Demodulador de un canal, a partir de IQ ya centrado en el canal: filtro de canal,
-/// discriminador de FM y filtro de bit, y después varios decisores en paralelo, cada uno con
-/// su umbral (corrimientos del transmisor de −2,5 a +2,5 kHz) y su fase de muestreo. Las
-/// tramas que detectan varios a la vez se entregan una sola vez.
+/// Lee las tramas de un canal, a partir de IQ ya centrado en él.
 pub struct GmskDemod {
-    chan_taps: Vec<f32>,
-    chan_hist: Vec<Complex32>,
-    bit_taps: Vec<f32>,
-    bit_hist: Vec<f32>,
-    pos: usize,
-    bpos: usize,
-    prev: Complex32,
-    slicers: Vec<Slicer>,
-    step: i32,
+    bursts: BurstDemod,
+    /// Tramas recién entregadas: una ráfaga puede tener más de un comienzo parecido al esperado.
     recent: Vec<(u64, Vec<u8>)>,
     samples: u64,
 }
 
-struct Slicer {
-    threshold: f32,
-    pll: i32,
-    prev_bit_level: bool,
-    hdlc: Hdlc,
-}
-
 impl GmskDemod {
     pub fn new(rate: f64) -> Self {
-        // Canal: ±7,5 kHz. Bit: pasabajos a ~0,6 × la tasa de bits.
-        let chan_taps = rsdr_dsp::fir::lowpass(
-            rsdr_dsp::fir::taps_for_transition((4_000.0 / rate) as f32).min(63),
-            (7_500.0 / rate) as f32,
-        );
-        let bit_taps = rsdr_dsp::fir::lowpass(
-            rsdr_dsp::fir::taps_for_transition((4_000.0 / rate) as f32).min(41),
-            (5_800.0 / rate) as f32,
-        );
-        let rad_per_hz = (2.0 * std::f64::consts::PI / rate) as f32;
-        let step = ((BAUD / rate) * 4_294_967_296.0) as i64 as i32;
-        // Cinco fases de muestreo fijas por umbral: con ráfagas de 26 ms el reloj del transmisor
-        // no se corre lo suficiente como para necesitar seguirlo, y así no hay que engancharlo
-        // con los pocos bits de entrenamiento.
-        let phases: i32 = 5;
-        let slicers = [-2_500.0f32, -1_700.0, -850.0, 0.0, 850.0, 1_700.0, 2_500.0]
-            .iter()
-            .flat_map(|&hz| (0..phases).map(move |k| (hz, k)))
-            .map(|(hz, k)| Slicer {
-                threshold: hz * rad_per_hz,
-                pll: (step as i64 * k as i64 / phases as i64) as i32,
-                prev_bit_level: false,
-                hdlc: Hdlc::new(14),
-            })
-            .collect();
         Self {
-            chan_hist: vec![Complex32::new(0.0, 0.0); chan_taps.len()],
-            bit_hist: vec![0.0; bit_taps.len()],
-            chan_taps,
-            bit_taps,
-            pos: 0,
-            bpos: 0,
-            prev: Complex32::new(1.0, 0.0),
-            slicers,
-            step,
+            bursts: BurstDemod::new(rate),
             recent: Vec::new(),
             samples: 0,
         }
@@ -92,59 +44,35 @@ impl GmskDemod {
 
     /// Devuelve las tramas válidas (sin CRC).
     pub fn process(&mut self, iq: &[Complex32]) -> Vec<Vec<u8>> {
-        let mut frames = Vec::new();
-        let (nc, nb) = (self.chan_taps.len(), self.bit_taps.len());
-        for &x in iq {
-            self.samples += 1;
-            // Filtro de canal.
-            self.chan_hist[self.pos] = x;
-            self.pos = (self.pos + 1) % nc;
-            let mut c = Complex32::new(0.0, 0.0);
-            for (k, &t) in self.chan_taps.iter().enumerate() {
-                c += self.chan_hist[(self.pos + k) % nc] * t;
-            }
-            // Discriminador y filtro de bit.
-            let d = (c * self.prev.conj()).arg();
-            self.prev = c;
-            self.bit_hist[self.bpos] = d;
-            self.bpos = (self.bpos + 1) % nb;
-            let y: f32 = self
-                .bit_taps
-                .iter()
-                .enumerate()
-                .map(|(k, &t)| self.bit_hist[(self.bpos + k) % nb] * t)
-                .sum();
-            for sl in &mut self.slicers {
-                let level = y > sl.threshold;
-                let before = sl.pll;
-                sl.pll = sl.pll.wrapping_add(self.step);
-                if before > 0 && sl.pll < 0 {
-                    let bit = level == sl.prev_bit_level;
-                    sl.prev_bit_level = level;
-                    if let Some(f) = sl.hdlc.push(bit) {
-                        frames.push(f);
-                    }
-                }
-            }
-        }
+        self.samples += iq.len() as u64;
         let now = self.samples;
         self.recent.retain(|(t, _)| now - *t < 20_000);
-        frames.retain(|f| {
-            if self.recent.iter().any(|(_, r)| r == f) {
-                return false;
+        let mut frames = Vec::new();
+        self.bursts.process(iq, |bits| {
+            let mut hdlc = Hdlc::new(14);
+            // La bandera inicial ya se encontró.
+            for i in 0..8 {
+                hdlc.push((0x7Eu8 >> i) & 1 == 1);
             }
-            self.recent.push((now, f.clone()));
+            let Some(f) = bits.iter().find_map(|&b| hdlc.push(b)) else {
+                return false;
+            };
+            if !self.recent.iter().any(|(_, r)| *r == f) {
+                self.recent.push((now, f.clone()));
+                frames.push(f);
+            }
             true
         });
         frames
     }
 }
 
-/// Bits del mensaje: cada byte de la trama se lee al revés.
+/// Bits del mensaje, del más alto al más bajo de cada byte. En el aire cada byte va al revés,
+/// pero eso ya lo dio vuelta el armado de la trama.
 fn message_bits(frame: &[u8]) -> Vec<bool> {
     frame
         .iter()
-        .flat_map(|b| (0..8).map(move |i| (b >> i) & 1 == 1))
+        .flat_map(|b| (0..8).rev().map(move |i| (b >> i) & 1 == 1))
         .collect()
 }
 
@@ -524,7 +452,7 @@ mod tests {
             .map(|c| {
                 c.iter()
                     .enumerate()
-                    .fold(0u8, |a, (i, &b)| a | (u8::from(b) << i))
+                    .fold(0u8, |a, (i, &b)| a | (u8::from(b) << (7 - i)))
             })
             .collect()
     }
@@ -563,13 +491,13 @@ mod tests {
         assert_eq!(nmea(&bits, 'A').len(), 2);
     }
 
-    /// Señal GMSK por canal (para las pruebas): banderas, trama con CRC y relleno, NRZI y FM.
+    /// Señal GMSK de una trama (para las pruebas): banderas, CRC y relleno.
     pub fn modulate(frame: &[u8], rate: f64) -> Vec<Complex32> {
         let mut data = frame.to_vec();
         data.extend_from_slice(&super::super::afsk::crc16(frame).to_le_bytes());
-        let mut bits: Vec<bool> = (0..24).map(|i| i % 2 == 0).collect();
-        let flag = |bits: &mut Vec<bool>| (0..8).for_each(|i| bits.push((0x7Eu8 >> i) & 1 == 1));
-        flag(&mut bits);
+        let mut bits: Vec<bool> = (0..24).map(|i| i % 2 == 1).collect();
+        let flag = [false, true, true, true, true, true, true, false];
+        bits.extend(flag);
         let mut ones = 0;
         for b in data {
             for i in 0..8 {
@@ -582,37 +510,51 @@ mod tests {
                 }
             }
         }
-        flag(&mut bits);
+        bits.extend(flag);
         bits.extend([false; 8]);
-        // NRZI → frecuencia ±2400 Hz (sin el filtro gaussiano: alcanza para probar).
-        let (mut level, mut phase) = (1.0f64, 0.0f64);
-        let spb = rate / BAUD;
-        let mut out = Vec::new();
-        for (i, b) in bits.into_iter().enumerate() {
-            if !b {
-                level = -level;
-            }
-            while (out.len() as f64) < (i + 1) as f64 * spb {
-                phase += 2.0 * std::f64::consts::PI * 2400.0 * level / rate;
-                out.push(Complex32::from_polar(1.0, phase as f32));
-            }
-        }
-        out
+        rsdr_dsp::gmsk::modulate(&bits, rate, false)
     }
 
+    /// Un barco real: leyendo cada byte al revés daba el MMSI 962669384, y sin posición.
+    #[test]
+    fn reads_bytes_from_the_high_bit() {
+        // Tipo 1, MMSI 701001041: los primeros bytes tal como los arma el HDLC.
+        let bits = message_bits(&[0x04, 0xA7, 0x21, 0xB5, 0x44]);
+        let b = Bits(&bits);
+        assert_eq!((b.u(0, 6), b.u(8, 30)), (Some(1), Some(701_001_041)));
+    }
+
+    /// Con ruido, corrimiento de frecuencia y una tasa que no da muestras justas por bit.
     #[test]
     fn demodulates_gmsk() {
         let bits = bits_from_nmea("177KQJ5000G?tO`K>RA1wUbN0TKH", 0);
         let frame = frame_from_message(&bits);
-        let rate = 48_000.0;
-        let mut iq = vec![Complex32::new(0.01, 0.0); 2000];
-        iq.extend(modulate(&frame, rate));
-        iq.extend(vec![Complex32::new(0.01, 0.0); 2000]);
-        let mut d = GmskDemod::new(rate);
-        let frames: Vec<_> = iq.chunks(960).flat_map(|c| d.process(c)).collect();
-        assert_eq!(frames, vec![frame]);
-        let dec = to_decoded(&frames[0], 'B', 162_025_000, 0).unwrap();
-        assert_eq!(dec.callsign.as_deref(), Some("477553000"));
+        let mut seed = 1u32;
+        let mut noise = move || {
+            let mut next = || {
+                seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                (seed >> 8) as f32 / (1u32 << 24) as f32 - 0.5
+            };
+            (0..6).map(|_| next()).sum::<f32>() * 1.414
+        };
+        for (rate, offset) in [(48_000.0, 0.0), (48_761.9, 2_000.0), (51_200.0, -2_000.0)] {
+            // 12 dB por bit.
+            let level = (rate / BAUD / 10f64.powf(1.2) / 2.0).sqrt() as f32;
+            let mut iq = vec![Complex32::default(); 2000];
+            iq.extend(modulate(&frame, rate));
+            iq.extend(vec![Complex32::default(); 8000]);
+            for (i, x) in iq.iter_mut().enumerate() {
+                let turn = std::f64::consts::TAU * (offset * i as f64 / rate).fract();
+                *x = *x * Complex32::from_polar(1.0, turn as f32)
+                    + Complex32::new(noise(), noise()) * level;
+            }
+            let mut d = GmskDemod::new(rate);
+            let frames: Vec<_> = iq.chunks(960).flat_map(|c| d.process(c)).collect();
+            assert_eq!(frames, vec![frame.clone()], "{rate} {offset}");
+            let dec = to_decoded(&frames[0], 'B', 162_025_000, 0).unwrap();
+            assert_eq!(dec.callsign.as_deref(), Some("477553000"));
+            assert!(dec.lat.is_some());
+        }
     }
 }
 
@@ -630,7 +572,9 @@ fn ais_files() {
     for p in names {
         let b = std::fs::read(&p).unwrap();
         let iq: Vec<Complex32> = b
-            .chunks_exact(8)
+            .as_chunks::<8>()
+            .0
+            .iter()
             .map(|c| {
                 Complex32::new(
                     f32::from_le_bytes([c[0], c[1], c[2], c[3]]),
@@ -639,8 +583,11 @@ fn ais_files() {
             })
             .collect();
         let mut d = GmskDemod::new(48_000.0);
-        let n: usize = iq.chunks(960).map(|c| d.process(c).len()).sum();
-        println!("{} {n}/40", p.file_name().unwrap().to_string_lossy());
+        let frames: Vec<_> = iq.chunks(960).flat_map(|c| d.process(c)).collect();
+        for f in &frames {
+            println!("{:?}", AisMessage::parse(&message_bits(f)));
+        }
+        println!("{}: {} tramas", p.display(), frames.len());
     }
 }
 
@@ -650,7 +597,6 @@ mod names {
 
     #[test]
     fn kinds_from_mmsi() {
-        assert_eq!(kind_from_mmsi(962_669_384), "unknown");
         assert_eq!(kind_from_mmsi(701_000_001), "vessel");
         assert_eq!(kind_from_mmsi(992_351_000), "aton");
     }

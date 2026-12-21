@@ -315,7 +315,9 @@ mod tests {
         let raw = std::fs::read(std::env::var("MODES_FILE").unwrap()).unwrap();
         let rate = std::env::var("MODES_RATE").map_or(2e6, |r| r.parse().unwrap());
         let mut iq: Vec<Complex32> = raw
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .map(|c| Complex32::new(f32::from(c[0]) - 127.5, f32::from(c[1]) - 127.5) / 127.5)
             .collect();
         iq.resize(iq.len() + 1_000, Complex32::default());
