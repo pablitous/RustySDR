@@ -120,7 +120,8 @@ export function ControlPanel() {
             −
           </button>
           <span className="value" title={t.controls.filterRange(lowCut, highCut)}>
-            {t.controls.filter} {formatShort(width)}
+            <span className="word">{t.controls.filter} </span>
+            {formatShort(width)}
           </span>
           <button className="chip" onClick={() => changeWidth(1.25)} title={t.controls.wider}>
             +
@@ -128,7 +129,7 @@ export function ControlPanel() {
         </div>
 
         <label className="group" title={t.controls.stepTitle}>
-          <span>{t.controls.step}</span>
+          <span className="word">{t.controls.step}</span>
           <select
             className="chip"
             value={stepOverride ?? 0}

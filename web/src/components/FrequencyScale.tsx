@@ -1,11 +1,11 @@
 import { useRef } from 'react';
 import { useApp } from '../store';
-import { formatShort } from '../format';
+import { formatScale } from '../format';
 import { viewRange } from '../tuning';
 import { useWidth } from '../useWidth';
 
 /** Lugar (px) que necesita cada número para no tocarse con el de al lado. */
-const LABEL_PX = 80;
+const LABEL_PX = 90;
 
 /** Escala de frecuencias bajo el espectro (sigue al zoom), con números cada paso "redondo" y rayitas intermedias. */
 export function FrequencyScale() {
@@ -31,7 +31,7 @@ export function FrequencyScale() {
     <div ref={box} className="scale" aria-hidden>
       {ticks.map(({ f, kind }) => (
         <span key={f} className={`tick ${kind}`} style={{ left: `${((f - lo) / v.span) * 100}%` }}>
-          {kind === 'major' && formatShort(f)}
+          {kind === 'major' && formatScale(f, step)}
         </span>
       ))}
     </div>

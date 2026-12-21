@@ -30,6 +30,8 @@ export function TopBar() {
     connection.send({ type: 'select_profile', receiver, profile: Number(profile) });
   };
 
+  const statusText =
+    status === 'open' ? rx?.device || t.top.connected : status === 'connecting' ? t.top.connecting : t.top.disconnected;
   const freq = rx ? rx.center_hz + tunedOffset : 0;
   const commit = () => {
     setEditing(false);
@@ -110,26 +112,23 @@ export function TopBar() {
           </select>
         </label>
 
-        <span className={`status status-${status}`} title={rx?.device}>
-          {status === 'open'
-            ? rx?.device || t.top.connected
-            : status === 'connecting'
-              ? t.top.connecting
-              : t.top.disconnected}
+        <span className={`status status-${status}`} title={statusText}>
+          <span>{statusText}</span>
         </span>
         <button
           className={`chip ${showStatus ? 'active' : ''}`}
           aria-pressed={showStatus}
           onClick={() => setVisible({ showStatus: !showStatus })}
           title={t.status.title}
+          aria-label={t.status.button}
         >
-          📊 {t.status.button}
+          📊<span className="wide-text"> {t.status.button}</span>
         </button>
-        <a className="chip settings-link" href="/map" target="rustysdr-map" title={t.top.mapTitle}>
-          🗺 {t.common.map}
+        <a className="chip settings-link" href="/map" target="rustysdr-map" title={t.top.mapTitle} aria-label={t.common.map}>
+          🗺<span className="wide-text"> {t.common.map}</span>
         </a>
-        <a className="chip settings-link" href="/settings" target="rustysdr-settings" title={t.top.settingsTitle}>
-          ⚙ {t.common.settings}
+        <a className="chip settings-link" href="/settings" target="rustysdr-settings" title={t.top.settingsTitle} aria-label={t.common.settings}>
+          ⚙<span className="wide-text"> {t.common.settings}</span>
         </a>
         <LangSelect />
         <ViewOptions />

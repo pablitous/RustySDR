@@ -11,3 +11,11 @@ export function formatShort(hz: number): string {
   if (hz >= 1e3) return `${+(hz / 1e3).toFixed(2)} kHz`;
   return `${hz} Hz`;
 }
+
+/** Número de la escala: con los decimales que hagan falta para distinguirlo del de al lado, y en
+ *  MHz aunque pase de 1 GHz, como el dial. */
+export function formatScale(hz: number, step: number): string {
+  const [unit, name] = hz >= 1e6 ? [1e6, 'MHz'] : [1e3, 'kHz'];
+  const decimals = Math.max(0, Math.ceil(-Math.log10(step / unit) - 1e-9));
+  return `${+(hz / unit).toFixed(decimals)} ${name}`;
+}
