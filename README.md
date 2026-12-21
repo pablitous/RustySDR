@@ -54,8 +54,8 @@ incluido su upconverter para HF. Con `device = "auto"` usa el primero que encuen
 
 - **Windows:** instalá el driver WinUSB con [Zadig](https://zadig.akeo.ie): Options → List All Devices,
   elegí "Bulk-In, Interface (Interface 0)", driver WinUSB, "Replace Driver". Se hace una sola vez.
-- **Linux:** bloqueá el driver de TV del kernel (`echo "blacklist dvb_usb_rtl28xxu" | sudo tee /etc/modprobe.d/rtlsdr.conf`)
-  y dale permisos USB a tu usuario (regla udev, ver `compose.yaml`).
+- **Linux:** dale permisos USB a tu usuario (regla udev o grupo `plugdev`, ver `compose.yaml`). Si el driver de TV del
+  kernel tomó el RTL-SDR, RustySDR se lo saca al abrirlo.
 - **macOS:** funciona sin instalar nada.
 
 Si el RTL-SDR está en otra máquina, compartilo con `rtl_tcp` y usá `device = "rtl_tcp:IP:1234"`.

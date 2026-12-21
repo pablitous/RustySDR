@@ -125,9 +125,12 @@ impl DeviceHandle {
     }
 
     pub fn claim_interface(&mut self, iface: u8) -> Result<()> {
+        // En Linux el driver de TV del kernel (dvb_usb_rtl28xxu) toma el dispositivo al enchufarlo:
+        // se lo sacamos, y al soltar la interfaz se le devuelve. En los demás sistemas es lo mismo
+        // que `claim_interface`. Si lo usa otro programa, sigue fallando por ocupado.
         self.interface = Some(
             self.device
-                .claim_interface(iface)
+                .detach_and_claim_interface(iface)
                 .wait()
                 .map_err(RtlsdrError::from_usb)?,
         );
