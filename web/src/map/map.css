@@ -47,5 +47,8 @@
 }
 .spot-popup .raw { margin-top: 6px; font-family: ui-monospace, Menlo, monospace; font-size: 11px; color: #475569; max-width: 320px; word-break: break-all; }
 .ship-marker { position: relative; }
-.ship-marker .ship-shape { position: absolute; left: -11px; top: -11px; width: 22px; height: 22px; display: grid; place-items: center; }
-.ship-marker .aprs-call { left: 12px; }
+.ship-marker .ship-shape { position: absolute; left: -20px; top: -20px; width: 40px; height: 40px; display: grid; place-items: center; }
+.ship-marker .aprs-call { left: 17px; }
+.map-icon { display: inline-flex; vertical-align: middle; }
+.icon-key { display: inline-flex; align-items: center; gap: 5px; }
+.spot-popup strong svg { vertical-align: -4px; }

@@ -9,6 +9,7 @@ import { MODE_LABELS } from '../tuning';
 import { aprsSymbol } from '../aprsSymbols';
 import { type Dict, useT } from '../i18n';
 import { aisKind, aisShipType, aisStatus } from '../aisText';
+import { ICON_KINDS, iconKind, kindIcon, spotIcon } from './icons';
 import { LangSelect } from '../components/LangSelect';
 
 interface Init {
@@ -156,6 +157,9 @@ function shipText(s: Spot, t: Dict): string {
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
+/** Un dibujo de `icons.ts` (son textos propios, sin nada de lo recibido). */
+const Icon = ({ html }: { html: string }) => <span className="map-icon" dangerouslySetInnerHTML={{ __html: html }} />;
+
 export function MapPage() {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
@@ -277,17 +281,14 @@ export function MapPage() {
     const params = new URLSearchParams(location.search);
     const wantCall = params.get('call')?.toUpperCase();
     // APRS: marcador en la posición exacta, con su símbolo.
-    // AIS: barco con flecha según el rumbo (o círculo si está quieto).
+    // AIS: la silueta del tipo de barco, girada según el rumbo (de costado si no se sabe).
     for (const s of visible.filter((s) => s.mode === 'ais')) {
       const moving = (s.speed_kmh ?? 0) >= 1 && s.course != null;
       const label = s.name ?? s.callsign;
-      const shape = moving
-        ? `<svg viewBox="-10 -10 20 20" width="22" height="22" style="transform: rotate(${s.course}deg)"><path d="M0,-9 L6,8 L0,4 L-6,8 Z" fill="#f59e0b" stroke="#0b0f14" stroke-width="1.5"/></svg>`
-        : `<svg viewBox="-10 -10 20 20" width="16" height="16"><circle r="6" fill="#f59e0b" stroke="#0b0f14" stroke-width="2"/></svg>`;
       const marker = L.marker([s.lat, s.lon], {
         icon: L.divIcon({
           className: 'ship-marker',
-          html: `<span class="ship-shape">${shape}</span><span class="aprs-call">${esc(label)}</span>`,
+          html: `<span class="ship-shape">${spotIcon(s)}</span><span class="aprs-call">${esc(label)}</span>`,
           iconSize: [0, 0],
         }),
         opacity: Math.max(0.45, 1 - (now - s.time) / (hours * 3_600_000)),
@@ -296,7 +297,7 @@ export function MapPage() {
       const speed = s.speed_kmh != null ? t.ais.knots((s.speed_kmh / 1.852).toFixed(1)) : '';
       const course = moving ? ` · ${t.ais.course(Math.round(s.course!))}` : '';
       marker.bindPopup(
-        `<div class="spot-popup"><strong>🚢 ${esc(label)}</strong><span class="muted"> MMSI ${esc(s.callsign)}${dist}</span>` +
+        `<div class="spot-popup"><strong>${spotIcon(s, 18)} ${esc(label)}</strong><span class="muted"> MMSI ${esc(s.callsign)}${dist}</span>` +
           `<div>${esc(shipText(s, t))}</div><div>${esc(speed + course)}</div>` +
           `<div class="muted">AIS · ${esc(ago(s.time, now, t))}</div></div>`,
       );
@@ -307,18 +308,14 @@ export function MapPage() {
         marker.openPopup();
       }
     }
-    // Aviones: una silueta que apunta a su rumbo.
+    // Aviones: la silueta de su clase, girada según el rumbo.
     for (const s of visible.filter(isPlane)) {
       const a = s.adsb;
       const label = s.name ?? s.callsign;
-      const color = MODE_COLORS[s.mode];
       const marker = L.marker([s.lat, s.lon], {
         icon: L.divIcon({
           className: 'ship-marker',
-          html:
-            `<span class="ship-shape"><svg viewBox="-12 -12 24 24" width="26" height="26" style="transform: rotate(${Number(s.course ?? 0)}deg)">` +
-            `<path d="M0,-11 L2,-7 L2,-3 L11,3 L11,5 L2,2 L1.5,7 L4,9 L4,10.5 L0,9.5 L-4,10.5 L-4,9 L-1.5,7 L-2,2 L-11,5 L-11,3 L-2,-3 L-2,-7 Z" fill="${color}" stroke="#0b0f14" stroke-width="1"/></svg></span>` +
-            `<span class="aprs-call">${esc(label)}</span>`,
+          html: `<span class="ship-shape">${spotIcon(s)}</span><span class="aprs-call">${esc(label)}</span>`,
           iconSize: [0, 0],
         }),
         opacity: Math.max(0.45, 1 - (now - s.time) / (s.mode === 'adsb' ? PLANE_KEEP : hours * 3_600_000)),
@@ -335,7 +332,7 @@ export function MapPage() {
             .join(' · ')
         : s.msg;
       marker.bindPopup(
-        `<div class="spot-popup"><strong>✈ ${esc(label)}</strong><span class="muted"> ${a ? `ICAO ${esc(s.callsign)}` : ''}${dist}</span>` +
+        `<div class="spot-popup"><strong>${spotIcon(s, 18)} ${esc(label)}</strong><span class="muted"> ${a ? `ICAO ${esc(s.callsign)}` : ''}${dist}</span>` +
           `<div>${esc(detail)}</div>` +
           `<div class="muted">${MODE_LABELS[s.mode]} · ${esc(ago(s.time, now, t))}</div></div>`,
       );
@@ -414,6 +411,12 @@ export function MapPage() {
 
   // Los que tienen alguna estación: la lista entera es larga.
   const modesSeen = useMemo(() => new Set(spots.map((s) => s.mode)), [spots]);
+
+  // Las clases de barcos y aviones que hay en el mapa, para la referencia.
+  const kinds = useMemo(() => {
+    const seen = new Set(visible.filter((s) => s.mode === 'ais' || isPlane(s)).map(iconKind));
+    return ICON_KINDS.filter((k) => seen.has(k));
+  }, [visible]);
 
   const recent = useMemo(
     () =>
@@ -502,6 +505,18 @@ export function MapPage() {
               </div>
             )}
           </section>
+          {kinds.length > 0 && (
+            <section>
+              <h3>{t.map.icons}</h3>
+              <div className="legend">
+                {kinds.map((k) => (
+                  <span key={k} className="icon-key">
+                    <Icon html={kindIcon(k, 18)} /> {t.map.iconKinds[k]}
+                  </span>
+                ))}
+              </div>
+            </section>
+          )}
           <section className="recent">
             <h3>{t.map.recent}</h3>
             {recent.length === 0 && <p className="muted">{t.map.empty}</p>}
@@ -519,8 +534,7 @@ export function MapPage() {
                     }}
                   >
                     {s.symbol && <span>{aprsSymbol(s.symbol, t).icon}</span>}
-                    {s.mode === 'ais' && <span>🚢</span>}
-                    {isPlane(s) && <span>✈️</span>}
+                    {(s.mode === 'ais' || isPlane(s)) && <Icon html={spotIcon(s, 18)} />}
                     <b>{s.name ?? s.callsign}</b> <span className="muted">{s.locator}</span>
                     <span className="right muted">
                       {MODE_LABELS[s.mode]} {bandLabel(s.band, t)} · {ago(s.time, now, t)}

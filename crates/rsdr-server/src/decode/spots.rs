@@ -245,6 +245,7 @@ fn ais_info(d: &Decoded) -> Option<serde_json::Value> {
         "kind": a["kind"],
         "ship_type": a["ship_type"],
         "status": a["status"],
+        "heading": a["heading"],
         "destination": a["destination"],
     }))
 }

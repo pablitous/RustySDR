@@ -283,7 +283,7 @@ export interface Spot {
   course?: number;
   speed_kmh?: number;
   /** Barcos: datos para describirlo en el idioma de la interfaz. */
-  ais?: { kind?: AisKind; ship_type?: number | null; status?: number | null; destination?: string | null };
+  ais?: { kind?: AisKind; ship_type?: number | null; status?: number | null; heading?: number | null; destination?: string | null };
   time: number;
   receiver: string;
 }
