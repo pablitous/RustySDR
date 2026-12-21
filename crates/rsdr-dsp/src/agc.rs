@@ -1,6 +1,7 @@
 //! Control automático de ganancia: ataque rápido, caída lenta, con retención.
 
 pub struct Agc {
+    rate: f32,
     gain: f32,
     target: f32,
     max_gain: f32,
@@ -14,6 +15,7 @@ pub struct Agc {
 impl Agc {
     pub fn new(rate: f32) -> Self {
         Self {
+            rate,
             gain: 1.0,
             target: 0.5,
             max_gain: 10_000.0,
@@ -22,6 +24,17 @@ impl Agc {
             hang: (0.25 * rate) as usize,
             hang_count: 0,
             peak: 0.0,
+        }
+    }
+
+    /// Caída lenta, para los decodificadores: la normal sube el ruido en cada pausa hasta el
+    /// nivel de la señal. Empieza de nuevo, así se acomoda enseguida al nivel actual.
+    pub fn set_slow(&mut self, slow: bool) {
+        let rate = self.rate;
+        *self = Self::new(rate);
+        if slow {
+            self.decay = 1.0 - (-1.0 / (3.0 * rate)).exp();
+            self.hang = rate as usize;
         }
     }
 

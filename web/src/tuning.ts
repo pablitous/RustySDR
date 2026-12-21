@@ -44,6 +44,7 @@ export const DIGITAL: Record<
   wspr: { label: 'WSPR', panel: 'wsjt', step: 1_000, cycle: 120_000 },
   packet: { label: 'APRS', panel: 'aprs', step: 5_000 },
   ais: { label: 'AIS', panel: 'ais', step: 25_000 },
+  cwdecoder: { label: 'CW Decoder', panel: 'text', step: 10 },
   rtty170: { label: 'RTTY 45/170', panel: 'text', step: 10 },
   rtty450: { label: 'RTTY 50/450', panel: 'text', step: 10 },
   rtty85: { label: 'RTTY 50/85', panel: 'text', step: 10 },
@@ -87,6 +88,7 @@ function filterLimits(mode: ModeName): [number, number] {
     case 'wspr':
       return [0, 5_000];
     case 'cw':
+    case 'cwdecoder':
     case 'rtty170':
     case 'rtty450':
     case 'rtty85':

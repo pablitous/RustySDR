@@ -74,13 +74,14 @@ Las casillas **Bandas** y **Bookmarks** muestran u ocultan el plan de bandas y l
 bookmarks; verde: modos digitales); un clic en una la sintoniza. Son los que trae OpenWebRX+
 ([origen](crates/rsdr-server/data/openwebrxplus/README.md)), según la región ITU de la ubicación configurada.
 
-## Modos de texto: RTTY, PSK31 y NAVTEX
+## Modos de texto: CW, RTTY, PSK31 y NAVTEX
 
 Se decodifican dentro de RustySDR, sin programas aparte, y el texto aparece en el panel de la derecha. Hay que
 sintonizar el **centro** de la señal; conviene acercar el zoom.
 
 | Modo | Uso | Precisión necesaria |
 | --- | --- | --- |
+| CW Decoder | Telegrafía (Morse), de 8 a 45 palabras por minuto | unos 60 Hz: se ajusta solo al tono más fuerte |
 | RTTY 45/170 | Radioaficionados | unos 20 Hz, entre los dos tonos |
 | RTTY 50/450 | Servicio meteorológico alemán (por ejemplo 10.100,8 kHz) | unos 20 Hz, entre los dos tonos |
 | RTTY 50/85 | Otros servicios | unos 20 Hz, entre los dos tonos |

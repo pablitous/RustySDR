@@ -109,6 +109,8 @@ pub struct DemodParams {
     pub squelch_db: Option<f32>,
     /// Constante de de-énfasis para WFM (50 µs en Europa/Argentina, 75 µs en EE. UU.).
     pub wfm_deemphasis_us: f32,
+    /// AGC de caída lenta, para decodificar texto.
+    pub slow_agc: bool,
 }
 
 impl DemodParams {
@@ -121,6 +123,7 @@ impl DemodParams {
             high_cut,
             squelch_db: None,
             wfm_deemphasis_us: 50.0,
+            slow_agc: false,
         }
     }
 }
@@ -207,11 +210,14 @@ impl DemodChain {
         let bfo = Shifter::new(if_rate, if mode == Mode::Cw { 700.0 } else { 0.0 });
         let audio_rate = mode.audio_rate() as f64;
         let resampler = Resampler::new(if_rate, audio_rate, mode.audio_cutoff());
-        let agc = matches!(
+        let mut agc = matches!(
             mode,
             Mode::Am | Mode::Sam | Mode::Usb | Mode::Lsb | Mode::Cw
         )
         .then(|| Agc::new(audio_rate as f32));
+        if let Some(agc) = &mut agc {
+            agc.set_slow(params.slow_agc);
+        }
         let tau = params.wfm_deemphasis_us * 1e-6;
         let deemph_alpha = 1.0 - (-1.0 / (tau * if_rate as f32)).exp();
         Self {
@@ -276,6 +282,13 @@ impl DemodChain {
             if let Some(ch) = &mut self.channel {
                 ch.set_taps(channel_taps(&p, self.if_rate));
             }
+        }
+        // El AGC lento tardaría en acomodarse a otra señal: al sintonizar empieza de nuevo.
+        let retuned = p.slow_agc && p.offset_hz != self.params.offset_hz;
+        if let Some(agc) = &mut self.agc
+            && (retuned || p.slow_agc != self.params.slow_agc)
+        {
+            agc.set_slow(p.slow_agc);
         }
         self.shifter.set(self.in_rate, -p.offset_hz);
         self.params = p;

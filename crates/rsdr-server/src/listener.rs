@@ -214,8 +214,9 @@ impl Listener {
     /// Los modos digitales no usan squelch: el decodificador necesita el ruido de fondo.
     fn dsp_params(&self) -> DemodParams {
         let mut p = self.params.clone();
-        if self.mode.digital.is_some() {
+        if let Some(d) = self.mode.digital {
             p.squelch_db = None;
+            p.slow_agc = d.gives_text();
         }
         p
     }

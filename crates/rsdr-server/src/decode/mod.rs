@@ -5,7 +5,7 @@
 //! - APRS (sobre NFM) se decodifica acá mismo, en Rust: AFSK 1200, AX.25 y APRS.
 //! - AIS no usa el audio: decodifica sus dos canales directo del IQ del receptor (el audio que
 //!   se escucha es NFM de la frecuencia sintonizada).
-//! - RTTY, PSK31/63 y NAVTEX (sobre CW: se sintoniza el centro de la señal y se oye en 700 Hz)
+//! - CW, RTTY, PSK31/63 y NAVTEX (sobre CW: se sintoniza el centro de la señal y se oye en 700 Hz)
 //!   entregan texto corrido.
 //!
 //! Para sumar un modo: una variante en [`DigitalMode`], su fila en [`SPECS`] y su decodificador
@@ -15,6 +15,7 @@ pub mod afsk;
 pub mod ais;
 pub mod aprs;
 pub mod band;
+pub mod cw;
 pub mod locator;
 pub mod navtex;
 pub mod psk;
@@ -48,6 +49,8 @@ pub enum DigitalMode {
     Rtty450,
     /// RTTY de 85 Hz, 50 baudios.
     Rtty85,
+    /// Lector de telegrafía.
+    CwDecoder,
     /// PSK31 (BPSK): 31,25 baudios.
     Bpsk31,
     /// PSK63 (BPSK): 62,5 baudios.
@@ -69,7 +72,7 @@ struct Spec {
     interval_ms: u64,
 }
 
-const SPECS: [Spec; 11] = {
+const SPECS: [Spec; 12] = {
     use DigitalMode::*;
     const fn spec(
         mode: DigitalMode,
@@ -97,6 +100,14 @@ const SPECS: [Spec; 11] = {
         spec(Rtty170, "rtty170", "RTTY 45/170", Mode::Cw, (-170, 170), 0),
         spec(Rtty450, "rtty450", "RTTY 50/450", Mode::Cw, (-320, 320), 0),
         spec(Rtty85, "rtty85", "RTTY 50/85", Mode::Cw, (-130, 130), 0),
+        spec(
+            CwDecoder,
+            "cwdecoder",
+            "CW Decoder",
+            Mode::Cw,
+            (-100, 100),
+            0,
+        ),
         spec(Bpsk31, "bpsk31", "PSK31", Mode::Cw, (-80, 80), 0),
         spec(Bpsk63, "bpsk63", "PSK63", Mode::Cw, (-150, 150), 0),
         spec(Navtex, "navtex", "NAVTEX", Mode::Cw, (-200, 200), 0),
@@ -149,6 +160,11 @@ impl DigitalMode {
     /// Se decodifica con WSJT-X, por ciclos.
     pub fn is_wsjt(self) -> bool {
         self.interval_ms() > 0
+    }
+
+    /// Entrega texto corrido (los modos sobre CW).
+    pub fn gives_text(self) -> bool {
+        self.underlying() == Mode::Cw
     }
 
     pub fn name(self) -> &'static str {
@@ -275,7 +291,7 @@ mod tests {
     fn modes_on_cw_give_text() {
         for s in &SPECS {
             let text = text::decoder(s.mode, CW_TONE).is_some();
-            assert_eq!(text, s.underlying == Mode::Cw, "{}", s.name);
+            assert_eq!(text, s.mode.gives_text(), "{}", s.name);
         }
     }
 

@@ -1,6 +1,6 @@
-//! Modos que entregan texto corrido, letra por letra (RTTY, PSK, NAVTEX).
+//! Modos que entregan texto corrido, letra por letra (CW, RTTY, PSK, NAVTEX).
 
-use super::{Context, Decoder, DigitalMode, navtex, psk, rtty, wsjt};
+use super::{Context, Decoder, DigitalMode, cw, navtex, psk, rtty, wsjt};
 use crate::dsp::DspOutput;
 use tokio::sync::mpsc;
 
@@ -29,6 +29,7 @@ pub fn decoder(mode: DigitalMode, center: f32) -> Option<Box<dyn TextDecoder>> {
         DigitalMode::Rtty170 => rtty(170.0, 45.45, false),
         DigitalMode::Rtty450 => rtty(450.0, 50.0, true),
         DigitalMode::Rtty85 => rtty(85.0, 50.0, true),
+        DigitalMode::CwDecoder => Some(Box::new(cw::Cw::new(rate, center))),
         DigitalMode::Bpsk31 => Some(Box::new(psk::Psk::new(rate, center, 31.25))),
         DigitalMode::Bpsk63 => Some(Box::new(psk::Psk::new(rate, center, 62.5))),
         DigitalMode::Navtex => Some(Box::new(navtex::Navtex::new(rate, center))),
