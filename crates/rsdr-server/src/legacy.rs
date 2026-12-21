@@ -157,7 +157,9 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>) -> anyhow::Result<()
             }
             out = dsp_out.recv() => {
                 match out {
+                    Some(DspOutput::Voice(pcm)) => l.on_voice(&pcm),
                     Some(DspOutput::Audio { rate, pcm }) => {
+                        let pcm = l.on_audio(rate, pcm);
                         if !l.audio_enabled() {
                             continue;
                         }

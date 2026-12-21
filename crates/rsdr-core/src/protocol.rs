@@ -45,6 +45,10 @@ pub enum ClientMessage {
     Audio {
         enabled: bool,
     },
+    /// Qué canal de tiempo escuchar en la voz digital; `null` = el que hable.
+    VoiceSlot {
+        slot: Option<u8>,
+    },
     Ping {
         t: f64,
     },
@@ -135,6 +139,8 @@ pub enum ServerMessage {
     DecoderStatus {
         mode: Option<String>,
         problem: Option<String>,
+        /// Hay con qué decodificar la voz digital (se configuró codecserver).
+        voice: bool,
     },
 }
 

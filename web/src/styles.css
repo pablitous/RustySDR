@@ -386,6 +386,7 @@ select.chip { padding: 5px 8px; }
 /* --- Llamadas de radio digital --- */
 .call-slots { display: flex; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
 .call-slot { flex: 1; min-width: 0; min-height: 84px; display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; overflow-wrap: anywhere; }
+.call-slot-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .call-slot.on { border-color: var(--ok); background: rgba(74, 222, 128, 0.08); }
 .call-slot b { font-size: 16px; }
 .aprs-detail.call { padding-left: 62px; }

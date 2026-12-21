@@ -6,8 +6,10 @@ use crate::decode::wsjt::{self, Tools};
 use crate::decode::{Context, Decoder, DigitalMode, ListenMode};
 use crate::dsp::{ClientDsp, DspOutput};
 use crate::{Live, ReceiverHandle};
+use rsdr_core::Text;
 use rsdr_core::protocol::ServerMessage;
 use rsdr_dsp::{DemodParams, Mode};
+use std::collections::VecDeque;
 use std::sync::Arc;
 use tokio::sync::mpsc;
 
@@ -24,6 +26,10 @@ pub struct Listener {
     profile: Option<usize>,
     tools: Arc<Tools>,
     images: Arc<ImageStore>,
+    codecserver: Option<String>,
+    voice: VoiceBuffer,
+    voice_slot: Option<u8>,
+    voice_problem: Option<Text>,
     /// Modo para el que se armó `decoder`.
     decoder_mode: Option<DigitalMode>,
     /// `None` en los modos analógicos, o si falta el programa que decodifica.
@@ -46,6 +52,16 @@ impl Listener {
                 profile: None,
                 tools: live.tools.clone(),
                 images: live.images.clone(),
+                codecserver: live
+                    .config
+                    .decoders
+                    .codecserver
+                    .as_ref()
+                    .map(|c| c.trim().to_string())
+                    .filter(|c| !c.is_empty()),
+                voice: VoiceBuffer::default(),
+                voice_slot: None,
+                voice_problem: None,
                 decoder_mode: None,
                 decoder: None,
             },
@@ -71,16 +87,20 @@ impl Listener {
     fn update_dsp(&mut self) {
         if self.decoder_mode != self.mode.digital {
             self.decoder_mode = self.mode.digital;
+            self.voice = VoiceBuffer::default();
+            self.voice_problem = None;
             let ctx = Context {
                 rx: self.rx.clone(),
                 tools: self.tools.clone(),
                 images: self.images.clone(),
+                codecserver: self.codecserver.clone(),
                 tx: self.tx.clone(),
             };
             self.decoder = self.mode.digital.and_then(|d| d.start(&ctx));
         }
         if let Some(d) = &mut self.decoder {
             d.tuned(self.params.offset_hz);
+            d.voice(self.want_audio, self.voice_slot);
         }
         let need = self.want_audio || self.decoder.as_ref().is_some_and(|d| d.needs_audio());
         match (need, self.dsp.is_some()) {
@@ -183,15 +203,36 @@ impl Listener {
         self.remember();
     }
 
-    /// Audio demodulado: lo acumula para el decodificador si hay un modo digital.
-    pub fn on_audio(&mut self, rate: u32, pcm: &[i16]) {
+    /// Audio demodulado: se lo pasa al decodificador si hay un modo digital. Devuelve el que
+    /// tiene que oír el oyente, que en la voz digital es otro.
+    pub fn on_audio(&mut self, rate: u32, pcm: Vec<i16>) -> Vec<i16> {
         if rate != wsjt::RATE {
-            return;
+            return pcm;
         }
         let dial = self.dial();
-        if let Some(d) = &mut self.decoder {
-            d.audio(pcm, dial);
+        let Some(d) = &mut self.decoder else {
+            return pcm;
+        };
+        d.audio(&pcm, dial);
+        if d.has_voice() {
+            self.voice.take(pcm.len())
+        } else {
+            pcm
         }
+    }
+
+    /// Llegó voz decodificada.
+    pub fn on_voice(&mut self, pcm: &[i16]) {
+        self.voice.push(pcm);
+    }
+
+    pub fn on_voice_problem(&mut self, problem: Option<Text>) {
+        self.voice_problem = problem;
+    }
+
+    pub fn set_voice_slot(&mut self, slot: Option<u8>) {
+        self.voice_slot = slot;
+        self.update_dsp();
     }
 
     /// Frecuencia sintonizada (absoluta).
@@ -208,7 +249,9 @@ impl Listener {
                 .mode
                 .digital
                 .and_then(|d| self.tools.problem(d))
+                .or_else(|| self.voice_problem.clone())
                 .map(|t| t.get(lang).to_string()),
+            voice: self.decoder.as_ref().is_some_and(|d| d.has_voice()),
         }
     }
 
@@ -236,9 +279,67 @@ impl Listener {
     }
 }
 
+/// Voz digital en espera. Llega de a tramos y se oye al ritmo del audio común, con silencio
+/// cuando nadie habla.
+#[derive(Default)]
+struct VoiceBuffer {
+    pcm: VecDeque<i16>,
+    playing: bool,
+}
+
+impl VoiceBuffer {
+    /// Lo que se junta antes de empezar, para que no se corte entre tramo y tramo (150 ms).
+    const START: usize = wsjt::RATE as usize * 150 / 1000;
+    /// Más atraso que esto no sirve: se saltea lo viejo (1 s).
+    const MAX: usize = wsjt::RATE as usize;
+
+    fn push(&mut self, pcm: &[i16]) {
+        self.pcm.extend(pcm);
+        if self.pcm.len() > Self::MAX {
+            self.pcm.drain(..self.pcm.len() - Self::START);
+        }
+    }
+
+    fn take(&mut self, count: usize) -> Vec<i16> {
+        self.playing |= self.pcm.len() >= Self::START;
+        let ready = if self.playing {
+            self.pcm.len().min(count)
+        } else {
+            0
+        };
+        let mut out: Vec<i16> = self.pcm.drain(..ready).collect();
+        self.playing &= ready == count;
+        out.resize(count, 0);
+        out
+    }
+}
+
 /// Parámetros iniciales de un modo (con el filtro propio de los digitales).
 pub fn params_for(mode: ListenMode) -> DemodParams {
     let mut p = DemodParams::new(mode.demod);
     (p.low_cut, p.high_cut) = mode.passband();
     p
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn voice_waits_plays_and_goes_silent() {
+        let mut v = VoiceBuffer::default();
+        v.push(&[1; 720]);
+        assert_eq!(v.take(240), vec![0; 240], "todavía junta");
+        v.push(&[1; 1440]);
+        for _ in 0..9 {
+            assert_eq!(v.take(240), vec![1; 240]);
+        }
+        assert_eq!(v.take(240), vec![0; 240]);
+        // Vuelve a juntar antes de seguir.
+        v.push(&[1; 720]);
+        assert_eq!(v.take(240), vec![0; 240]);
+        // Si se atrasa mucho, no acumula.
+        v.push(&vec![2; 50_000]);
+        assert_eq!(v.pcm.len(), VoiceBuffer::START);
+    }
 }

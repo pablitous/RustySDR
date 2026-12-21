@@ -144,7 +144,7 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>) -> anyhow::Result<()
             out = dsp_out.recv() => {
                 match out {
                     Some(DspOutput::Audio { rate, pcm }) => {
-                        l.on_audio(rate, &pcm);
+                        let pcm = l.on_audio(rate, pcm);
                         if !l.audio_enabled() {
                             continue;
                         }
@@ -179,6 +179,11 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>) -> anyhow::Result<()
                     Some(DspOutput::Signal { mode, color }) => {
                         let mode = mode.name().into();
                         socket.send(text(&ServerMessage::Signal { mode, color })).await?;
+                    }
+                    Some(DspOutput::Voice(pcm)) => l.on_voice(&pcm),
+                    Some(DspOutput::VoiceProblem(problem)) => {
+                        l.on_voice_problem(problem);
+                        socket.send(text(&l.decoder_status(lang))).await?;
                     }
                     Some(DspOutput::ImageStart { mode, id, format, width, height }) => {
                         socket.send(text(&ServerMessage::ImageStart {
@@ -255,6 +260,7 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>) -> anyhow::Result<()
                             audio_rate = 0; // fuerza reenviar el formato
                         }
                     }
+                    Ok(ClientMessage::VoiceSlot { slot }) => l.set_voice_slot(slot),
                     Ok(ClientMessage::Ping { t }) => socket.send(text(&ServerMessage::Pong { t })).await?,
                     Ok(ClientMessage::SetLang { lang: new }) => {
                         if let Some(new) = Lang::parse(&new) {

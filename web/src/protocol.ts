@@ -54,6 +54,7 @@ export type ClientMessage =
   | { type: 'tune'; offset_hz: number; mode: ModeName; low_cut?: number; high_cut?: number }
   | { type: 'set_squelch'; db: number | null }
   | { type: 'audio'; enabled: boolean }
+  | { type: 'voice_slot'; slot: number | null }
   | { type: 'ping'; t: number };
 
 export interface ProfileInfo {
@@ -233,7 +234,7 @@ export type ServerMessage =
   | { type: 'signal'; mode: CallModeName; color: number | null }
   | { type: 'image_start'; mode: DigitalMode; id: number; format: string; width: number; height: number }
   | { type: 'image_end'; mode: DigitalMode; id: number; image: ImageInfo | null }
-  | { type: 'decoder_status'; mode: DigitalMode | null; problem: string | null };
+  | { type: 'decoder_status'; mode: DigitalMode | null; problem: string | null; voice: boolean };
 
 export const FRAME_HEADER_LEN = 8;
 export const FrameKind = {

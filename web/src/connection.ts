@@ -65,6 +65,7 @@ class Connection {
         smeterDb: null,
         image: image?.done ? image : null,
         signal: null,
+        voiceSlot: null,
         calls: calls.map((c) => (c.end === null ? { ...c, end: Date.now() } : c)),
       });
       const delay = Math.min(10_000, 500 * 2 ** this.retry++);
@@ -120,6 +121,11 @@ class Connection {
   setSquelch(db: number | null) {
     useApp.getState().set({ squelchDb: db });
     this.send({ type: 'set_squelch', db });
+  }
+
+  setVoiceSlot(slot: number | null) {
+    useApp.getState().set({ voiceSlot: slot });
+    this.send({ type: 'voice_slot', slot });
   }
 
   async setAudio(on: boolean) {
@@ -220,7 +226,7 @@ class Connection {
         break;
       }
       case 'decoder_status':
-        app.set({ decoder: { mode: msg.mode, problem: msg.problem } });
+        app.set({ decoder: { mode: msg.mode, problem: msg.problem, voice: msg.voice } });
         break;
       case 'pong':
         break;

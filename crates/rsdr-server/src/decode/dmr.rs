@@ -3,18 +3,20 @@
 //! Trabaja sobre el IQ del receptor, no sobre el audio: baja el canal a banda base, lo demodula
 //! en FM y busca los sincronismos por correlación. De cada ráfaga saca el código de color, el
 //! canal de tiempo y los datos de la llamada (quién habla, a quién y su alias). La voz va
-//! comprimida con AMBE+2, que acá no se decodifica.
+//! comprimida con AMBE+2: la decodifica codecserver, si está configurado.
 
-use super::DigitalMode;
+use super::codec::{AMBE2_3600, Codec};
 use super::fec::*;
+use super::{Context, DigitalMode};
 use crate::dsp::DspOutput;
-use crate::receiver::{IqBlock, ReceiverHandle};
+use crate::receiver::IqBlock;
 use rsdr_core::protocol::CallInfo;
 use rsdr_dsp::Complex32;
 use rsdr_dsp::fir::{ComplexFir, Decimator, complex_bandpass, smooth_decimation};
 use rsdr_dsp::nco::Shifter;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 use tokio::sync::broadcast::error::RecvError;
 use tokio::sync::mpsc;
 
@@ -210,6 +212,8 @@ struct Chain {
     embedded: Vec<bool>,
     /// Ráfagas de voz seguidas que se leyeron bien, y su código de color.
     good: (u32, u8),
+    /// Ráfagas de voz seguidas que se leyeron mal.
+    bad: u32,
     alias: [Option<[u8; 7]>; 4],
     call: Option<CallInfo>,
     /// Última ráfaga que se entendió.
@@ -232,6 +236,12 @@ pub enum Event {
     Call(CallInfo),
     /// Código de color de la señal, o `None` si se perdió.
     Color(Option<u8>),
+    /// 60 ms de voz comprimida de la llamada `call`: tres tramas de 72 bits.
+    Voice {
+        call: u64,
+        slot: Option<u8>,
+        frames: Vec<u8>,
+    },
 }
 
 /// Decodificador de un canal, a partir de la frecuencia instantánea en Hz.
@@ -354,6 +364,7 @@ impl Dmr {
                     slots: [0; 2],
                     embedded: Vec::new(),
                     good: (0, 0),
+                    bad: 0,
                     alias: [None; 4],
                     call: None,
                     seen: s.at,
@@ -367,7 +378,9 @@ impl Dmr {
         c.embedded.clear();
         if s.voice {
             c.next = 1;
+            c.bad = 0;
             self.read_slot(i, s.at, out);
+            self.emit_voice(i, s.at, out);
             return;
         }
         let bits = self.signal.bits(&s, s.at, 0, 132);
@@ -428,6 +441,8 @@ impl Dmr {
         c.next = if k < 17 { k + 1 } else { 0 };
         if k.is_multiple_of(6) {
             c.embedded.clear();
+            c.bad += 1;
+            self.emit_voice(i, at, out);
             return;
         }
         let bits = self.signal.bits(&c.sync, at, HALF as i32, SYNC);
@@ -437,10 +452,14 @@ impl Dmr {
         // Las llamadas que se agarran empezadas no tienen encabezado: alcanza con ver voz.
         if errors > 2 {
             c.good.0 = 0;
+            c.bad += 1;
         } else if c.good.1 == color {
             c.good.0 += 1;
         } else {
             c.good = (1, color);
+        }
+        if errors <= 2 {
+            c.bad = 0;
         }
         let good = c.good.0 >= 2;
         if k % 6 <= 4 {
@@ -461,6 +480,34 @@ impl Dmr {
             self.chains[i].seen = at;
             self.on_link_control(i, &lc, out);
         }
+        self.emit_voice(i, at, out);
+    }
+
+    /// Entrega la voz de una ráfaga. Las cifradas no se pueden decodificar, y con varias
+    /// ráfagas malas seguidas lo que hay es ruido.
+    fn emit_voice(&self, i: usize, at: f64, out: &mut Vec<Event>) {
+        let c = &self.chains[i];
+        let Some(call) = c
+            .call
+            .as_ref()
+            .filter(|x| x.kind == "voice" && !x.encrypted)
+        else {
+            return;
+        };
+        if c.bad > 1 {
+            return;
+        }
+        let after = (HALF as i32) + SYNC as i32;
+        let bits = [
+            self.signal.bits(&c.sync, at, 0, HALF as usize),
+            self.signal.bits(&c.sync, at, after, HALF as usize),
+        ]
+        .concat();
+        out.push(Event::Voice {
+            call: call.id,
+            slot: call.slot,
+            frames: to_bytes(&bits),
+        });
     }
 
     /// Datos de la llamada: en el encabezado, o repartidos dentro de la voz.
@@ -700,28 +747,48 @@ impl Discriminator {
 }
 
 /// Lo que el hilo necesita saber del oyente.
-struct Shared {
-    /// Frecuencia sintonizada, respecto del centro del receptor; `None` para terminar.
-    offset: Mutex<Option<f64>>,
+#[derive(Clone, Copy, PartialEq)]
+struct Wanted {
+    /// Frecuencia sintonizada, respecto del centro del receptor.
+    offset: f64,
+    /// Quiere oír la voz, y de qué canal de tiempo (`None` = el que hable).
+    voice: bool,
+    slot: Option<u8>,
 }
+
+/// `None` para terminar.
+type Shared = Mutex<Option<Wanted>>;
 
 /// Decodifica en un hilo propio mientras exista.
 pub struct DmrDecoder {
     shared: Arc<Shared>,
+    has_voice: bool,
 }
 
 impl DmrDecoder {
-    pub fn spawn(rx: &ReceiverHandle, out: mpsc::Sender<DspOutput>) -> Self {
-        let shared = Arc::new(Shared {
-            offset: Mutex::new(Some(0.0)),
-        });
-        let iq = rx.subscribe_iq();
-        let state = rx.state();
-        let s = shared.clone();
+    pub fn spawn(ctx: &Context) -> Self {
+        let shared = Arc::new(Mutex::new(Some(Wanted {
+            offset: 0.0,
+            voice: false,
+            slot: None,
+        })));
+        let iq = ctx.rx.subscribe_iq();
+        let state = ctx.rx.state();
+        let voice = VoiceOut::new(ctx.codecserver.clone(), ctx.tx.clone());
+        let (s, out) = (shared.clone(), ctx.tx.clone());
         let _ = std::thread::Builder::new()
-            .name(format!("dmr-{}", rx.id))
-            .spawn(move || run(&s, iq, state, out));
-        Self { shared }
+            .name(format!("dmr-{}", ctx.rx.id))
+            .spawn(move || run(&s, iq, state, voice, out));
+        Self {
+            shared,
+            has_voice: ctx.codecserver.is_some(),
+        }
+    }
+
+    fn change(&self, f: impl FnOnce(&mut Wanted)) {
+        if let Some(w) = self.shared.lock().unwrap().as_mut() {
+            f(w);
+        }
     }
 }
 
@@ -731,13 +798,88 @@ impl super::Decoder for DmrDecoder {
     }
 
     fn tuned(&mut self, offset_hz: f64) {
-        *self.shared.offset.lock().unwrap() = Some(offset_hz);
+        self.change(|w| w.offset = offset_hz);
+    }
+
+    fn voice(&mut self, on: bool, slot: Option<u8>) {
+        self.change(|w| (w.voice, w.slot) = (on, slot));
+    }
+
+    fn has_voice(&self) -> bool {
+        self.has_voice
     }
 }
 
 impl Drop for DmrDecoder {
     fn drop(&mut self) {
-        *self.shared.offset.lock().unwrap() = None;
+        *self.shared.lock().unwrap() = None;
+    }
+}
+
+/// Elige qué llamada se oye y manda su voz a codecserver. Solo se conecta si alguien escucha,
+/// porque un chip AMBE atiende a pocos a la vez.
+struct VoiceOut {
+    address: Option<String>,
+    tx: mpsc::Sender<DspOutput>,
+    codec: Option<Codec>,
+    slot: Option<u8>,
+    /// Llamada que se está oyendo, y cuándo llegó lo último.
+    playing: Option<(u64, Instant)>,
+}
+
+impl VoiceOut {
+    /// Sin voz durante este tiempo, se puede pasar a la otra llamada.
+    const HOLD: Duration = Duration::from_millis(500);
+
+    fn new(address: Option<String>, tx: mpsc::Sender<DspOutput>) -> Self {
+        Self {
+            address,
+            tx,
+            codec: None,
+            slot: None,
+            playing: None,
+        }
+    }
+
+    fn set(&mut self, on: bool, slot: Option<u8>) {
+        if slot != self.slot {
+            self.slot = slot;
+            self.playing = None;
+        }
+        match (on, &self.address) {
+            (true, Some(address)) if self.codec.is_none() => {
+                self.codec = Some(Codec::spawn(address.clone(), AMBE2_3600, self.tx.clone()));
+            }
+            (false, _) => self.codec = None,
+            _ => {}
+        }
+    }
+
+    /// Si esta es la llamada que se oye.
+    fn choose(&mut self, call: u64, slot: Option<u8>, now: Instant) -> bool {
+        // En directo no hay canales de tiempo para elegir.
+        if self.slot.is_some() && slot.is_some() && self.slot != slot {
+            return false;
+        }
+        if self
+            .playing
+            .is_some_and(|(id, last)| id != call && now - last < Self::HOLD)
+        {
+            return false;
+        }
+        self.playing = Some((call, now));
+        true
+    }
+
+    fn push(&mut self, call: u64, slot: Option<u8>, frames: &[u8]) {
+        if self.codec.is_some()
+            && self.choose(call, slot, Instant::now())
+            && let Some(codec) = &self.codec
+        {
+            for f in frames.chunks(9) {
+                codec.decode(f);
+            }
+        }
     }
 }
 
@@ -770,6 +912,7 @@ fn run(
     shared: &Shared,
     mut iq: tokio::sync::broadcast::Receiver<Arc<IqBlock>>,
     state: tokio::sync::watch::Receiver<crate::receiver::RxState>,
+    mut voice: VoiceOut,
     out: mpsc::Sender<DspOutput>,
 ) {
     let mut channel: Option<Channel> = None;
@@ -781,11 +924,14 @@ fn run(
             Err(RecvError::Lagged(_)) => continue,
             Err(RecvError::Closed) => None,
         };
-        let offset = *shared.offset.lock().unwrap();
+        let wanted = *shared.lock().unwrap();
+        if let Some(w) = wanted {
+            voice.set(w.voice, w.slot);
+        }
         let setup = block
             .as_ref()
-            .zip(offset)
-            .map(|(b, o)| (state.borrow().center_hz, b.sample_rate, o));
+            .zip(wanted)
+            .map(|(b, w)| (state.borrow().center_hz, b.sample_rate, w.offset));
         // Otra frecuencia: lo que estaba en curso terminó.
         if channel.as_ref().map(|c| c.setup) != setup {
             if let Some(mut c) = channel.take() {
@@ -804,6 +950,10 @@ fn run(
         }
         for e in events.drain(..) {
             let e = match e {
+                Event::Voice { call, slot, frames } => {
+                    voice.push(call, slot, &frames);
+                    continue;
+                }
                 Event::Call(c) => DspOutput::Call(Box::new(c)),
                 Event::Color(color) => DspOutput::Signal {
                     mode: DigitalMode::Dmr,
@@ -874,6 +1024,10 @@ mod tests {
         data_burst(source, color, kind, &[lc, &p].concat())
     }
 
+    fn filler() -> Vec<bool> {
+        noise(108, 1.0).iter().map(|x| *x > 0.0).collect()
+    }
+
     /// Las seis ráfagas de voz (con contenido cualquiera), con `lc` repartido adentro.
     fn voice(source: Source, color: u8, lc: &[u8]) -> Vec<Vec<bool>> {
         let bits: Vec<bool> = lc.iter().flat_map(|&b| to_bits(b as u32, 8)).collect();
@@ -893,7 +1047,7 @@ mod tests {
             rows[7][c] = (0..7).fold(false, |a, r| a ^ rows[r][c]);
         }
         let sent: Vec<bool> = (0..128).map(|i| rows[i % 8][i / 8]).collect();
-        let filler: Vec<bool> = noise(108, 1.0).iter().map(|x| *x > 0.0).collect();
+        let filler = filler();
         (0..6)
             .map(|k| {
                 let middle = if k == 0 {
@@ -1003,6 +1157,23 @@ mod tests {
             // 26 ráfagas de 60 ms.
             let took = c.end.unwrap() - c.start;
             assert!((1300..1700).contains(&took), "{took}");
+            // Las 24 ráfagas de voz, tal como se mandaron.
+            let half = filler();
+            let sent = to_bytes(&[&half[..], &half].concat());
+            let voice: Vec<_> = events
+                .iter()
+                .filter_map(|e| match e {
+                    Event::Voice { call, frames, .. } => Some((*call, frames)),
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(voice.len(), 24);
+            assert!(voice.iter().all(|v| v.0 == c.id));
+            let errors: u32 = voice
+                .iter()
+                .flat_map(|v| v.1.iter().zip(&sent).map(|(a, b)| (a ^ b).count_ones()))
+                .sum();
+            assert!(errors < 24 * 216 / 100, "{errors}");
         }
     }
 
@@ -1036,7 +1207,25 @@ mod tests {
         let c = &list[0];
         assert_eq!((c.slot, c.color, c.group), (None, Some(7), Some(false)));
         assert!(c.encrypted && c.emergency && c.end.is_some());
+        // La voz cifrada no se entrega.
+        assert!(!events.iter().any(|e| matches!(e, Event::Voice { .. })));
         assert_eq!(events.last(), Some(&Event::Color(None)));
+    }
+
+    #[test]
+    fn one_call_is_heard_at_a_time() {
+        let (tx, _rx) = mpsc::channel(1);
+        let mut v = VoiceOut::new(None, tx);
+        let t = Instant::now();
+        let at = |ms| t + Duration::from_millis(ms);
+        assert!(v.choose(1, Some(1), at(0)));
+        assert!(!v.choose(2, Some(2), at(30)), "sigue la primera");
+        assert!(v.choose(1, Some(1), at(60)));
+        assert!(v.choose(2, Some(2), at(700)), "la primera terminó");
+        v.set(false, Some(1));
+        assert!(!v.choose(2, Some(2), at(760)), "se eligió el otro canal");
+        assert!(v.choose(3, Some(1), at(760)));
+        assert!(v.choose(4, None, at(2000)), "en directo no hay canales");
     }
 
     #[test]
@@ -1057,6 +1246,31 @@ mod tests {
         assert_eq!(one(utf16).as_deref(), Some("ñu"));
         // Falta el segundo bloque.
         assert_eq!(one(alias_lcs()[0][2..].to_vec()), None);
+    }
+
+    /// Errores del código de Golay (24,12) de una trama de voz.
+    fn golay_errors(frame: &[u8]) -> u32 {
+        // Dónde está cada bit en la trama, del 23 al 0.
+        const PLACE: [usize; 24] = [
+            0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60, 64, 68, 1, 5, 9, 13, 17,
+            21,
+        ];
+        let word = PLACE.iter().fold(0u32, |w, &p| {
+            w << 1 | u32::from(frame[p / 8] >> (7 - p % 8) & 1)
+        });
+        (0..4096u32)
+            .map(|v| {
+                let mut rest = v << 11;
+                for bit in (11..23).rev() {
+                    if rest >> bit & 1 == 1 {
+                        rest ^= 0xC75 << (bit - 11);
+                    }
+                }
+                let code = v << 11 | rest;
+                ((code << 1 | code.count_ones() & 1) ^ word).count_ones()
+            })
+            .min()
+            .unwrap()
     }
 
     /// `DMR_FILE`: IQ de 16 bits a 48 kHz (.wav, con I y Q cambiados), o frecuencia a 48 kHz (.dis).
@@ -1083,12 +1297,25 @@ mod tests {
         };
         let mut d = Dmr::new(RATE, 0);
         let mut events = Vec::new();
+        let mut voice = Vec::new();
         for (i, c) in hz.chunks(1000).enumerate() {
             let now = i as i64 * 1000 * 1000 / RATE as i64;
             d.push(c, now, &mut events);
             for e in events.drain(..) {
+                if let Event::Voice { frames, .. } = &e {
+                    voice.extend(frames);
+                    continue;
+                }
                 println!("{:6.2} s  {e:?}", now as f64 / 1000.0);
             }
         }
+        // Los 24 primeros bits de cada trama (los más importantes) son un código de Golay: si
+        // el orden de los bits está bien, casi no hay errores. Al azar darían unos 3,4.
+        let errors: u32 = voice.chunks(9).map(golay_errors).sum();
+        let frames = voice.len() / 9;
+        println!(
+            "{frames} tramas de voz, {:.2} errores por trama",
+            errors as f32 / frames as f32
+        );
     }
 }

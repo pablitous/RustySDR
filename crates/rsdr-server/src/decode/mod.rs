@@ -7,7 +7,8 @@
 //!   se escucha es NFM de la frecuencia sintonizada).
 //! - CW, RTTY, PSK31/63 y NAVTEX (sobre CW: se sintoniza el centro de la señal y se oye en 700 Hz)
 //!   entregan texto corrido.
-//! - DMR tampoco usa el audio: del IQ saca quién habla y a quién (la voz no se decodifica).
+//! - DMR tampoco usa el audio: del IQ saca quién habla y a quién. La voz la decodifica un
+//!   programa aparte, codecserver (ver [`codec`]).
 //! - SSTV (sobre USB, LSB o FM) recibe imágenes, que se guardan en `images/`.
 //!
 //! Para sumar un modo: una variante en [`DigitalMode`], su fila en [`SPECS`] y su decodificador
@@ -17,6 +18,7 @@ pub mod afsk;
 pub mod ais;
 pub mod aprs;
 pub mod band;
+pub mod codec;
 pub mod cw;
 pub mod dmr;
 pub mod fec;
@@ -142,6 +144,12 @@ pub trait Decoder: Send + Sync {
     fn retune(&mut self) {}
     /// Dónde está sintonizado, respecto del centro del receptor (para los que leen el IQ).
     fn tuned(&mut self, _offset_hz: f64) {}
+    /// Si hay que decodificar la voz digital, y de qué canal de tiempo (`None` = el que hable).
+    fn voice(&mut self, _on: bool, _slot: Option<u8>) {}
+    /// Entrega su propio audio ([`DspOutput::Voice`]) en lugar del demodulado.
+    fn has_voice(&self) -> bool {
+        false
+    }
 }
 
 /// Lo que un decodificador puede necesitar para arrancar.
@@ -149,6 +157,8 @@ pub struct Context {
     pub rx: Arc<ReceiverHandle>,
     pub tools: Arc<wsjt::Tools>,
     pub images: Arc<images::ImageStore>,
+    /// Dirección de codecserver.
+    pub codecserver: Option<String>,
     pub tx: mpsc::Sender<DspOutput>,
 }
 
@@ -169,7 +179,7 @@ impl DigitalMode {
             }
             DigitalMode::Packet => Some(Box::new(aprs::AprsDecoder::new(ctx))),
             DigitalMode::Ais => Some(Box::new(ais::AisDecoder::spawn(&ctx.rx, ctx.tx.clone()))),
-            DigitalMode::Dmr => Some(Box::new(dmr::DmrDecoder::spawn(&ctx.rx, ctx.tx.clone()))),
+            DigitalMode::Dmr => Some(Box::new(dmr::DmrDecoder::spawn(ctx))),
             DigitalMode::SstvUsb | DigitalMode::SstvLsb | DigitalMode::SstvFm => {
                 Some(Box::new(sstv::SstvDecoder::new(self, ctx)))
             }

@@ -89,8 +89,16 @@ export const es = {
     data: 'datos',
     encrypted: 'cifrada',
     emergency: 'emergencia',
-    listening:
-      'Esperando llamadas. Acá aparece quién habla y a qué grupo; la voz no se decodifica, así que en el audio solo se oye un zumbido.',
+    only: 'Solo este',
+    onlyTitle: 'Escuchar solo este canal. Si no elegís ninguno, se oye al primero que hable.',
+    listening: (voice: boolean, audio: boolean) =>
+      `Esperando llamadas. Acá aparece quién habla y a qué grupo. ${
+        !voice
+          ? 'Para oír la voz hace falta codecserver (Configuración → General); sin él, en el audio solo se oye un zumbido.'
+          : audio
+            ? 'La voz se oye cuando alguien habla; el resto del tiempo hay silencio.'
+            : 'Para oír la voz, tocá «Escuchar».'
+      }`,
   },
   images: {
     label: 'Imágenes recibidas',
@@ -221,6 +229,11 @@ export const es = {
       'La imagen de Docker ya los trae; en Windows, Linux o macOS instalá WSJT-X y RustySDR los encuentra solo.',
     jt9Missing: 'jt9 no encontrado (FT8 y FT4)',
     wsprdMissing: 'wsprd no encontrado (WSPR)',
+    codecserver: 'Voz digital: dirección de codecserver',
+    codecserverHint1: 'Para oír la voz de DMR hace falta',
+    codecserverHint2:
+      'con un chip AMBE o una biblioteca equivalente. Se instala aparte, en esta máquina o en otra de la red. Por ejemplo',
+    codecserverHint3: 'Vacío = no se decodifica la voz.',
     wsjtPath: 'Carpeta de WSJT-X',
     wsjtPathHint1: 'Solo si está instalado en otro lugar. Por ejemplo',
     wsjtPathHint2: 'Vacío = buscarla sola.',

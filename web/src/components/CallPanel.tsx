@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { connection } from '../connection';
 import { formatMHz } from '../format';
 import { type Dict, useT } from '../i18n';
 import type { CallInfo, DigitalMode } from '../protocol';
@@ -23,6 +24,9 @@ export function CallPanel() {
   const all = useApp((s) => s.calls);
   const signal = useApp((s) => s.signal);
   const dial = useApp((s) => (s.rx ? s.rx.center_hz + s.tunedOffset : 0));
+  const decoder = useApp((s) => s.decoder);
+  const audioOn = useApp((s) => s.audioOn);
+  const chosen = useApp((s) => s.voiceSlot);
   const set = useApp((s) => s.set);
   const t = useT();
   const calls = all.filter((c) => c.mode === mode);
@@ -59,18 +63,32 @@ export function CallPanel() {
           </button>
         </div>
       </header>
+      {decoder.problem && decoder.mode === mode && (
+        <div className="decoded-problem" role="alert">
+          {decoder.problem}
+        </div>
+      )}
       <div className="call-slots" aria-live="polite">
         {simplex ? (
           <Slot name={t.calls.simplex} call={simplex} now={now} t={t} />
         ) : (
           [1, 2].map((n) => (
-            <Slot key={n} name={t.calls.slot(n)} call={active.find((c) => c.slot === n)} now={now} t={t} />
+            <Slot
+              key={n}
+              name={t.calls.slot(n)}
+              call={active.find((c) => c.slot === n)}
+              now={now}
+              t={t}
+              // Sin voz no hay nada que elegir.
+              chosen={decoder.voice ? chosen === n : undefined}
+              onChoose={() => connection.setVoiceSlot(chosen === n ? null : n)}
+            />
           ))
         )}
       </div>
       <div className="decoded-list">
         {calls.length === 0 ? (
-          <p className="muted empty">{t.calls.listening}</p>
+          <p className="muted empty">{t.calls.listening(decoder.voice, audioOn)}</p>
         ) : (
           <ul className="aprs-list">
             {calls.map((c) => (
@@ -101,10 +119,26 @@ export function CallPanel() {
   );
 }
 
-function Slot({ name, call, now, t }: { name: string; call?: CallInfo; now: number; t: Dict }) {
+function Slot(p: {
+  name: string;
+  call?: CallInfo;
+  now: number;
+  t: Dict;
+  /** Es el único que se escucha; `undefined` si no se puede elegir. */
+  chosen?: boolean;
+  onChoose?: () => void;
+}) {
+  const { name, call, now, t, chosen } = p;
   return (
     <div className={`call-slot ${call ? 'on' : ''}`}>
-      <span className="muted small">{name}</span>
+      <div className="call-slot-head">
+        <span className="muted small">{name}</span>
+        {chosen !== undefined && (
+          <button className={`chip ${chosen ? 'active' : ''}`} aria-pressed={chosen} title={t.calls.onlyTitle} onClick={p.onChoose}>
+            {t.calls.only}
+          </button>
+        )}
+      </div>
       {call ? (
         <>
           <b>{who(call, t)}</b>

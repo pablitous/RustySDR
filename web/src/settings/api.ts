@@ -52,6 +52,8 @@ export interface ReceiverCfg {
 export interface DecodersCfg {
   /** Carpeta de WSJT-X (vacío = buscarla sola). */
   wsjt_path: string | null;
+  /** Dirección de codecserver (vacío = sin voz digital). */
+  codecserver: string | null;
   decoding_depth: number;
   map_hours: number;
 }

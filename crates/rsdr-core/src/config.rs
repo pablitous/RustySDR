@@ -27,6 +27,9 @@ pub struct DecodersConfig {
     pub wsjt_path: Option<String>,
     /// Profundidad de decodificación de WSJT-X (1 = rápida, 3 = la que más decodifica).
     pub decoding_depth: u8,
+    /// Dirección (`equipo` o `equipo:puerto`) de codecserver, que decodifica la voz digital.
+    /// Sin valor, la voz no se decodifica.
+    pub codecserver: Option<String>,
     /// Horas que el mapa recuerda las estaciones.
     pub map_hours: u32,
 }
@@ -35,6 +38,7 @@ impl Default for DecodersConfig {
     fn default() -> Self {
         Self {
             wsjt_path: None,
+            codecserver: None,
             decoding_depth: 3,
             map_hours: 24,
         }

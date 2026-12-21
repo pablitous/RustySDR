@@ -56,7 +56,9 @@ export interface AppStore {
   image: { format: string; height: number; rows: number; done: boolean; saved: boolean } | null;
   /** Imágenes guardadas en el servidor, la más nueva primero. */
   images: ImageInfo[];
-  decoder: { mode: DigitalMode | null; problem: string | null };
+  decoder: { mode: DigitalMode | null; problem: string | null; voice: boolean };
+  /** Canal de tiempo elegido para escuchar la voz digital (`null` = el que hable). */
+  voiceSlot: number | null;
   /** Panel de mensajes abierto (se recuerda en este navegador). */
   panelOpen: boolean;
   /** Paso de sintonía elegido a mano (Hz); `null` = el del perfil o del modo. */
@@ -95,7 +97,8 @@ export const useApp = create<AppStore>((set) => ({
   signal: null,
   image: null,
   images: [],
-  decoder: { mode: null, problem: null },
+  decoder: { mode: null, problem: null, voice: false },
+  voiceSlot: null,
   panelOpen: localStorage.getItem('rustysdr.panel') !== 'closed',
   stepOverride: Number(localStorage.getItem('rustysdr.step')) || null,
   error: null,

@@ -27,6 +27,10 @@ pub enum DspOutput {
         mode: crate::decode::DigitalMode,
         color: Option<u8>,
     },
+    /// Voz digital decodificada, a 12 kHz.
+    Voice(Vec<i16>),
+    /// Por qué no se puede decodificar la voz; `None` si anda.
+    VoiceProblem(Option<rsdr_core::Text>),
     /// Empieza una imagen (SSTV).
     ImageStart {
         mode: crate::decode::DigitalMode,

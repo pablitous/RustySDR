@@ -122,6 +122,24 @@ export function GeneralSection({
             onChange={(e) => update((c) => void (c.decoders.wsjt_path = e.target.value.trim() || null))}
           />
         </Field>
+        <Field
+          label={g.codecserver}
+          hint={
+            <>
+              {g.codecserverHint1}{' '}
+              <a href="https://github.com/jketterl/codecserver" target="_blank" rel="noreferrer">
+                codecserver
+              </a>{' '}
+              {g.codecserverHint2} <code>192.168.1.20:1073</code>. {g.codecserverHint3}
+            </>
+          }
+        >
+          <input
+            value={d.codecserver ?? ''}
+            placeholder="localhost:1073"
+            onChange={(e) => update((c) => void (c.decoders.codecserver = e.target.value.trim() || null))}
+          />
+        </Field>
         <div className="row">
           <Field label={g.depth} hint={g.depthHint}>
             <select

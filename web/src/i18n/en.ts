@@ -91,8 +91,16 @@ export const en: Dict = {
     data: 'data',
     encrypted: 'encrypted',
     emergency: 'emergency',
-    listening:
-      'Waiting for calls. This shows who is talking and to which group; voice is not decoded, so the audio is just a buzz.',
+    only: 'Only this',
+    onlyTitle: 'Listen to this slot only. If none is chosen, you hear whoever talks first.',
+    listening: (voice: boolean, audio: boolean) =>
+      `Waiting for calls. This shows who is talking and to which group. ${
+        !voice
+          ? 'Hearing the voice needs codecserver (Settings → General); without it the audio is just a buzz.'
+          : audio
+            ? 'You hear the voice when someone talks, and silence the rest of the time.'
+            : 'To hear the voice, press “Listen”.'
+      }`,
   },
   images: {
     label: 'Received images',
@@ -223,6 +231,11 @@ export const en: Dict = {
       'The Docker image already includes them; on Windows, Linux or macOS install WSJT-X and RustySDR finds them.',
     jt9Missing: 'jt9 not found (FT8 and FT4)',
     wsprdMissing: 'wsprd not found (WSPR)',
+    codecserver: 'Digital voice: codecserver address',
+    codecserverHint1: 'Hearing DMR voice needs',
+    codecserverHint2:
+      'with an AMBE chip or an equivalent library. It is installed separately, on this machine or another one on the network. For example',
+    codecserverHint3: 'Empty = voice is not decoded.',
     wsjtPath: 'WSJT-X folder',
     wsjtPathHint1: 'Only if it is installed somewhere else. For example',
     wsjtPathHint2: 'Empty = find it automatically.',
