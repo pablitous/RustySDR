@@ -99,6 +99,11 @@ impl Listener {
         self.update_dsp();
     }
 
+    /// Si el modo elegido decodifica el audio (y no el IQ).
+    pub fn decodes_audio(&self) -> bool {
+        self.decoder.as_ref().is_some_and(|d| d.needs_audio())
+    }
+
     pub fn digital(&self) -> Option<DigitalMode> {
         self.mode.digital
     }

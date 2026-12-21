@@ -5,6 +5,7 @@ import { TopBar } from './components/TopBar';
 import { Waterfall } from './components/Waterfall';
 import { Ruler } from './components/Ruler';
 import { StatusPanel } from './components/StatusPanel';
+import { AudioWaterfall } from './components/AudioWaterfall';
 import { ControlPanel } from './components/ControlPanel';
 import { tuneSteps } from './steps';
 import { isDigital } from './tuning';
@@ -57,7 +58,10 @@ export function App() {
         <main className="main">
           <Ruler />
           <Waterfall />
-          <StatusPanel />
+          <div className="overlays">
+            <StatusPanel />
+            <AudioWaterfall />
+          </div>
         </main>
         <DecodedPanel />
       </div>

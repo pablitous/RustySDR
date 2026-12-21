@@ -84,6 +84,40 @@ impl WaterfallFft {
     }
 }
 
+/// Espectro del audio, para la cascada chica de los modos digitales: una fila de dB de 0 Hz a la
+/// mitad de la tasa cada `size` muestras, promedio de dos FFT que se solapan a la mitad.
+pub struct AudioSpectrum {
+    fft: WaterfallFft,
+    held: Vec<Complex32>,
+}
+
+impl AudioSpectrum {
+    pub fn new(size: usize) -> Self {
+        Self {
+            fft: WaterfallFft::new(size),
+            held: Vec::with_capacity(size * 2),
+        }
+    }
+
+    pub fn push(&mut self, pcm: &[i16]) -> Vec<Vec<f32>> {
+        let size = self.fft.size();
+        self.held
+            .extend(pcm.iter().map(|&x| Complex32::new(x as f32 / 32768.0, 0.0)));
+        let mut rows = Vec::new();
+        while self.held.len() >= size {
+            self.fft.push(&self.held[..size]);
+            self.held.drain(..size / 2);
+            if self.fft.pending() >= 2
+                && let Some(row) = self.fft.take_row()
+            {
+                // Con audio real las dos mitades son iguales: queda la de las frecuencias positivas.
+                rows.push(row[size / 2..].to_vec());
+            }
+        }
+        rows
+    }
+}
+
 fn blackman_harris(n: usize) -> Vec<f32> {
     let (a0, a1, a2, a3) = (0.35875f32, 0.48829f32, 0.14128f32, 0.01168f32);
     let m = (n - 1) as f32;
@@ -295,5 +329,22 @@ mod tests {
             quantize_db(&[-200.0, -100.0, 0.0, 50.0], -100.0, 0.0),
             vec![0, 0, 255, 255]
         );
+    }
+
+    #[test]
+    fn audio_spectrum() {
+        let tone: Vec<i16> = (0..12_000)
+            .map(|i| (8000.0 * (std::f32::consts::TAU * 1500.0 * i as f32 / 12_000.0).sin()) as i16)
+            .collect();
+        let mut s = AudioSpectrum::new(2048);
+        let rows: Vec<_> = tone.chunks(240).flat_map(|c| s.push(c)).collect();
+        assert_eq!(rows.len(), 5);
+        let row = &rows[2];
+        assert_eq!(row.len(), 1024);
+        let peak = (0..row.len())
+            .max_by(|&a, &b| row[a].total_cmp(&row[b]))
+            .unwrap();
+        assert_eq!(peak, (1500.0 / 12_000.0 * 2048.0f32).round() as usize);
+        assert!(row[peak] - row[100] > 60.0);
     }
 }

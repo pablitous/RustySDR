@@ -467,6 +467,11 @@ export const en: Dict = {
     wfAuto: 'Automatic waterfall contrast',
     wfAutoHint: 'When the profile is picked, the waterfall adjusts itself to the noise and signals.',
   },
+  audioFall: {
+    label: 'Audio',
+    show: 'Show the audio waterfall',
+    hide: 'Hide the audio waterfall',
+  },
   status: {
     button: 'Status',
     title: 'Show or hide the connection and server statistics',

@@ -26,6 +26,7 @@ type RowListener = (row: Uint8Array) => void;
 class Connection {
   private ws: WebSocket | null = null;
   private rowListeners = new Set<RowListener>();
+  private audioRowListeners = new Set<RowListener>();
   private retry = 0;
   /** Dónde sintonizar cuando termine el cambio de perfil. */
   private pending: { receiver: string; profile: number; freq: number; mode: ModeName; until: number } | null = null;
@@ -87,6 +88,12 @@ class Connection {
   onRow(fn: RowListener): () => void {
     this.rowListeners.add(fn);
     return () => this.rowListeners.delete(fn);
+  }
+
+  /** Filas de la cascada del audio (modos digitales): de 0 a 6 kHz, 0 a 255 entre −130 y −10 dBFS. */
+  onAudioRow(fn: RowListener): () => void {
+    this.audioRowListeners.add(fn);
+    return () => this.audioRowListeners.delete(fn);
   }
 
   // --- Acciones de la interfaz ---
@@ -292,6 +299,8 @@ class Connection {
     } else if (data[0] === FrameKind.Audio) {
       const samples = data[1] === AudioFlags.Adpcm ? decodeAdpcm(payload) : decodePcm16(payload);
       audioPlayer.push(samples);
+    } else if (data[0] === FrameKind.SecondaryWaterfall) {
+      for (const fn of this.audioRowListeners) fn(payload);
     } else if (data[0] === FrameKind.Image) {
       const rows = liveImage.rows(data[2] | (data[3] << 8), payload);
       const { image, set } = useApp.getState();

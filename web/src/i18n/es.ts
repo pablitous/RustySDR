@@ -467,6 +467,11 @@ export const es = {
     wfAuto: 'Contraste automático de la cascada',
     wfAutoHint: 'Al elegir el perfil, la cascada se ajusta sola al ruido y las señales.',
   },
+  audioFall: {
+    label: 'Audio',
+    show: 'Mostrar la cascada del audio',
+    hide: 'Ocultar la cascada del audio',
+  },
   status: {
     button: 'Estado',
     title: 'Mostrar u ocultar las estadísticas de la conexión y del servidor',

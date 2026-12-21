@@ -17,4 +17,4 @@ pub mod waterfall;
 pub use demod::{DemodChain, DemodParams, Mode};
 pub use num_complex::Complex32;
 pub use rds::Rds;
-pub use waterfall::{WaterfallFft, channel_noise, quantize_db, reduce_row};
+pub use waterfall::{AudioSpectrum, WaterfallFft, channel_noise, quantize_db, reduce_row};

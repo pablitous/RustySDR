@@ -14,6 +14,11 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::sync::broadcast::error::RecvError;
 
+/// FFT de la cascada del audio: a 12 kHz, 5,9 Hz por punto (los tonos de FT8 están a 6,25).
+const AUDIO_FFT: usize = 2048;
+/// dBFS que van de 0 a 255 en esa cascada; el contraste lo ajusta la página.
+const AUDIO_DB: (f32, f32) = (-130.0, -10.0);
+
 pub async fn handler(ws: WebSocketUpgrade, State(state): State<Arc<AppState>>) -> Response {
     ws.on_upgrade(move |socket| async move {
         if let Err(e) = session(socket, state).await {
@@ -100,6 +105,9 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>) -> anyhow::Result<()
     let mut audio_seq = 0u16;
     let mut audio_rate = 0u32;
     let mut adpcm = AdpcmEncoder::default();
+    // Cascada chica del audio, en los modos digitales que decodifican el audio.
+    let mut spectrum = rsdr_dsp::AudioSpectrum::new(AUDIO_FFT);
+    let mut spectrum_seq = 0u16;
 
     loop {
         tokio::select! {
@@ -156,6 +164,19 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>) -> anyhow::Result<()
             out = dsp_out.recv() => {
                 match out {
                     Some(DspOutput::Audio { rate, pcm }) => {
+                        if rate == crate::decode::wsjt::RATE && l.decodes_audio() && !matches!(screen, Some((0, ..))) {
+                            for row in spectrum.push(&pcm) {
+                                spectrum_seq = spectrum_seq.wrapping_add(1);
+                                let header = FrameHeader {
+                                    kind: FrameKind::SecondaryWaterfall,
+                                    flags: 0,
+                                    seq: spectrum_seq,
+                                    timestamp_ms: started.elapsed().as_millis() as u32,
+                                };
+                                let bins = rsdr_dsp::quantize_db(&row, AUDIO_DB.0, AUDIO_DB.1);
+                                socket.send(Message::Binary(header.encode(&bins).into())).await?;
+                            }
+                        }
                         let pcm = l.on_audio(rate, pcm);
                         if !l.audio_enabled() {
                             continue;
