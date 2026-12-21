@@ -71,7 +71,7 @@ impl Hamming {
 
 /// Código cíclico extendido con un bit de paridad: los datos, el resto de dividir por
 /// `generator` (de grado `degree`) y la paridad de todo.
-const fn cyclic(value: u32, generator: u32, degree: u32) -> u32 {
+pub const fn cyclic(value: u32, generator: u32, degree: u32) -> u32 {
     let mut rest = value << degree;
     let mut bit = 31;
     while bit >= degree {

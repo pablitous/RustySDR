@@ -11,7 +11,9 @@ export type TextModeName = 'cwdecoder' | 'rtty170' | 'rtty450' | 'rtty85' | 'bps
 export type ImageModeName = 'sstv' | 'sstvlsb' | 'sstvfm';
 /** Radio digital: da llamadas (quién habla y a quién). */
 export type CallModeName = 'dmr' | 'ysf' | 'dstar';
-export type DigitalMode = SpotMode | TextModeName | ImageModeName | CallModeName;
+/** Modos que dan mensajes sin estación. */
+export type PagerModeName = 'pocsag';
+export type DigitalMode = SpotMode | TextModeName | ImageModeName | CallModeName | PagerModeName;
 
 /** Una llamada de radio digital. */
 export interface CallInfo {
@@ -112,7 +114,7 @@ export interface BandplanMark {
 
 /** Un mensaje decodificado (FT8, FT4, WSPR). */
 export interface Decoded {
-  mode: SpotMode;
+  mode: SpotMode | PagerModeName;
   /** Inicio del ciclo, ms desde 1970 (UTC). */
   time: number;
   db?: number;
@@ -130,6 +132,8 @@ export interface Decoded {
   symbol?: string;
   aprs?: AprsInfo;
   ais?: AisInfo;
+  /** Mensaje de pager; `callee` es la dirección. */
+  pager?: { kind: 'tone' | 'numeric' | 'text'; function: number; baud: number };
 }
 
 /** Qué emite: barco clase A o B, estación base, ayuda a la navegación, emergencia, aeronave SAR. */

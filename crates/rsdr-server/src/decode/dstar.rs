@@ -9,7 +9,7 @@ use super::DigitalMode;
 use super::afsk::crc16;
 use super::codec::AMBE_3600;
 use super::fec::*;
-use super::fsk::{Finder, Signal, Sync, two_level};
+use super::fsk::{BAUD, Finder, Signal, Sync, two_level};
 use super::voice::{Event, Protocol, end_call, new_call};
 use rsdr_core::protocol::CallInfo;
 
@@ -208,7 +208,7 @@ impl Dstar {
     pub fn new(rate: f64, freq: u64) -> Self {
         let patterns = vec![two_level(HEADER_SYNC, SYNC), two_level(VOICE_SYNC, SYNC)];
         Self {
-            signal: Signal::gmsk(rate),
+            signal: Signal::two_level(rate, BAUD),
             finder: Finder::new(patterns, UNIT, MIN_MATCH),
             track: None,
             slow: SlowData::default(),

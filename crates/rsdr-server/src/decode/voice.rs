@@ -1,13 +1,13 @@
 //! Radio digital con voz: lo común a todos los protocolos. Un hilo por oyente baja el canal del
 //! IQ del receptor y se lo pasa al decodificador del protocolo, que entrega las llamadas; la voz
-//! comprimida va a codecserver (ver [`super::codec`]).
+//! comprimida va a codecserver (ver [`super::codec`]). También sirve a POCSAG, que solo trae mensajes.
 
 use super::codec::{AMBE_3600, AMBE2_2450, AMBE2_3600, Codec, Rate};
 use super::fsk::Discriminator;
 use super::{Context, DigitalMode};
 use crate::dsp::DspOutput;
 use crate::receiver::IqBlock;
-use rsdr_core::protocol::CallInfo;
+use rsdr_core::protocol::{CallInfo, Decoded};
 use rsdr_dsp::fir::{Decimator, smooth_decimation};
 use rsdr_dsp::nco::Shifter;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -22,6 +22,8 @@ pub enum Event {
     Call(CallInfo),
     /// Apareció la señal (con su código de color, si tiene) o se perdió.
     Signal { on: bool, color: Option<u8> },
+    /// Un mensaje suelto.
+    Message(Box<Decoded>),
     /// Voz comprimida de la llamada `call`: varias tramas de 20 ms.
     Voice {
         call: u64,
@@ -96,15 +98,17 @@ impl VoiceDecoder {
             DigitalMode::Dstar => AMBE_3600,
             _ => AMBE2_3600,
         };
-        let voice = VoiceOut::new(ctx.codecserver.clone(), usual, ctx.tx.clone());
+        let codecserver = ctx
+            .codecserver
+            .clone()
+            .filter(|_| mode != DigitalMode::Pocsag);
+        let has_voice = codecserver.is_some();
+        let voice = VoiceOut::new(codecserver, usual, ctx.tx.clone());
         let (s, out) = (shared.clone(), ctx.tx.clone());
         let _ = std::thread::Builder::new()
             .name(format!("{}-{}", mode.name(), ctx.rx.id))
             .spawn(move || run(&s, (mode, make), iq, state, voice, out));
-        Self {
-            shared,
-            has_voice: ctx.codecserver.is_some(),
-        }
+        Self { shared, has_voice }
     }
 
     fn change(&self, f: impl FnOnce(&mut Wanted)) {
@@ -231,11 +235,10 @@ struct Channel {
 
 impl Channel {
     fn new(setup: (u64, u64, f64), mode: DigitalMode, make: Make) -> Self {
-        // D-Star ocupa la mitad.
-        let width = if mode == DigitalMode::Dstar {
-            4_000.0
-        } else {
-            6_000.0
+        let width = match mode {
+            DigitalMode::Dstar => 4_000.0,
+            DigitalMode::Pocsag => 8_000.0,
+            _ => 6_000.0,
         };
         let (center, rate, offset) = setup;
         let rate = rate as f64;
@@ -304,6 +307,7 @@ fn run(
                     continue;
                 }
                 Event::Call(c) => DspOutput::Call(Box::new(c)),
+                Event::Message(d) => DspOutput::Decoded(d),
                 Event::Signal { on, color } => DspOutput::Signal { mode, on, color },
             };
             if out.blocking_send(e).is_err() {

@@ -106,6 +106,17 @@ export const en: Dict = {
             : 'To hear the voice, press “Listen”.'
       }`,
   },
+  pager: {
+    label: 'Pager messages',
+    counts: (messages: number, pagers: number) => `Messages: ${messages} · pagers: ${pagers}`,
+    listening: 'Waiting for messages. All three speeds are tried: 512, 1200 and 2400.',
+    onlyTones: (n: number) => `${n} alerts without a message received.`,
+    tones: 'Alerts',
+    tonesTitle: 'Also show alerts that carry no message',
+    functionTitle: 'Pager function (0 to 3) and speed',
+    detail: (fn: number, baud: number) => `F${fn} · ${baud}`,
+    kinds: { tone: 'alert', numeric: 'numeric' },
+  },
   images: {
     label: 'Received images',
     hint: 'Waiting for an image. It is detected automatically when a transmission starts, and takes from 30 seconds to 5 minutes.',

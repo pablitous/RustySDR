@@ -104,6 +104,17 @@ export const es = {
             : 'Para oír la voz, tocá «Escuchar».'
       }`,
   },
+  pager: {
+    label: 'Mensajes de pagers',
+    counts: (messages: number, pagers: number) => `Mensajes: ${messages} · pagers: ${pagers}`,
+    listening: 'Esperando mensajes. Se prueban solas las tres velocidades: 512, 1200 y 2400.',
+    onlyTones: (n: number) => `Llegaron ${n} avisos sin mensaje.`,
+    tones: 'Avisos',
+    tonesTitle: 'Mostrar también los avisos que no traen mensaje',
+    functionTitle: 'Función del pager (0 a 3) y velocidad',
+    detail: (fn: number, baud: number) => `F${fn} · ${baud}`,
+    kinds: { tone: 'aviso', numeric: 'números' },
+  },
   images: {
     label: 'Imágenes recibidas',
     hint: 'Esperando una imagen. Se detecta sola cuando empieza una transmisión, y tarda entre 30 segundos y 5 minutos.',

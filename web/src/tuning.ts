@@ -32,7 +32,7 @@ export const DIGITAL: Record<
   {
     label: string;
     /** Con qué panel se muestran los mensajes. */
-    panel: 'wsjt' | 'aprs' | 'ais' | 'text' | 'image' | 'call';
+    panel: 'wsjt' | 'aprs' | 'ais' | 'text' | 'image' | 'call' | 'pager';
     /** Paso de sintonía (Hz). */
     step: number;
     /** Duración del ciclo (ms), en los modos que decodifican por ciclos. */
@@ -57,6 +57,7 @@ export const DIGITAL: Record<
   dmr: { label: 'DMR', panel: 'call', step: 2_500 },
   ysf: { label: 'YSF', panel: 'call', step: 2_500 },
   dstar: { label: 'D-Star', panel: 'call', step: 2_500 },
+  pocsag: { label: 'POCSAG', panel: 'pager', step: 12_500 },
 };
 
 const ANALOG_LABELS: Record<AnalogMode, string> = {

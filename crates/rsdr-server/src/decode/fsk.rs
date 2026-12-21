@@ -1,11 +1,11 @@
-//! Base de las radios digitales a 4800 símbolos por segundo, de 4 tonos (DMR, YSF) o de 2 (D-Star):
-//! del IQ a los símbolos, y búsqueda de los sincronismos por correlación.
+//! Base de las señales digitales en FM, de 4 tonos (DMR, YSF) o de 2 (D-Star, POCSAG): del IQ a los símbolos, y búsqueda de los sincronismos por correlación.
 
 use rsdr_dsp::Complex32;
 use rsdr_dsp::fir::{ComplexFir, complex_bandpass};
 use std::collections::VecDeque;
 
-const BAUD: f64 = 4800.0;
+/// Símbolos por segundo de las radios digitales.
+pub const BAUD: f64 = 4800.0;
 
 /// Símbolos (−3, −1, +1 o +3) de `count` pares de bits.
 pub fn symbols(word: u64, count: usize) -> Vec<f32> {
@@ -85,16 +85,18 @@ pub struct Signal {
 impl Signal {
     /// Para 4 tonos.
     pub fn new(rate: f64) -> Self {
-        Self::with(rate, rrc(rate / BAUD))
-    }
-
-    /// Para GMSK, que no tiene un filtro del receptor establecido: este es el que mejor anduvo.
-    pub fn gmsk(rate: f64) -> Self {
-        Self::with(rate, gaussian(rate / BAUD, 0.5))
-    }
-
-    fn with(rate: f64, taps: Vec<f32>) -> Self {
         let sps = rate / BAUD;
+        Self::with(sps, rrc(sps))
+    }
+
+    /// Para dos tonos, que no tiene un filtro del receptor establecido: este es el que mejor
+    /// anduvo con D-Star.
+    pub fn two_level(rate: f64, baud: f64) -> Self {
+        let sps = rate / baud;
+        Self::with(sps, gaussian(sps, 0.5))
+    }
+
+    fn with(sps: f64, taps: Vec<f32>) -> Self {
         Self {
             sps,
             raw: vec![0.0; taps.len() - 1],
@@ -222,6 +224,8 @@ impl Finder {
     /// Busca en lo que llegó, y se queda con el máximo de cada uno.
     pub fn search(&mut self, signal: &Signal) {
         let sps = signal.sps;
+        // Alcanza con mirar unas cinco veces por símbolo, y afinar después.
+        let step = (sps / 5.0).floor().max(1.0);
         let last = signal.end() - (self.len as f64 + 1.0) * sps;
         while self.scan < last {
             let s = signal.compare(self.scan, &self.patterns);
@@ -232,17 +236,16 @@ impl Finder {
                 && self.scan - c.at > 1.5 * sps
             {
                 self.candidate = None;
-                let c = [-1.2, -0.8, -0.4, 0.4, 0.8, 1.2]
+                let c = [-0.6, -0.4, -0.2, 0.2, 0.4, 0.6]
                     .iter()
-                    .map(|d| signal.compare(c.at + d, &self.patterns))
+                    .map(|d| signal.compare(c.at + d * step, &self.patterns))
                     .fold(c, |a, b| if b.quality > a.quality { b } else { a });
                 if (self.unit * 0.5..self.unit * 1.5).contains(&c.unit) && c.center.abs() < 2_500.0
                 {
                     self.found.push_back(c);
                 }
             }
-            // Hay unas diez muestras por símbolo: alcanza con mirar una de cada dos.
-            self.scan += 2.0;
+            self.scan += step;
         }
     }
 }

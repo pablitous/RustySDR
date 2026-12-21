@@ -225,6 +225,9 @@ pub struct Decoded {
     /// Detalle del mensaje AIS (nombre del barco, tipo, velocidad, rumbo…).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ais: Option<serde_json::Value>,
+    /// Detalle del mensaje de pager (tipo, función y velocidad); la dirección va en `callee`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pager: Option<serde_json::Value>,
 }
 
 /// Una llamada de radio digital (DMR, YSF, D-Star).
