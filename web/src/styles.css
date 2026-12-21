@@ -38,7 +38,7 @@ html, body, #root { height: 100%; margin: 0; background: var(--bg); color: var(-
   backdrop-filter: blur(4px); font-size: 13px; line-height: 1.35; pointer-events: none;
 }
 /* Que no tape los controles del zoom. */
-@media (max-width: 1100px) { .rds { top: 52px; } }
+@media (min-width: 641px) and (max-width: 1100px) { .rds { top: 52px; } }
 .rds-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; white-space: nowrap; }
 .rds-head strong { font-size: 15px; color: var(--accent); white-space: pre; }
 .rds-head small { color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
@@ -65,7 +65,7 @@ html, body, #root { height: 100%; margin: 0; background: var(--bg); color: var(-
 .tick.mid::after { height: 7px; opacity: 0.8; }
 .tick.major::after { height: 10px; background: var(--text); opacity: 1; }
 
-.waterfall { position: relative; display: grid; grid-template-rows: 160px minmax(0, 1fr); min-height: 0; overflow: hidden; cursor: crosshair; }
+.waterfall { position: relative; display: grid; --spectrum: 160px; grid-template-rows: var(--spectrum) minmax(0, 1fr); min-height: 0; overflow: hidden; cursor: crosshair; }
 .spectrum-canvas, .waterfall-canvas { width: 100%; height: 100%; min-height: 0; display: block; }
 .spectrum-canvas { border-bottom: 1px solid var(--line); }
 .tune-marker {
@@ -76,13 +76,6 @@ html, body, #root { height: 100%; margin: 0; background: var(--bg); color: var(-
 .footer {
   display: flex; justify-content: space-between; gap: 16px; padding: 6px 16px;
   font-size: 12px; color: var(--muted); background: var(--panel); border-top: 1px solid var(--line);
-}
-
-@media (max-width: 640px) {
-  .topbar { gap: 12px; }
-  .freq { font-size: 22px; }
-  .waterfall { grid-template-rows: 110px minmax(0, 1fr); }
-  .footer span:last-child { display: none; }
 }
 
 /* --- Fase 1: controles, S-meter, filtro --- */
@@ -108,7 +101,7 @@ html, body, #root { height: 100%; margin: 0; background: var(--bg); color: var(-
 .banner-close { margin-left: auto; all: unset; cursor: pointer; padding: 0 6px; font-size: 18px; }
 
 .passband {
-  position: absolute; top: 0; height: 160px; pointer-events: none;
+  position: absolute; top: 0; height: var(--spectrum); pointer-events: none;
   background: rgba(250, 204, 21, 0.12); border-left: 1px solid rgba(250, 204, 21, 0.5);
   border-right: 1px solid rgba(250, 204, 21, 0.5);
 }
@@ -157,7 +150,7 @@ html, body, #root { height: 100%; margin: 0; background: var(--bg); color: var(-
 .filter-strip svg { display: block; }
 .filter-strip .curve { fill: rgba(250, 204, 21, 0.2); stroke: var(--warn); stroke-width: 2; }
 .filter-strip .carrier { stroke: var(--warn); stroke-dasharray: 2 2; }
-.filter-strip text { fill: var(--warn); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.filter-strip text { pointer-events: none; fill: var(--warn); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .filter-strip rect { fill: transparent; }
 .filter-strip.movable [data-grip='shift'] { cursor: move; }
 .filter-strip.movable [data-grip='low'], .filter-strip.movable [data-grip='high'] { cursor: ew-resize; }
@@ -179,12 +172,6 @@ html, body, #root { height: 100%; margin: 0; background: var(--bg); color: var(-
 .chip:disabled, .play:disabled { opacity: 0.5; cursor: default; }
 .play { font-weight: 600; padding: 8px 16px; background: var(--accent); color: #04121c; border-color: var(--accent); }
 .play.on { background: transparent; color: var(--accent); }
-
-@media (max-width: 640px) {
-  .smeter { min-width: 0; width: 100%; order: 5; }
-  .passband { height: 110px; }
-  .controls input[type='range'] { width: 100px; }
-}
 
 /* --- Zoom de la cascada y silencio --- */
 .waterfall { user-select: none; -webkit-user-select: none; }
@@ -279,7 +266,7 @@ code { font-size: 12px; background: rgba(148, 163, 184, 0.12); padding: 1px 5px;
 .login ul { margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.7; }
 
 @media (max-width: 760px) {
-  .settings-body { grid-template-columns: 1fr; }
+  .settings-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; }
   .settings-tabs { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); }
   .settings-content { padding: 12px; }
 }
@@ -333,7 +320,7 @@ code { font-size: 12px; background: rgba(148, 163, 184, 0.12); padding: 1px 5px;
 .decoded a.loc { color: var(--accent); text-decoration: none; }
 .decoded a.loc:hover { text-decoration: underline; }
 
-@media (max-width: 900px) {
+@media (max-width: 900px) and (min-height: 501px) {
   .workspace.with-decoded { flex-direction: column; }
   .decoded { width: auto; height: 40%; border-left: none; border-top: 1px solid var(--line); }
 }
@@ -369,7 +356,7 @@ select.chip { padding: 5px 8px; }
 .decoded-toggle-text { writing-mode: vertical-rl; font-size: 12px; letter-spacing: 0.04em; white-space: nowrap; }
 .decoded-wrap .decoded { border-left: none; }
 .aprs-detail.ais, .aprs-text.ais, .aprs-path.ais { padding-left: 26px; }
-@media (max-width: 900px) {
+@media (max-width: 900px) and (min-height: 501px) {
   .workspace.with-decoded .decoded-wrap.open { height: 40%; }
   .decoded-wrap { flex-direction: column; }
   .decoded-toggle { width: auto; height: 24px; flex-direction: row; justify-content: center; padding: 0; border-left: none; border-top: 1px solid var(--line); }
@@ -404,3 +391,116 @@ select.chip { padding: 5px 8px; }
 .aprs-detail.call, .aprs-text.call { padding-left: 62px; }
 .aprs-text.pager { white-space: pre-wrap; overflow-wrap: anywhere; }
 .badge.bad { background: rgba(248, 113, 113, 0.16); color: var(--bad); }
+
+/* --- Celular y pantallas táctiles --- */
+/* La cascada maneja sus gestos: sin esto el navegador los toma para mover o ampliar la página. */
+.waterfall, .ruler { touch-action: none; }
+.app { overflow: hidden; }
+.app button, .app select, .app label { touch-action: manipulation; }
+.menu, .more { display: contents; }
+.menu .view-options { display: none; }
+.zoom-bar .view-options { display: contents; }
+.menu-button, .more-button, .controls .tune-buttons { display: none; }
+.tune-buttons .chip { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+@media (pointer: coarse) { .controls .tune-buttons { display: flex; } }
+.cell { display: contents; }
+.cell > span:first-child { display: none; }
+
+@media (max-width: 640px), (max-height: 500px) {
+  /* 100dvh descuenta la barra del navegador, que aparece y desaparece. */
+  .app { height: 100dvh; padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+  html, body { overscroll-behavior: none; }
+  .footer, .brand { display: none; }
+
+  .topbar { position: relative; z-index: 20; gap: 6px 12px; padding: 6px 10px; }
+  .freq { font-size: 24px; }
+  .smeter { min-width: 0; flex: 1 1 100%; order: 5; }
+  .menu-button { display: flex; align-items: center; gap: 8px; margin-left: auto; min-height: 40px; padding: 6px 14px; font-size: 18px; }
+  .menu-button::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--warn); }
+  .menu-button.status-open::before { background: var(--ok); }
+  .menu-button.status-closed::before { background: var(--bad); }
+  .menu { display: none; }
+  .menu.open {
+    position: absolute; top: 100%; right: 0; z-index: 2; width: min(340px, 100vw); max-height: calc(100dvh - 70px); overflow: auto;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 0 0 0 12px; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+  }
+  .menu-backdrop { position: fixed; inset: 0; z-index: 1; }
+  .menu .profile, .menu .status, .menu .view-options { grid-column: 1 / -1; }
+  .menu .profile select { flex: 1; min-width: 0; }
+  .menu .status { margin: 0; order: 5; }
+  .menu .chip { display: flex; align-items: center; justify-content: center; min-height: 42px; }
+  .menu .view-options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
+  .menu .check { min-height: 42px; gap: 8px; font-size: 14px; color: var(--text); }
+  .menu .check input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+
+  .waterfall { --spectrum: 100px; }
+  .zoom-bar .view-options, .zoom-bar .whole { display: none; }
+  .zoom-bar .chip { min-width: 40px; min-height: 36px; font-size: 16px; }
+  .rds { top: 8px; max-width: calc(100% - 162px); padding: 4px 10px; font-size: 12px; }
+  .rds-head { flex-wrap: wrap; gap: 0 8px; }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); right: 8px; }
+
+  .controls { gap: 8px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); }
+  .controls .chip, .play { min-height: 44px; }
+  .play { min-width: 52px; padding: 8px; }
+  .play span { display: none; }
+  .modes { flex: 1; min-width: 0; }
+  .modes button { display: none; }
+  .controls .modes select { flex: 1; min-width: 0; width: 100%; }
+  .controls .tune-buttons { display: flex; order: -1; }
+  .play { order: -2; }
+  .tune-buttons .chip, .more-button { min-width: 48px; }
+  .more-button { display: grid; place-items: center; }
+  .more-button svg { stroke: currentColor; stroke-width: 1.6; fill: var(--bg); }
+  .more { display: none; }
+  .more.open { display: flex; flex-wrap: wrap; gap: 8px 16px; flex: 1 1 100%; }
+  .more .slider { flex: 1 1 100%; }
+  .more .slider input[type='range'] { flex: 1; width: auto; min-width: 0; height: 32px; }
+
+  /* Con letra más chica, el iPhone amplía la página al tocar un campo. */
+  .app select, .app input, .settings input, .settings select, .map-page select { font-size: 16px !important; }
+  .freq .freq-input { font-size: 24px !important; }
+
+  .workspace.with-decoded .decoded-wrap.open { height: 45%; }
+  .decoded-toggle { height: 34px; }
+  .decoded-toggle > span:first-child { transform: rotate(90deg); }
+  .decoded-head { padding: 6px 10px; }
+  .decoded .chip { min-height: 36px; display: inline-flex; align-items: center; }
+}
+
+/* Celular acostado: el alto es lo que falta. */
+@media (max-height: 500px) {
+  .smeter { flex: 1 1 100px; order: 0; }
+  .menu-button { margin-left: 0; }
+  .waterfall { --spectrum: 64px; }
+  .workspace.with-decoded .decoded-wrap.open { height: auto; }
+  .decoded { width: min(400px, 45vw); }
+  .decoded-toggle { height: auto; width: 30px; }
+  .decoded-toggle > span:first-child { transform: none; }
+  .more .slider { flex: 1 1 260px; }
+  /* Encima de la cascada: si empujara, no quedaría nada de ella. */
+  .controls { position: relative; }
+  .more.open {
+    position: absolute; left: 0; right: 0; bottom: 100%; z-index: 5; padding: 8px 10px;
+    background: var(--panel); border-top: 1px solid var(--line);
+  }
+  .marks { height: 19px; }
+  .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 760px) {
+  .settings-top { gap: 10px; padding: 10px 12px; flex-wrap: wrap; }
+  .settings-tabs { padding: 8px; min-width: 0; }
+  .settings-content { min-width: 0; overflow-wrap: anywhere; }
+  .tab { white-space: nowrap; }
+  .profiles { overflow: visible; gap: 12px; }
+  .profile-row { grid-template-columns: 1fr 1fr; min-width: 0; padding: 12px; border: 1px solid var(--line); border-radius: 10px; }
+  .profile-row.head { display: none; }
+  .cell { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 12px; color: var(--muted); }
+  .cell > span:first-child { display: block; }
+  .profile-row .row-actions { grid-column: 1 / -1; }
+  .row-actions .chip { min-width: 44px; min-height: 40px; }
+  .profile-extras { min-width: 0; }
+  .savebar .path { flex: 1 1 100%; overflow-wrap: anywhere; }
+}

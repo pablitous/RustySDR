@@ -326,65 +326,83 @@ function ProfileRow({
   return (
     <Fragment>
       <div className="profile-row">
-        <input
-          aria-label={x_.profileName}
-          value={p.name}
-          onChange={(e) => set((x) => void (x.name = e.target.value))}
-        />
-        <span className="freq-field">
+        <label className="cell">
+          <span>{x_.name}</span>
           <input
-            aria-label={x_.center}
-            className={center === null || center === 0 ? 'bad' : ''}
-            value={String(p.center)}
-            onChange={(e) => set((x) => void (x.center = e.target.value))}
-            onBlur={() => center && set((x) => void (x.center = formatHz(center)))}
-            title={x_.centerTitle}
+            aria-label={x_.profileName}
+            value={p.name}
+            onChange={(e) => set((x) => void (x.name = e.target.value))}
           />
-          {center !== null && center > 0 && (
-            <small>
-              {formatHz(center - rate / 2)} – {formatHz(center + rate / 2)}
-            </small>
-          )}
-        </span>
-        <select
-          aria-label={x_.bandwidth}
-          value={rate}
-          onChange={(e) => set((x) => void (x.sample_rate = formatHz(Number(e.target.value))))}
-        >
-          {rates.map((r) => (
-            <option key={r} value={r}>
-              {formatHz(r)}
-            </option>
-          ))}
-        </select>
-        <select aria-label={x_.startMode} value={p.mode} onChange={(e) => set((x) => void (x.mode = e.target.value))}>
-          {modes.map((m) => (
-            <option key={m} value={m}>
-              {MODE_LABELS[m as ModeName] ?? m.toUpperCase()}
-            </option>
-          ))}
-        </select>
-        <input
-          aria-label={x_.startFreq}
-          className={startBad ? 'bad' : ''}
-          placeholder={x_.theCenter}
-          value={p.start_freq === null ? '' : String(p.start_freq)}
-          onChange={(e) => set((x) => void (x.start_freq = e.target.value.trim() === '' ? null : e.target.value))}
-          onBlur={() => start && set((x) => void (x.start_freq = formatHz(start)))}
-          title={startBad ? x_.startBad : x_.startTitle}
-        />
-        <select
-          aria-label={t.controls.stepLabel}
-          value={p.tuning_step ?? ''}
-          onChange={(e) => set((x) => void (x.tuning_step = e.target.value === '' ? null : Number(e.target.value)))}
-        >
-          <option value="">{x_.auto}</option>
-          {STEPS.map((s) => (
-            <option key={s} value={s}>
-              {formatHz(s)}
-            </option>
-          ))}
-        </select>
+        </label>
+        <label className="cell">
+          <span>{x_.center}</span>
+          <span className="freq-field">
+            <input
+              aria-label={x_.center}
+              className={center === null || center === 0 ? 'bad' : ''}
+              value={String(p.center)}
+              onChange={(e) => set((x) => void (x.center = e.target.value))}
+              onBlur={() => center && set((x) => void (x.center = formatHz(center)))}
+              title={x_.centerTitle}
+            />
+            {center !== null && center > 0 && (
+              <small>
+                {formatHz(center - rate / 2)} – {formatHz(center + rate / 2)}
+              </small>
+            )}
+          </span>
+        </label>
+        <label className="cell">
+          <span>{x_.bandwidth}</span>
+          <select
+            aria-label={x_.bandwidth}
+            value={rate}
+            onChange={(e) => set((x) => void (x.sample_rate = formatHz(Number(e.target.value))))}
+          >
+            {rates.map((r) => (
+              <option key={r} value={r}>
+                {formatHz(r)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="cell">
+          <span>{x_.startMode}</span>
+          <select aria-label={x_.startMode} value={p.mode} onChange={(e) => set((x) => void (x.mode = e.target.value))}>
+            {modes.map((m) => (
+              <option key={m} value={m}>
+                {MODE_LABELS[m as ModeName] ?? m.toUpperCase()}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="cell">
+          <span>{x_.startFreq}</span>
+          <input
+            aria-label={x_.startFreq}
+            className={startBad ? 'bad' : ''}
+            placeholder={x_.theCenter}
+            value={p.start_freq === null ? '' : String(p.start_freq)}
+            onChange={(e) => set((x) => void (x.start_freq = e.target.value.trim() === '' ? null : e.target.value))}
+            onBlur={() => start && set((x) => void (x.start_freq = formatHz(start)))}
+            title={startBad ? x_.startBad : x_.startTitle}
+          />
+        </label>
+        <label className="cell">
+          <span>{x_.step}</span>
+          <select
+            aria-label={t.controls.stepLabel}
+            value={p.tuning_step ?? ''}
+            onChange={(e) => set((x) => void (x.tuning_step = e.target.value === '' ? null : Number(e.target.value)))}
+          >
+            <option value="">{x_.auto}</option>
+            {STEPS.map((s) => (
+              <option key={s} value={s}>
+                {formatHz(s)}
+              </option>
+            ))}
+          </select>
+        </label>
         <span className="row-actions">
           <button
             className={`chip ${open ? 'active' : ''}`}

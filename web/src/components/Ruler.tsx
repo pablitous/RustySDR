@@ -159,6 +159,8 @@ function FilterCurve({ width }: { width: number }) {
   const b = x0 + highCut / hzPerPx;
   const slope = Math.min(5, (b - a) / 3);
   const movable = canShiftFilter(mode);
+  // Con el dedo, los bordes se agarran desde más lejos.
+  const edge = matchMedia('(pointer: coarse)').matches ? 24 : 8;
 
   return (
     <div
@@ -182,8 +184,8 @@ function FilterCurve({ width }: { width: number }) {
         <path className="curve" d={`M${a - slope} 18 L${a + slope} 4 H${b - slope} L${b + slope} 18`} />
         <line className="carrier" x1={x0} x2={x0} y1={12} y2={20} />
         <rect data-grip="shift" x={a} y={0} width={b - a} height={20} />
-        <rect data-grip="low" x={a - 8} y={0} width={12} height={20} />
-        <rect data-grip="high" x={b - 4} y={0} width={12} height={20} />
+        <rect data-grip="low" x={a - edge} y={0} width={edge + 4} height={20} />
+        <rect data-grip="high" x={b - 4} y={0} width={edge + 4} height={20} />
         <text x={a - slope - 6} y={14} textAnchor="end">
           {lowCut}
         </text>

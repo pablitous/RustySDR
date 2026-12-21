@@ -1,21 +1,24 @@
 import { useEffect, useRef } from 'react';
 import { connection } from '../connection';
-import { currentStep, setVisible, useApp } from '../store';
+import { currentStep, useApp } from '../store';
 import { WaterfallGl } from '../waterfallGl';
 import { buildPalette, paletteCss } from '../palette';
 import { canShiftFilter, maxZoom, snapOffset, viewRange } from '../tuning';
 import { dragFilter, nudgeFilter, resetFilter, type Grip } from '../filter';
 import { useWidth } from '../useWidth';
-import { zoomAround, zoomAt } from '../zoom';
+import { tuneSteps } from '../steps';
+import { zoomAround, zoomAt, zoomTo } from '../zoom';
 import { useT } from '../i18n';
 import { RdsInfo } from './RdsInfo';
+import { ViewOptions } from './ViewOptions';
 
 /** Ancho mínimo en pantalla (px) para poder agarrar el filtro; con menos hay que acercar el zoom. */
 const MIN_GRIP_PX = 24;
 
 /** Espectro (arriba) y cascada (abajo). Clic para sintonizar, Ctrl+rueda para hacer zoom y
  *  arrastrar para moverse. La rueda ajusta la frecuencia sobre la cascada y corre el filtro
- *  sobre el espectro, donde también se lo puede arrastrar; el clic del medio lo restablece. */
+ *  sobre el espectro, donde también se lo puede arrastrar; el clic del medio lo restablece.
+ *  En pantallas táctiles, el zoom es con dos dedos. */
 export function Waterfall() {
   const glCanvas = useRef<HTMLCanvasElement>(null);
   const specCanvas = useRef<HTMLCanvasElement>(null);
@@ -26,10 +29,7 @@ export function Waterfall() {
   const lowCut = useApp((s) => s.lowCut);
   const highCut = useApp((s) => s.highCut);
   const zoom = useApp((s) => s.zoom);
-  const wfAuto = useApp((s) => s.wfAuto);
   const showSpectrum = useApp((s) => s.showSpectrum);
-  const showBands = useApp((s) => s.showBands);
-  const showMarks = useApp((s) => s.showMarks);
   const viewCenter = useApp((s) => s.viewCenter);
   const set = useApp((s) => s.set);
   const t = useT();
@@ -44,6 +44,9 @@ export function Waterfall() {
     low: number;
     high: number;
   } | null>(null);
+  // Dedos (o mouse) apoyados, y el pellizco en curso.
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef<{ dist: number; zoom: number; anchor: number } | null>(null);
   const boxWidth = useWidth(box);
 
   const view = rx ? viewRange(rx.sample_rate, zoom, viewCenter) : { lo: 0, span: 1, center: 0 };
@@ -128,9 +131,7 @@ export function Waterfall() {
       if (!ev.deltaY) return;
       // En los modos con filtro fijo (WFM, digitales) la rueda sintoniza también sobre el espectro.
       if (overSpectrum && nudgeFilter(ev.deltaY < 0 ? 1 : -1)) return;
-      const step = currentStep(s) * (ev.shiftKey ? 10 : 1);
-      const next = snapOffset(s.rx.center_hz, s.tunedOffset + (ev.deltaY < 0 ? step : -step), step);
-      if (Math.abs(next) <= s.rx.sample_rate / 2) connection.tune(next);
+      tuneSteps((ev.deltaY < 0 ? 1 : -1) * (ev.shiftKey ? 10 : 1));
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
@@ -145,15 +146,32 @@ export function Waterfall() {
     if (ev.button !== 0 || (ev.target as HTMLElement).closest('.zoom-bar')) return;
     // Con texto seleccionado, el navegador cortaría el arrastre para mover esa selección.
     window.getSelection()?.removeAllRanges();
+    pointers.current.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    ev.currentTarget.setPointerCapture(ev.pointerId);
+    if (pointers.current.size > 1) {
+      drag.current = null;
+      const { dist, x } = spread(pointers.current);
+      pinch.current = { dist, zoom, anchor: offsetAt(x) };
+      return;
+    }
     const grip = ((ev.target as HTMLElement).dataset.grip as Grip | undefined) ?? null;
     drag.current = { x: ev.clientX, center: view.center, moved: false, grip, low: lowCut, high: highCut };
-    ev.currentTarget.setPointerCapture(ev.pointerId);
   };
   const onPointerMove = (ev: React.PointerEvent<HTMLDivElement>) => {
+    if (pointers.current.has(ev.pointerId)) pointers.current.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (pinch.current) {
+      if (pointers.current.size < 2) return;
+      const { dist, x } = spread(pointers.current);
+      const r = box.current!.getBoundingClientRect();
+      zoomTo((pinch.current.zoom * dist) / pinch.current.dist, pinch.current.anchor, (x - r.left) / r.width);
+      return;
+    }
     const d = drag.current;
-    if (!d || !rx || (zoom === 1 && !d.grip)) return;
+    const touch = ev.pointerType === 'touch';
+    if (!d || !rx || (zoom === 1 && !d.grip && !touch)) return;
     const dx = ev.clientX - d.x;
-    if (!d.moved && Math.abs(dx) < 4) return;
+    // El dedo tiembla más que el mouse.
+    if (!d.moved && Math.abs(dx) < (touch ? 10 : 4)) return;
     d.moved = true;
     const w = box.current!.clientWidth;
     if (d.grip) {
@@ -162,7 +180,13 @@ export function Waterfall() {
     }
     set({ viewCenter: viewRange(rx.sample_rate, zoom, d.center - (dx / w) * view.span).center });
   };
+  const release = (ev: React.PointerEvent<HTMLDivElement>) => {
+    pointers.current.delete(ev.pointerId);
+    // Al levantar el segundo dedo no se sintoniza ni se arrastra: hay que apoyar de nuevo.
+    if (!pointers.current.size) pinch.current = null;
+  };
   const onPointerUp = (ev: React.PointerEvent<HTMLDivElement>) => {
+    release(ev);
     const d = drag.current;
     drag.current = null;
     if (!d || d.moved || !rx) return;
@@ -188,7 +212,10 @@ export function Waterfall() {
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
-      onPointerCancel={() => (drag.current = null)}
+      onPointerCancel={(ev) => {
+        release(ev);
+        drag.current = null;
+      }}
       role="application"
       aria-label={t.waterfall.label}
     >
@@ -209,41 +236,28 @@ export function Waterfall() {
         <button className="chip" onClick={() => zoomAround(0.5)} disabled={zoom <= 1} title={t.waterfall.zoomOut}>
           −
         </button>
-        <span className="zoom-value">{zoom}×</span>
+        <span className="zoom-value">{Math.round(zoom * 10) / 10}×</span>
         <button className="chip" onClick={() => zoomAround(2)} disabled={zoom >= max} title={t.waterfall.zoomIn}>
           +
         </button>
         <button
-          className="chip"
+          className="chip whole"
           onClick={() => set({ zoom: 1, viewCenter: 0 })}
           disabled={zoom === 1}
           title={t.waterfall.wholeTitle}
         >
           {t.waterfall.whole}
         </button>
-        <button
-          className={`chip ${wfAuto ? 'active' : ''}`}
-          aria-pressed={wfAuto}
-          onClick={() => set({ wfAuto: !wfAuto })}
-          title={t.waterfall.autoTitle}
-        >
-          {t.waterfall.auto}
-        </button>
-        <label className="check" title={t.ruler.spectrumTitle}>
-          <input type="checkbox" checked={showSpectrum} onChange={(e) => setVisible({ showSpectrum: e.target.checked })} />
-          {t.ruler.spectrum}
-        </label>
-        <label className="check" title={t.ruler.bandsTitle}>
-          <input type="checkbox" checked={showBands} onChange={(e) => setVisible({ showBands: e.target.checked })} />
-          {t.ruler.bands}
-        </label>
-        <label className="check" title={t.ruler.marksTitle}>
-          <input type="checkbox" checked={showMarks} onChange={(e) => setVisible({ showMarks: e.target.checked })} />
-          {t.ruler.marks}
-        </label>
+        <ViewOptions />
       </div>
     </div>
   );
+}
+
+/** Distancia entre los dos primeros dedos y su punto medio. */
+function spread(pointers: Map<number, { x: number; y: number }>) {
+  const [a, b] = [...pointers.values()];
+  return { dist: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), x: (a.x + b.x) / 2 };
 }
 
 /** Piso de ruido (percentil 20) y pico (percentil 99.5) de la parte visible de una fila. */

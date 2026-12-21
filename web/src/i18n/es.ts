@@ -23,6 +23,7 @@ export const es = {
     freqTitle: 'Frecuencia sintonizada: hacé clic para escribirla',
     freqInput: 'Frecuencia en MHz',
     profile: 'Perfil',
+    menu: 'Menú: perfil, vista y configuración',
     connected: 'Conectado',
     connecting: 'Conectando…',
     disconnected: 'Sin conexión, reintentando',
@@ -57,6 +58,9 @@ export const es = {
     mute: 'Silenciar (M)',
     muted: 'Silenciado',
     volume: 'Volumen',
+    stepDown: 'Bajar un paso la frecuencia',
+    stepUp: 'Subir un paso la frecuencia',
+    more: 'Filtro, paso, squelch y volumen',
   },
   decoded: {
     hide: 'Ocultar los mensajes (la decodificación sigue)',

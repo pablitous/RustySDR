@@ -3,6 +3,7 @@ import { connection } from '../connection';
 import { formatMHz } from '../format';
 import { setVisible, useApp } from '../store';
 import { MODE_LABELS } from '../tuning';
+import { ViewOptions } from './ViewOptions';
 import { SMeter } from './SMeter';
 import { LangSelect } from './LangSelect';
 import { t as tNow, useT } from '../i18n';
@@ -18,9 +19,12 @@ export function TopBar() {
   const t = useT();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
+  /** Menú del celular, con todo lo que no entra en la barra. */
+  const [menu, setMenu] = useState(false);
 
   const value = rx ? `${rx.receiver}|${rx.profile}` : '';
   const select = (v: string) => {
+    setMenu(false);
     const [receiver, profile] = v.split('|');
     connection.send({ type: 'select_profile', receiver, profile: Number(profile) });
   };
@@ -53,6 +57,7 @@ export function TopBar() {
           <input
             className="freq-input"
             autoFocus
+            inputMode="decimal"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onBlur={commit}
@@ -79,41 +84,54 @@ export function TopBar() {
 
       <SMeter />
 
-      <label className="profile">
-        <span>{t.top.profile}</span>
-        <select value={value} onChange={(e) => select(e.target.value)} disabled={status !== 'open'}>
-          {receivers.flatMap((r) =>
-            r.profiles.map((p, i) => (
-              <option key={`${r.id}|${i}`} value={`${r.id}|${i}`}>
-                {r.name} · {p.name}
-              </option>
-            )),
-          )}
-        </select>
-      </label>
-
-      <span className={`status status-${status}`} title={rx?.device}>
-        {status === 'open'
-          ? rx?.device || t.top.connected
-          : status === 'connecting'
-            ? t.top.connecting
-            : t.top.disconnected}
-      </span>
       <button
-        className={`chip ${showStatus ? 'active' : ''}`}
-        aria-pressed={showStatus}
-        onClick={() => setVisible({ showStatus: !showStatus })}
-        title={t.status.title}
+        className={`chip menu-button status-${status}`}
+        aria-expanded={menu}
+        aria-label={t.top.menu}
+        onClick={() => setMenu(!menu)}
       >
-        📊 {t.status.button}
+        ☰
       </button>
-      <a className="chip settings-link" href="/map" target="rustysdr-map" title={t.top.mapTitle}>
-        🗺 {t.common.map}
-      </a>
-      <a className="chip settings-link" href="/settings" target="rustysdr-settings" title={t.top.settingsTitle}>
-        ⚙ {t.common.settings}
-      </a>
-      <LangSelect />
+      {menu && <div className="menu-backdrop" onClick={() => setMenu(false)} />}
+      <div className={`menu ${menu ? 'open' : ''}`}>
+
+        <label className="profile">
+          <span>{t.top.profile}</span>
+          <select value={value} onChange={(e) => select(e.target.value)} disabled={status !== 'open'}>
+            {receivers.flatMap((r) =>
+              r.profiles.map((p, i) => (
+                <option key={`${r.id}|${i}`} value={`${r.id}|${i}`}>
+                  {r.name} · {p.name}
+                </option>
+              )),
+            )}
+          </select>
+        </label>
+
+        <span className={`status status-${status}`} title={rx?.device}>
+          {status === 'open'
+            ? rx?.device || t.top.connected
+            : status === 'connecting'
+              ? t.top.connecting
+              : t.top.disconnected}
+        </span>
+        <button
+          className={`chip ${showStatus ? 'active' : ''}`}
+          aria-pressed={showStatus}
+          onClick={() => setVisible({ showStatus: !showStatus })}
+          title={t.status.title}
+        >
+          📊 {t.status.button}
+        </button>
+        <a className="chip settings-link" href="/map" target="rustysdr-map" title={t.top.mapTitle}>
+          🗺 {t.common.map}
+        </a>
+        <a className="chip settings-link" href="/settings" target="rustysdr-settings" title={t.top.settingsTitle}>
+          ⚙ {t.common.settings}
+        </a>
+        <LangSelect />
+        <ViewOptions />
+      </div>
     </header>
   );
 }

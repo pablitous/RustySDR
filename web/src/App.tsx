@@ -1,12 +1,13 @@
 import { useEffect } from 'react';
 import { connection } from './connection';
-import { currentStep, useApp } from './store';
+import { useApp } from './store';
 import { TopBar } from './components/TopBar';
 import { Waterfall } from './components/Waterfall';
 import { Ruler } from './components/Ruler';
 import { StatusPanel } from './components/StatusPanel';
 import { ControlPanel } from './components/ControlPanel';
-import { isDigital, snapOffset } from './tuning';
+import { tuneSteps } from './steps';
+import { isDigital } from './tuning';
 import { DecodedPanel } from './components/DecodedPanel';
 import { audioPlayer } from './audio';
 import { useT } from './i18n';
@@ -34,9 +35,7 @@ export function App() {
       if (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight') return;
       if (!s.rx) return;
       ev.preventDefault();
-      const step = currentStep(s) * (ev.shiftKey ? 10 : 1);
-      const next = snapOffset(s.rx.center_hz, s.tunedOffset + (ev.key === 'ArrowRight' ? step : -step), step);
-      if (Math.abs(next) <= s.rx.sample_rate / 2) connection.tune(next);
+      tuneSteps((ev.key === 'ArrowRight' ? 1 : -1) * (ev.shiftKey ? 10 : 1));
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);

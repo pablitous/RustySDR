@@ -74,6 +74,16 @@ Las casillas **Bandas** y **Bookmarks** muestran u ocultan el plan de bandas y l
 bookmarks; verde: modos digitales); un clic en una la sintoniza. Son los que trae OpenWebRX+
 ([origen](crates/rsdr-server/data/openwebrxplus/README.md)), según la región ITU de la ubicación configurada.
 
+## En el celular
+
+La misma página se acomoda sola a la pantalla:
+
+- **Tocar** la cascada sintoniza; **◀ ▶** mueven la frecuencia de a un paso (mantenerlos apretados repite).
+- **Pellizcar** con dos dedos hace zoom, y con zoom, arrastrar mueve la vista.
+- El filtro se corre arrastrando la curva amarilla.
+- El botón de los controles deslizantes, abajo a la derecha, abre filtro, paso, squelch y volumen.
+- El menú **☰** tiene el perfil, el mapa, la configuración, el idioma y qué partes se muestran.
+
 ## FM comercial: RDS
 
 Al escuchar una FM en **WFM**, sobre el espectro aparecen el nombre de la radio, el tipo de programa y el texto que manda, que suele

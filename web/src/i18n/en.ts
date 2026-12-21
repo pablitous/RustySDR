@@ -25,6 +25,7 @@ export const en: Dict = {
     freqTitle: 'Tuned frequency: click to type it',
     freqInput: 'Frequency in MHz',
     profile: 'Profile',
+    menu: 'Menu: profile, view and settings',
     connected: 'Connected',
     connecting: 'Connecting…',
     disconnected: 'Disconnected, retrying',
@@ -59,6 +60,9 @@ export const en: Dict = {
     mute: 'Mute (M)',
     muted: 'Muted',
     volume: 'Volume',
+    stepDown: 'Tune one step down',
+    stepUp: 'Tune one step up',
+    more: 'Filter, step, squelch and volume',
   },
   decoded: {
     hide: 'Hide the messages (decoding goes on)',
