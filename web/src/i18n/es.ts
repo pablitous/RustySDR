@@ -76,6 +76,15 @@ export const es = {
     audioHz: 'Frecuencia de audio sobre la de dial',
     message: 'Mensaje',
   },
+  images: {
+    label: 'Imágenes recibidas',
+    hint: 'Esperando una imagen. Se detecta sola cuando empieza una transmisión, y tarda entre 30 segundos y 5 minutos.',
+    receiving: (pct: number) => `recibiendo, ${pct} %`,
+    saved: 'guardada',
+    tooShort: 'incompleta, no se guardó',
+    received: (count: number) => `Recibidas (${count})`,
+    open: 'Abrir en otra pestaña',
+  },
   aprsSymbols: {
     '/!': 'Polic\u00eda',
     '/#': 'Digipeater',

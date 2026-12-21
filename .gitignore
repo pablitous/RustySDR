@@ -12,5 +12,6 @@ users.json
 state.json
 sessions.json
 spots.jsonl
+/images/
 backups/
 /data/

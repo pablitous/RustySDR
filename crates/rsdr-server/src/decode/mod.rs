@@ -7,6 +7,7 @@
 //!   se escucha es NFM de la frecuencia sintonizada).
 //! - CW, RTTY, PSK31/63 y NAVTEX (sobre CW: se sintoniza el centro de la señal y se oye en 700 Hz)
 //!   entregan texto corrido.
+//! - SSTV (sobre USB, LSB o FM) recibe imágenes, que se guardan en `images/`.
 //!
 //! Para sumar un modo: una variante en [`DigitalMode`], su fila en [`SPECS`] y su decodificador
 //! en [`DigitalMode::start`], o en [`text::decoder`] si es de texto. En la web, su fila en `DIGITAL` (`web/src/tuning.ts`).
@@ -16,11 +17,13 @@ pub mod ais;
 pub mod aprs;
 pub mod band;
 pub mod cw;
+pub mod images;
 pub mod locator;
 pub mod navtex;
 pub mod psk;
 pub mod rtty;
 pub mod spots;
+pub mod sstv;
 pub mod text;
 pub mod tone;
 pub mod wsjt;
@@ -57,6 +60,10 @@ pub enum DigitalMode {
     Bpsk63,
     /// NAVTEX y demás SITOR-B: 170 Hz, 100 baudios, con corrección de errores.
     Navtex,
+    /// SSTV: imágenes. Uno por cada modo de base, porque depende de la banda.
+    SstvUsb,
+    SstvLsb,
+    SstvFm,
 }
 
 /// Lo que distingue a un modo, aparte de su decodificador.
@@ -72,7 +79,7 @@ struct Spec {
     interval_ms: u64,
 }
 
-const SPECS: [Spec; 12] = {
+const SPECS: [Spec; 15] = {
     use DigitalMode::*;
     const fn spec(
         mode: DigitalMode,
@@ -111,6 +118,9 @@ const SPECS: [Spec; 12] = {
         spec(Bpsk31, "bpsk31", "PSK31", Mode::Cw, (-80, 80), 0),
         spec(Bpsk63, "bpsk63", "PSK63", Mode::Cw, (-150, 150), 0),
         spec(Navtex, "navtex", "NAVTEX", Mode::Cw, (-200, 200), 0),
+        spec(SstvUsb, "sstv", "SSTV USB", Mode::Usb, (700, 2800), 0),
+        spec(SstvLsb, "sstvlsb", "SSTV LSB", Mode::Lsb, (-2800, -700), 0),
+        spec(SstvFm, "sstvfm", "SSTV FM", Mode::Nfm, (-6000, 6000), 0),
     ]
 };
 
@@ -130,6 +140,7 @@ pub trait Decoder: Send + Sync {
 pub struct Context {
     pub rx: Arc<ReceiverHandle>,
     pub tools: Arc<wsjt::Tools>,
+    pub images: Arc<images::ImageStore>,
     pub tx: mpsc::Sender<DspOutput>,
 }
 
@@ -150,6 +161,9 @@ impl DigitalMode {
             }
             DigitalMode::Packet => Some(Box::new(aprs::AprsDecoder::new(ctx))),
             DigitalMode::Ais => Some(Box::new(ais::AisDecoder::spawn(&ctx.rx, ctx.tx.clone()))),
+            DigitalMode::SstvUsb | DigitalMode::SstvLsb | DigitalMode::SstvFm => {
+                Some(Box::new(sstv::SstvDecoder::new(self, ctx)))
+            }
             _ => {
                 let decoder = text::decoder(self, CW_TONE)?;
                 Some(Box::new(text::TextMode::new(self, decoder, ctx)))

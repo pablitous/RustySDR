@@ -103,6 +103,14 @@ pub struct Bandplan {
 
 /// Modo de RustySDR para escuchar una señal: el mismo si existe, o el analógico que corresponde.
 fn listen_mode(signal: &str, underlying: Option<&str>, freq: u64) -> String {
+    if signal == "sstv" {
+        return match underlying {
+            Some("lsb") => "sstvlsb",
+            None if freq > 30_000_000 => "sstvfm",
+            _ => "sstv",
+        }
+        .into();
+    }
     if let Ok(m) = signal.parse::<crate::decode::ListenMode>() {
         return m.name().into();
     }
@@ -307,7 +315,7 @@ mod tests {
         assert_eq!((b.low_hz, b.high_hz), (7_000_000, 7_300_000));
         let find = |name: &str, f: u64| p.marks.iter().find(|m| m.name == name && m.freq_hz == f);
         assert_eq!(find("FT8", 7_074_000).unwrap().mode, "ft8");
-        assert_eq!(find("SSTV", 7_171_000).unwrap().mode, "lsb");
+        assert_eq!(find("SSTV", 7_171_000).unwrap().mode, "sstvlsb");
         assert!(p.marks.iter().any(|m| m.name == "GMRS1"));
     }
 }

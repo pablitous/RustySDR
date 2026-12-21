@@ -89,7 +89,7 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>) -> anyhow::Result<()
         .await?;
 
     // 2. Suscribirse al primer receptor.
-    let (mut l, mut dsp_out) = Listener::new(app.receivers[0].clone(), app.tools.clone());
+    let (mut l, mut dsp_out) = Listener::new(app.receivers[0].clone(), &app);
     let mut rows = l.rx.subscribe();
     let mut state = l.rx.state();
     state.mark_changed();
@@ -172,6 +172,29 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>) -> anyhow::Result<()
                     Some(DspOutput::Text { mode, text: t }) => {
                         let mode = mode.name().into();
                         socket.send(text(&ServerMessage::DecodedText { mode, text: t })).await?;
+                    }
+                    Some(DspOutput::ImageStart { mode, id, format, width, height }) => {
+                        socket.send(text(&ServerMessage::ImageStart {
+                            mode: mode.name().into(),
+                            id,
+                            format: format.into(),
+                            width,
+                            height,
+                        })).await?;
+                    }
+                    Some(DspOutput::ImageRows { id, y, rgb }) => {
+                        let header = FrameHeader {
+                            kind: FrameKind::Image,
+                            flags: 0,
+                            seq: id,
+                            timestamp_ms: started.elapsed().as_millis() as u32,
+                        };
+                        let payload = [&y.to_le_bytes()[..], &rgb].concat();
+                        socket.send(Message::Binary(header.encode(&payload).into())).await?;
+                    }
+                    Some(DspOutput::ImageEnd { mode, id, image }) => {
+                        let mode = mode.name().into();
+                        socket.send(text(&ServerMessage::ImageEnd { mode, id, image })).await?;
                     }
                     None => {}
                 }

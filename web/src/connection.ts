@@ -5,6 +5,7 @@ import { MAX_DECODED, MAX_TEXT, useApp } from './store';
 import { audioPlayer } from './audio';
 import { decodeAdpcm, decodePcm16 } from './adpcm';
 import { currentLang, useLang } from './i18n';
+import { liveImage } from './liveImage';
 import {
   AudioFlags,
   FRAME_HEADER_LEN,
@@ -56,7 +57,9 @@ class Connection {
       }
     };
     ws.onclose = () => {
-      useApp.getState().set({ status: 'closed', smeterDb: null });
+      const { image, set } = useApp.getState();
+      // La imagen a medio recibir ya no va a terminar; si se guardó, está en la lista al reabrir.
+      set({ status: 'closed', smeterDb: null, image: image?.done ? image : null });
       const delay = Math.min(10_000, 500 * 2 ** this.retry++);
       setTimeout(() => this.connect(), delay);
     };
@@ -182,6 +185,19 @@ class Connection {
         app.set({ texts: { ...app.texts, [msg.mode]: all.slice(-MAX_TEXT) } });
         break;
       }
+      case 'image_start':
+        liveImage.start(msg.id, msg.width, msg.height);
+        app.set({ image: { format: msg.format, height: msg.height, rows: 0, done: false, saved: false } });
+        break;
+      case 'image_end': {
+        const info = msg.image;
+        if (info) liveImage.finish(msg.id, info);
+        app.set({
+          image: app.image && { ...app.image, done: true, saved: info !== null },
+          images: info ? [info, ...app.images.filter((i) => i.file !== info.file)] : app.images,
+        });
+        break;
+      }
       case 'decoder_status':
         app.set({ decoder: { mode: msg.mode, problem: msg.problem } });
         break;
@@ -198,6 +214,10 @@ class Connection {
     } else if (data[0] === FrameKind.Audio) {
       const samples = data[1] === AudioFlags.Adpcm ? decodeAdpcm(payload) : decodePcm16(payload);
       audioPlayer.push(samples);
+    } else if (data[0] === FrameKind.Image) {
+      const rows = liveImage.rows(data[2] | (data[3] << 8), payload);
+      const { image, set } = useApp.getState();
+      if (rows && image) set({ image: { ...image, rows } });
     }
   }
 }

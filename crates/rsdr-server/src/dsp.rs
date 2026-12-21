@@ -20,6 +20,22 @@ pub enum DspOutput {
         mode: crate::decode::DigitalMode,
         text: String,
     },
+    /// Empieza una imagen (SSTV).
+    ImageStart {
+        mode: crate::decode::DigitalMode,
+        id: u16,
+        format: &'static str,
+        width: usize,
+        height: usize,
+    },
+    /// Renglones desde `y`, en RGB.
+    ImageRows { id: u16, y: u16, rgb: Vec<u8> },
+    /// Terminó la imagen; con su ficha si se guardó.
+    ImageEnd {
+        mode: crate::decode::DigitalMode,
+        id: u16,
+        image: Option<rsdr_core::protocol::ImageInfo>,
+    },
 }
 
 struct Shared {

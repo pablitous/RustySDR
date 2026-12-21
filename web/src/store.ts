@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { tuningStep } from './tuning';
-import type { Bandplan, Decoded, DigitalMode, ModeInfo, ModeName, ReceiverInfo, ReceiverState } from './protocol';
+import type { Bandplan, Decoded, DigitalMode, ImageInfo, ModeInfo, ModeName, ReceiverInfo, ReceiverState } from './protocol';
 
 /** Letras que se guardan de cada modo de texto. */
 export const MAX_TEXT = 20_000;
@@ -45,6 +45,10 @@ export interface AppStore {
   decoded: Decoded[];
   /** Texto corrido recibido en cada modo que lo da (RTTY). */
   texts: Partial<Record<DigitalMode, string>>;
+  /** Imagen que está llegando, o la última que llegó (los puntos están en `liveImage`). */
+  image: { format: string; height: number; rows: number; done: boolean; saved: boolean } | null;
+  /** Imágenes guardadas en el servidor, la más nueva primero. */
+  images: ImageInfo[];
   decoder: { mode: DigitalMode | null; problem: string | null };
   /** Panel de mensajes abierto (se recuerda en este navegador). */
   panelOpen: boolean;
@@ -80,6 +84,8 @@ export const useApp = create<AppStore>((set) => ({
   smeterDb: null,
   decoded: [],
   texts: {},
+  image: null,
+  images: [],
   decoder: { mode: null, problem: null },
   panelOpen: localStorage.getItem('rustysdr.panel') !== 'closed',
   stepOverride: Number(localStorage.getItem('rustysdr.step')) || null,

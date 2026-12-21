@@ -372,3 +372,13 @@ select.chip { padding: 5px 8px; }
   flex: 1; min-height: 0; margin: 0; padding: 12px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere;
   font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 13px; line-height: 1.5;
 }
+
+/* --- Imágenes (SSTV) --- */
+.images { flex: 1; min-height: 0; overflow: auto; padding: 12px; }
+.images h3 { margin: 16px 0 8px; font-size: 13px; }
+.image-live { margin: 0; }
+.image-live canvas { display: block; width: 100%; border-radius: 6px; background: #000; }
+.image-live figcaption { margin-top: 6px; }
+.image-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.image-list li { display: flex; flex-direction: column; gap: 2px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.image-list img { display: block; width: 100%; aspect-ratio: 5 / 4; object-fit: contain; border-radius: 4px; background: #000; }

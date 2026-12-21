@@ -78,6 +78,15 @@ export const en: Dict = {
     audioHz: 'Audio frequency above the dial',
     message: 'Message',
   },
+  images: {
+    label: 'Received images',
+    hint: 'Waiting for an image. It is detected automatically when a transmission starts, and takes from 30 seconds to 5 minutes.',
+    receiving: (pct: number) => `receiving, ${pct}%`,
+    saved: 'saved',
+    tooShort: 'incomplete, not saved',
+    received: (count: number) => `Received (${count})`,
+    open: 'Open in another tab',
+  },
   aprsSymbols: {
     '/!': 'Police',
     '/#': 'Digipeater',

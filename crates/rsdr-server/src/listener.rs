@@ -1,10 +1,11 @@
 //! Estado de un oyente, común a los dos protocolos: receptor elegido, demodulación, audio y
 //! decodificación de modos digitales.
 
-use crate::ReceiverHandle;
+use crate::decode::images::ImageStore;
 use crate::decode::wsjt::{self, Tools};
 use crate::decode::{Context, Decoder, DigitalMode, ListenMode};
 use crate::dsp::{ClientDsp, DspOutput};
+use crate::{Live, ReceiverHandle};
 use rsdr_core::protocol::ServerMessage;
 use rsdr_dsp::{DemodParams, Mode};
 use std::sync::Arc;
@@ -22,6 +23,7 @@ pub struct Listener {
     /// Último perfil visto, para reiniciar la sintonía al cambiarlo.
     profile: Option<usize>,
     tools: Arc<Tools>,
+    images: Arc<ImageStore>,
     /// Modo para el que se armó `decoder`.
     decoder_mode: Option<DigitalMode>,
     /// `None` en los modos analógicos, o si falta el programa que decodifica.
@@ -29,7 +31,7 @@ pub struct Listener {
 }
 
 impl Listener {
-    pub fn new(rx: Arc<ReceiverHandle>, tools: Arc<Tools>) -> (Self, mpsc::Receiver<DspOutput>) {
+    pub fn new(rx: Arc<ReceiverHandle>, live: &Live) -> (Self, mpsc::Receiver<DspOutput>) {
         let (tx, out) = mpsc::channel(64);
         let mode = rx.profile_mode(0);
         let params = params_for(mode);
@@ -42,7 +44,8 @@ impl Listener {
                 want_audio: false,
                 tx,
                 profile: None,
-                tools,
+                tools: live.tools.clone(),
+                images: live.images.clone(),
                 decoder_mode: None,
                 decoder: None,
             },
@@ -71,6 +74,7 @@ impl Listener {
             let ctx = Context {
                 rx: self.rx.clone(),
                 tools: self.tools.clone(),
+                images: self.images.clone(),
                 tx: self.tx.clone(),
             };
             self.decoder = self.mode.digital.and_then(|d| d.start(&ctx));

@@ -90,6 +90,17 @@ sintonizar el **centro** de la señal; conviene acercar el zoom.
 
 En NAVTEX, `_` marca un carácter que llegó dañado y no se pudo corregir.
 
+## Imágenes: SSTV
+
+**SSTV USB** (por ejemplo 14.230 kHz), **SSTV LSB** (7.171 y 3.845 kHz) y **SSTV FM** (2 m, y la Estación Espacial en
+145.800 kHz cuando transmite) reciben imágenes sin programas aparte. No hay que elegir el formato: se reconoce solo
+(Martin, Scottie, Robot y PD), se corrigen hasta 150 Hz de error de sintonía y la imagen se endereza. Si se sintoniza
+con la transmisión empezada, se recibe desde ahí.
+
+La imagen aparece renglón por renglón en el panel de la derecha, y al terminar se guarda como PNG en la carpeta
+`images`, junto a `config.toml` (se conservan las últimas 500, y las ven todos los que entran a la web). Las que llegan
+muy cortadas, menos de un quinto, no se guardan.
+
 ## Estado
 
 El botón **📊 Estado** muestra u oculta, abajo a la izquierda, las estadísticas de la conexión y del servidor: audio en

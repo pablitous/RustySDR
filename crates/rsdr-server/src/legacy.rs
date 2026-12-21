@@ -142,7 +142,7 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>) -> anyhow::Result<()
         .collect();
     socket.send(send_json("modes", Value::Array(modes))).await?;
 
-    let (mut l, mut dsp_out) = Listener::new(app.receivers[0].clone(), app.tools.clone());
+    let (mut l, mut dsp_out) = Listener::new(app.receivers[0].clone(), &app);
     let mut rows = l.rx.subscribe();
     let mut state = l.rx.state();
     state.mark_changed();
@@ -172,7 +172,7 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>) -> anyhow::Result<()
                     // OpenWebRX envía el nivel en potencia lineal.
                     Some(DspOutput::Level(db)) => socket.send(send_json("smeter", json!(10f32.powf(db / 10.0)))).await?,
                     // El protocolo de OpenWebRX tiene su propio formato para estos mensajes: por ahora solo v2.
-                    Some(DspOutput::Decoded(_) | DspOutput::Text { .. }) | None => {}
+                    _ => {}
                 }
             }
             row = rows.recv() => {

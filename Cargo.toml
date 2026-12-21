@@ -27,6 +27,7 @@ getrandom = "0.4"
 hex = "0.4"
 mime_guess = "2"
 num-complex = "0.4"
+png = "0.18"
 pbkdf2 = { version = "0.13", features = ["hmac"] }
 rpassword = "7"
 rust-embed = "8"

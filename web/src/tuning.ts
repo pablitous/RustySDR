@@ -32,7 +32,7 @@ export const DIGITAL: Record<
   {
     label: string;
     /** Con qué panel se muestran los mensajes. */
-    panel: 'wsjt' | 'aprs' | 'ais' | 'text';
+    panel: 'wsjt' | 'aprs' | 'ais' | 'text' | 'image';
     /** Paso de sintonía (Hz). */
     step: number;
     /** Duración del ciclo (ms), en los modos que decodifican por ciclos. */
@@ -51,6 +51,9 @@ export const DIGITAL: Record<
   bpsk31: { label: 'PSK31', panel: 'text', step: 10 },
   bpsk63: { label: 'PSK63', panel: 'text', step: 10 },
   navtex: { label: 'NAVTEX', panel: 'text', step: 10 },
+  sstv: { label: 'SSTV USB', panel: 'image', step: 100 },
+  sstvlsb: { label: 'SSTV LSB', panel: 'image', step: 100 },
+  sstvfm: { label: 'SSTV FM', panel: 'image', step: 5_000 },
 };
 
 const ANALOG_LABELS: Record<AnalogMode, string> = {
@@ -81,11 +84,13 @@ const MIN_FILTER = 100;
 function filterLimits(mode: ModeName): [number, number] {
   switch (mode) {
     case 'lsb':
+    case 'sstvlsb':
       return [-5_000, 0];
     case 'usb':
     case 'ft8':
     case 'ft4':
     case 'wspr':
+    case 'sstv':
       return [0, 5_000];
     case 'cw':
     case 'cwdecoder':

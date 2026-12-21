@@ -7,7 +7,18 @@ export type AnalogMode = 'am' | 'sam' | 'nfm' | 'wfm' | 'usb' | 'lsb' | 'cw';
 export type SpotMode = 'ft8' | 'ft4' | 'wspr' | 'packet' | 'ais';
 /** Modos que dan texto corrido. */
 export type TextModeName = 'cwdecoder' | 'rtty170' | 'rtty450' | 'rtty85' | 'bpsk31' | 'bpsk63' | 'navtex';
-export type DigitalMode = SpotMode | TextModeName;
+/** Modos que dan imágenes. */
+export type ImageModeName = 'sstv' | 'sstvlsb' | 'sstvfm';
+export type DigitalMode = SpotMode | TextModeName | ImageModeName;
+
+/** Una imagen guardada en el servidor. */
+export interface ImageInfo {
+  file: string;
+  /** Cuándo terminó de llegar (ms desde 1970, UTC). */
+  time: number;
+  freq: number;
+  format: string;
+}
 export type ModeName = AnalogMode | DigitalMode;
 
 export type ClientMessage =
@@ -192,6 +203,8 @@ export type ServerMessage =
   | { type: 'error'; message: string }
   | ({ type: 'decoded' } & Decoded)
   | { type: 'decoded_text'; mode: DigitalMode; text: string }
+  | { type: 'image_start'; mode: DigitalMode; id: number; format: string; width: number; height: number }
+  | { type: 'image_end'; mode: DigitalMode; id: number; image: ImageInfo | null }
   | { type: 'decoder_status'; mode: DigitalMode | null; problem: string | null };
 
 export const FRAME_HEADER_LEN = 8;
@@ -199,5 +212,6 @@ export const FrameKind = {
   Waterfall: 0x01,
   Audio: 0x02,
   SecondaryWaterfall: 0x03,
+  Image: 0x04,
 } as const;
 export const AudioFlags = { Pcm16: 0, Adpcm: 1 } as const;

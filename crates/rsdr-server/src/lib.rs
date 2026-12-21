@@ -13,7 +13,10 @@ mod receiver;
 mod stats;
 mod ws;
 
-use axum::{Json, Router, extract::State, routing::get};
+use axum::extract::{Path, State};
+use axum::http::{StatusCode, header};
+use axum::response::{IntoResponse, Response};
+use axum::{Json, Router, routing::get};
 use rsdr_core::config::ServerConfig;
 use rsdr_core::{Config, VERSION};
 use std::collections::BTreeMap;
@@ -32,6 +35,7 @@ pub struct Live {
     /// Programas de WSJT-X encontrados.
     pub tools: Arc<decode::wsjt::Tools>,
     pub spots: Arc<decode::spots::SpotStore>,
+    pub images: Arc<decode::images::ImageStore>,
 }
 
 impl Live {
@@ -39,6 +43,7 @@ impl Live {
         config: Config,
         saved: &Arc<persist::StateFile>,
         spots: &Arc<decode::spots::SpotStore>,
+        images: &Arc<decode::images::ImageStore>,
     ) -> anyhow::Result<Self> {
         let receivers = config
             .enabled_receivers()
@@ -56,6 +61,7 @@ impl Live {
             receivers,
             tools: Arc::new(tools),
             spots: spots.clone(),
+            images: images.clone(),
         })
     }
 
@@ -74,6 +80,7 @@ pub struct AppState {
     pub sessions: auth::Sessions,
     pub saved: Arc<persist::StateFile>,
     pub spots: Arc<decode::spots::SpotStore>,
+    pub images: Arc<decode::images::ImageStore>,
     cpu: Arc<stats::CpuSampler>,
     reload: tokio::sync::Mutex<()>,
 }
@@ -91,7 +98,7 @@ impl AppState {
         let restart = needs_restart(&self.started, &config.server);
         let olds = old.receivers.clone();
         tokio::task::spawn_blocking(move || olds.iter().for_each(|r| r.shutdown())).await?;
-        let live = Live::start(config, &self.saved, &self.spots)?;
+        let live = Live::start(config, &self.saved, &self.spots, &self.images)?;
         *self.live.write().unwrap() = Arc::new(live);
         tracing::info!("configuración aplicada");
         Ok(restart)
@@ -161,10 +168,14 @@ pub fn state(config: Config, config_path: PathBuf) -> anyhow::Result<AppState> {
         Some(decode::spots::SpotStore::path_for(&config_path)),
         config.decoders.map_hours,
     ));
+    let images = Arc::new(decode::images::ImageStore::open(
+        decode::images::ImageStore::path_for(&config_path),
+    ));
     Ok(AppState {
         started: config.server.clone(),
-        live: RwLock::new(Arc::new(Live::start(config, &saved, &spots)?)),
+        live: RwLock::new(Arc::new(Live::start(config, &saved, &spots, &images)?)),
         spots,
+        images,
         config_path,
         users,
         sessions,
@@ -180,6 +191,8 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v2/status", get(status))
         .route("/api/v2/stats", get(server_stats))
         .route("/api/v2/bandplan", get(bandplan))
+        .route("/api/v2/images", get(images))
+        .route("/api/v2/images/{file}", get(image))
         .route("/status.json", get(legacy::status_json))
         .route("/api/v2/ws", get(ws::handler))
         .route("/api/v2/map/ws", get(ws::map_handler))
@@ -234,6 +247,26 @@ async fn bandplan(State(state): State<Arc<AppState>>) -> Json<bandplan::Bandplan
         .as_ref()
         .map_or(0, |l| bandplan::itu_region(l.lat, l.lon));
     Json(bandplan::load(region))
+}
+
+/// Imágenes recibidas, de la más nueva a la más vieja.
+async fn images(State(state): State<Arc<AppState>>) -> Json<Vec<rsdr_core::protocol::ImageInfo>> {
+    Json(state.images.list())
+}
+
+async fn image(State(state): State<Arc<AppState>>, Path(file): Path<String>) -> Response {
+    let store = state.images.clone();
+    match tokio::task::spawn_blocking(move || store.read(&file)).await {
+        Ok(Some(png)) => (
+            [
+                (header::CONTENT_TYPE, "image/png"),
+                (header::CACHE_CONTROL, "public, max-age=31536000, immutable"),
+            ],
+            png,
+        )
+            .into_response(),
+        _ => StatusCode::NOT_FOUND.into_response(),
+    }
 }
 
 async fn shutdown_signal() {

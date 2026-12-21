@@ -110,6 +110,20 @@ pub enum ServerMessage {
         mode: String,
         text: String,
     },
+    /// Empezó a llegar una imagen (SSTV); sus renglones van en frames [`FrameKind::Image`].
+    ImageStart {
+        mode: String,
+        id: u16,
+        format: String,
+        width: usize,
+        height: usize,
+    },
+    /// Terminó la imagen `id`. `image` falta si llegó muy poco como para guardarla.
+    ImageEnd {
+        mode: String,
+        id: u16,
+        image: Option<ImageInfo>,
+    },
     /// Estado del decodificador: `None` si anda, o por qué no puede decodificar.
     DecoderStatus {
         mode: Option<String>,
@@ -148,6 +162,18 @@ pub struct ModeInfo {
 
 fn analog() -> String {
     "analog".into()
+}
+
+/// Una imagen guardada; se baja de `/api/v2/images/<file>`.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct ImageInfo {
+    pub file: String,
+    /// Cuándo terminó de llegar, en milisegundos desde 1970 (UTC).
+    pub time: i64,
+    /// Frecuencia sintonizada, en Hz.
+    pub freq: u64,
+    /// Formato, como "Martin M1".
+    pub format: String,
 }
 
 /// Un mensaje decodificado (FT8, FT4, WSPR, APRS…).
@@ -202,6 +228,8 @@ pub enum FrameKind {
     /// Audio; el códec va en `flags` (ver [`audio_flags`]).
     Audio = 0x02,
     SecondaryWaterfall = 0x03,
+    /// Renglones de una imagen: el primero (u16 LE) y los puntos en RGB. `seq` es la imagen.
+    Image = 0x04,
 }
 
 /// Cabecera de 8 bytes: tipo, flags, secuencia (u16 LE), marca de tiempo en ms (u32 LE).
