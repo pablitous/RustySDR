@@ -79,6 +79,10 @@ export const es = {
   calls: {
     label: 'Llamadas de radio digital',
     noSignal: 'sin señal',
+    signal: 'recibiendo señal',
+    onAir: 'En el aire',
+    everyone: '→ todos',
+    via: (repeater: string) => `por ${repeater}`,
     color: (code: number) => `código de color ${code}`,
     slot: (slot: number) => `Canal ${slot}`,
     simplex: 'En directo',
@@ -92,7 +96,7 @@ export const es = {
     only: 'Solo este',
     onlyTitle: 'Escuchar solo este canal. Si no elegís ninguno, se oye al primero que hable.',
     listening: (voice: boolean, audio: boolean) =>
-      `Esperando llamadas. Acá aparece quién habla y a qué grupo. ${
+      `Esperando llamadas. Acá aparece quién habla y a quién. ${
         !voice
           ? 'Para oír la voz hace falta codecserver (Configuración → General); sin él, en el audio solo se oye un zumbido.'
           : audio
@@ -230,7 +234,7 @@ export const es = {
     jt9Missing: 'jt9 no encontrado (FT8 y FT4)',
     wsprdMissing: 'wsprd no encontrado (WSPR)',
     codecserver: 'Voz digital: dirección de codecserver',
-    codecserverHint1: 'Para oír la voz de DMR hace falta',
+    codecserverHint1: 'Para oír la voz de DMR y YSF hace falta',
     codecserverHint2:
       'con un chip AMBE o una biblioteca equivalente. Se instala aparte, en esta máquina o en otra de la red. Por ejemplo',
     codecserverHint3: 'Vacío = no se decodifica la voz.',

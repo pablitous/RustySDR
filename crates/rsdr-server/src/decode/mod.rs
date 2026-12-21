@@ -7,7 +7,7 @@
 //!   se escucha es NFM de la frecuencia sintonizada).
 //! - CW, RTTY, PSK31/63 y NAVTEX (sobre CW: se sintoniza el centro de la señal y se oye en 700 Hz)
 //!   entregan texto corrido.
-//! - DMR tampoco usa el audio: del IQ saca quién habla y a quién. La voz la decodifica un
+//! - DMR y YSF tampoco usan el audio: del IQ sacan quién habla y a quién. La voz la decodifica un
 //!   programa aparte, codecserver (ver [`codec`]).
 //! - SSTV (sobre USB, LSB o FM) recibe imágenes, que se guardan en `images/`.
 //!
@@ -22,6 +22,7 @@ pub mod codec;
 pub mod cw;
 pub mod dmr;
 pub mod fec;
+pub mod fsk4;
 pub mod images;
 pub mod locator;
 pub mod navtex;
@@ -31,7 +32,9 @@ pub mod spots;
 pub mod sstv;
 pub mod text;
 pub mod tone;
+pub mod voice;
 pub mod wsjt;
+pub mod ysf;
 
 use crate::ReceiverHandle;
 use crate::dsp::DspOutput;
@@ -71,6 +74,8 @@ pub enum DigitalMode {
     SstvFm,
     /// DMR: radio digital de dos canales de tiempo.
     Dmr,
+    /// YSF (C4FM de Yaesu).
+    Ysf,
 }
 
 /// Lo que distingue a un modo, aparte de su decodificador.
@@ -86,7 +91,7 @@ struct Spec {
     interval_ms: u64,
 }
 
-const SPECS: [Spec; 16] = {
+const SPECS: [Spec; 17] = {
     use DigitalMode::*;
     const fn spec(
         mode: DigitalMode,
@@ -129,6 +134,7 @@ const SPECS: [Spec; 16] = {
         spec(SstvLsb, "sstvlsb", "SSTV LSB", Mode::Lsb, (-2800, -700), 0),
         spec(SstvFm, "sstvfm", "SSTV FM", Mode::Nfm, (-6000, 6000), 0),
         spec(Dmr, "dmr", "DMR", Mode::Nfm, (-6000, 6000), 0),
+        spec(Ysf, "ysf", "YSF", Mode::Nfm, (-6000, 6000), 0),
     ]
 };
 
@@ -179,7 +185,16 @@ impl DigitalMode {
             }
             DigitalMode::Packet => Some(Box::new(aprs::AprsDecoder::new(ctx))),
             DigitalMode::Ais => Some(Box::new(ais::AisDecoder::spawn(&ctx.rx, ctx.tx.clone()))),
-            DigitalMode::Dmr => Some(Box::new(dmr::DmrDecoder::spawn(ctx))),
+            DigitalMode::Dmr => Some(Box::new(voice::VoiceDecoder::spawn(
+                ctx,
+                self,
+                |rate, freq| Box::new(dmr::Dmr::new(rate, freq)),
+            ))),
+            DigitalMode::Ysf => Some(Box::new(voice::VoiceDecoder::spawn(
+                ctx,
+                self,
+                |rate, freq| Box::new(ysf::Ysf::new(rate, freq)),
+            ))),
             DigitalMode::SstvUsb | DigitalMode::SstvLsb | DigitalMode::SstvFm => {
                 Some(Box::new(sstv::SstvDecoder::new(self, ctx)))
             }

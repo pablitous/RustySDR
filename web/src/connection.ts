@@ -210,7 +210,7 @@ class Connection {
         break;
       }
       case 'signal':
-        app.set({ signal: { mode: msg.mode, color: msg.color } });
+        app.set({ signal: { mode: msg.mode, on: msg.on, color: msg.color } });
         break;
       case 'image_start':
         liveImage.start(msg.id, msg.width, msg.height);

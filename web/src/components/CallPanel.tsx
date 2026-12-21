@@ -16,9 +16,9 @@ const length = (ms: number) => {
 const who = (c: CallInfo, t: Dict) => c.alias ?? c.from ?? t.calls.unknown;
 
 const target = (c: CallInfo, t: Dict) =>
-  c.to === null ? '' : c.group ? t.calls.group(c.to) : t.calls.direct(c.to);
+  c.to === null ? (c.mode === 'ysf' ? t.calls.everyone : '') : c.group ? t.calls.group(c.to) : t.calls.direct(c.to);
 
-/** Radio digital: quién habla en cada canal de tiempo y, abajo, las llamadas anteriores. */
+/** Radio digital: quién habla (en DMR, en cada canal de tiempo) y, abajo, las llamadas anteriores. */
 export function CallPanel() {
   const mode = useApp((s) => s.mode) as DigitalMode;
   const all = useApp((s) => s.calls);
@@ -31,7 +31,7 @@ export function CallPanel() {
   const t = useT();
   const calls = all.filter((c) => c.mode === mode);
   const active = calls.filter((c) => c.end === null);
-  const color = signal?.mode === mode ? signal.color : null;
+  const heard = signal?.mode === mode && signal.on;
 
   // Para que corra la duración de las que siguen.
   const [now, setNow] = useState(() => Date.now());
@@ -43,7 +43,8 @@ export function CallPanel() {
     return () => clearInterval(id);
   }, [running]);
 
-  const simplex = active.find((c) => c.slot === null);
+  // En DMR hay una por canal de tiempo, salvo en directo.
+  const single = active.find((c) => c.slot === null);
 
   return (
     <aside className="decoded" aria-label={t.calls.label}>
@@ -51,7 +52,7 @@ export function CallPanel() {
         <div>
           <strong>{MODE_LABELS[mode]}</strong>
           <span className="muted"> · {formatMHz(dial)} MHz</span>
-          <div className="muted small">{color === null ? t.calls.noSignal : t.calls.color(color)}</div>
+          <div className="muted small">{!heard ? t.calls.noSignal : signal.color === null ? t.calls.signal : t.calls.color(signal.color)}</div>
         </div>
         <div className="decoded-actions">
           <button
@@ -69,8 +70,8 @@ export function CallPanel() {
         </div>
       )}
       <div className="call-slots" aria-live="polite">
-        {simplex ? (
-          <Slot name={t.calls.simplex} call={simplex} now={now} t={t} />
+        {single || mode !== 'dmr' ? (
+          <Slot name={mode === 'dmr' ? t.calls.simplex : t.calls.onAir} call={single} now={now} t={t} />
         ) : (
           [1, 2].map((n) => (
             <Slot
@@ -103,6 +104,7 @@ export function CallPanel() {
                 <div className="aprs-detail call">
                   {[
                     c.alias && c.from,
+                    c.via && t.calls.via(c.via),
                     formatMHz(c.freq),
                     c.slot && t.calls.slot(c.slot),
                     c.color !== null && t.calls.color(c.color),

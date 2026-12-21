@@ -22,9 +22,10 @@ pub enum DspOutput {
     },
     /// Una llamada de radio digital empezó, cambió o terminó.
     Call(Box<rsdr_core::protocol::CallInfo>),
-    /// Se recibe una señal de radio digital con este código de color, o se perdió.
+    /// Apareció o se perdió una señal de radio digital, con su código de color si tiene.
     Signal {
         mode: crate::decode::DigitalMode,
+        on: bool,
         color: Option<u8>,
     },
     /// Voz digital decodificada, a 12 kHz.

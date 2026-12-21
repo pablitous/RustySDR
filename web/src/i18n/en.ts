@@ -81,6 +81,10 @@ export const en: Dict = {
   calls: {
     label: 'Digital radio calls',
     noSignal: 'no signal',
+    signal: 'receiving signal',
+    onAir: 'On air',
+    everyone: '→ everyone',
+    via: (repeater: string) => `via ${repeater}`,
     color: (code: number) => `color code ${code}`,
     slot: (slot: number) => `Slot ${slot}`,
     simplex: 'Simplex',
@@ -94,7 +98,7 @@ export const en: Dict = {
     only: 'Only this',
     onlyTitle: 'Listen to this slot only. If none is chosen, you hear whoever talks first.',
     listening: (voice: boolean, audio: boolean) =>
-      `Waiting for calls. This shows who is talking and to which group. ${
+      `Waiting for calls. This shows who is talking and to whom. ${
         !voice
           ? 'Hearing the voice needs codecserver (Settings → General); without it the audio is just a buzz.'
           : audio
@@ -232,7 +236,7 @@ export const en: Dict = {
     jt9Missing: 'jt9 not found (FT8 and FT4)',
     wsprdMissing: 'wsprd not found (WSPR)',
     codecserver: 'Digital voice: codecserver address',
-    codecserverHint1: 'Hearing DMR voice needs',
+    codecserverHint1: 'Hearing DMR and YSF voice needs',
     codecserverHint2:
       'with an AMBE chip or an equivalent library. It is installed separately, on this machine or another one on the network. For example',
     codecserverHint3: 'Empty = voice is not decoded.',

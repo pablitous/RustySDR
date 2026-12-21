@@ -85,18 +85,23 @@ const fn cyclic(value: u32, generator: u32, degree: u32) -> u32 {
 }
 
 /// Golay (20,8): 8 bits de datos; corrige hasta 3 errores.
-pub fn golay_20_8(value: u8) -> u32 {
-    cyclic(value as u32, 0xC75, 11)
+pub fn golay_20_8(value: u32) -> u32 {
+    cyclic(value, 0xC75, 11)
+}
+
+/// Golay (24,12): 12 bits de datos; corrige hasta 3 errores.
+pub fn golay_24_12(value: u32) -> u32 {
+    cyclic(value, 0xC75, 11)
 }
 
 /// Residuo cuadrático (16,7): 7 bits de datos; corrige hasta 2 errores.
-pub fn qr_16_7(value: u8) -> u32 {
-    cyclic(value as u32, 0x139, 8)
+pub fn qr_16_7(value: u32) -> u32 {
+    cyclic(value, 0x139, 8)
 }
 
-/// La palabra más parecida a la recibida, y en cuántos bits difiere.
-pub fn nearest(received: u32, values: u8, encode: fn(u8) -> u32) -> (u8, u32) {
-    (0..=values)
+/// La palabra (de `bits` de datos) más parecida a la recibida, y en cuántos bits difiere.
+pub fn nearest(received: u32, bits: u32, encode: fn(u32) -> u32) -> (u32, u32) {
+    (0..1 << bits)
         .map(|v| (v, (encode(v) ^ received).count_ones()))
         .min_by_key(|x| x.1)
         .expect("hay al menos un valor")
@@ -172,6 +177,59 @@ pub fn crc_ccitt(bytes: &[u8]) -> u16 {
     })
 }
 
+/// Los dos bits que manda el código convolucional al entrar `bit`; `state` son los cuatro
+/// anteriores, el más nuevo en el bit 0.
+fn convolve(state: usize, bit: bool) -> [bool; 2] {
+    let d = |i: usize| state >> (i - 1) & 1 == 1;
+    [bit ^ d(3) ^ d(4), bit ^ d(1) ^ d(2) ^ d(4)]
+}
+
+/// Viterbi para el código convolucional de tasa 1/2 y largo 5 de YSF. Los últimos cuatro bits de
+/// datos son ceros. Devuelve los datos y cuántos bits recibidos no coinciden.
+pub fn viterbi(bits: &[bool]) -> (Vec<bool>, u32) {
+    const BAD: u32 = u32::MAX / 2;
+    let mut cost = [BAD; 16];
+    cost[0] = 0;
+    let mut from = Vec::with_capacity(bits.len() / 2);
+    for pair in bits.chunks(2) {
+        let mut next = [BAD; 16];
+        let mut back = [0usize; 16];
+        for (to, (cost_to, back)) in next.iter_mut().zip(&mut back).enumerate() {
+            for old in [to >> 1, to >> 1 | 8] {
+                let sent = convolve(old, to & 1 == 1);
+                let c = cost[old] + u32::from(sent[0] != pair[0]) + u32::from(sent[1] != pair[1]);
+                if c < *cost_to {
+                    (*cost_to, *back) = (c, old);
+                }
+            }
+        }
+        cost = next;
+        from.push(back);
+    }
+    let mut state = 0;
+    let mut data: Vec<bool> = from
+        .iter()
+        .rev()
+        .map(|back| {
+            let bit = state & 1 == 1;
+            state = back[state];
+            bit
+        })
+        .collect();
+    data.reverse();
+    (data, cost[0])
+}
+
+/// Quita (o pone) el blanqueo: una secuencia seudoaleatoria de 9 bits.
+pub fn whiten(bits: &mut [bool]) {
+    let mut register = 0b1_1100_1001u16;
+    for b in bits {
+        let out = register & 1;
+        *b ^= out == 1;
+        register = register >> 1 | (register >> 4 & 1 ^ out) << 8;
+    }
+}
+
 #[cfg(test)]
 pub mod testing {
     use super::*;
@@ -185,6 +243,17 @@ pub mod testing {
             bits[code.data + j] =
                 (0..code.data).fold(false, |a, i| a ^ (mask >> i & 1 == 1 && bits[i]));
         }
+    }
+
+    pub fn convolutional(data: &[bool]) -> Vec<bool> {
+        let mut state = 0;
+        data.iter()
+            .flat_map(|&b| {
+                let out = convolve(state, b);
+                state = (state << 1 | usize::from(b)) & 15;
+                out
+            })
+            .collect()
     }
 
     pub fn bptc_encode(bytes: &[u8]) -> Vec<bool> {
@@ -258,9 +327,10 @@ mod tests {
         // Valores conocidos de la norma.
         assert_eq!(golay_20_8(1), 0x18EB);
         assert_eq!(qr_16_7(1), 0x0273);
-        let min = |n: u8, f: fn(u8) -> u32| (1..=n).map(|v| f(v).count_ones()).min().unwrap();
+        let min = |n: u32, f: fn(u32) -> u32| (1..=n).map(|v| f(v).count_ones()).min().unwrap();
         assert_eq!(min(255, golay_20_8), 8);
         assert_eq!(min(127, qr_16_7), 6);
+        assert_eq!(min(4095, golay_24_12), 8);
     }
 
     #[test]
@@ -271,6 +341,25 @@ mod tests {
             raw[i] ^= true;
         }
         assert_eq!(bptc_decode(&raw).unwrap(), data);
+    }
+
+    #[test]
+    fn viterbi_corrects_scattered_errors() {
+        let mut data: Vec<bool> = (0..176).map(|i| i * i % 7 < 3).collect();
+        data.extend([false; 4]);
+        let mut sent = convolutional(&data);
+        for i in (5..360).step_by(29) {
+            sent[i] ^= true;
+        }
+        assert_eq!(viterbi(&sent), (data, 13));
+    }
+
+    #[test]
+    fn whitening_sequence() {
+        // El comienzo que da la norma de YSF: 93 D7 51.
+        let mut bits = [false; 24];
+        whiten(&mut bits);
+        assert_eq!(to_bytes(&bits), [0x93, 0xD7, 0x51]);
     }
 
     #[test]

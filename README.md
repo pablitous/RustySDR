@@ -101,13 +101,16 @@ La imagen aparece renglón por renglón en el panel de la derecha, y al terminar
 `images`, junto a `config.toml` (se conservan las últimas 500, y las ven todos los que entran a la web). Las que llegan
 muy cortadas, menos de un quinto, no se guardan.
 
-## Radio digital: DMR
+## Radio digital: DMR y YSF
 
 En **DMR** el panel muestra quién habla en cada canal de tiempo, a qué grupo o radio, el nombre que manda la radio si lo
 manda, el código de color y si la llamada va cifrada o es de emergencia. Abajo quedan las llamadas anteriores. Anda con
 repetidores y en directo; hay que sintonizar el centro de la señal, con hasta unos 2 kHz de error.
 
-La **voz** va comprimida con AMBE+2, un códec propietario que RustySDR no incluye. Para oírla hace falta
+En **YSF** (System Fusion, el C4FM de Yaesu) muestra el indicativo de quien habla, a quién llama y el repetidor, también si
+se agarra la transmisión empezada.
+
+La **voz** de los dos va comprimida con AMBE+2, un códec propietario que RustySDR no incluye. Para oírla hace falta
 [codecserver](https://github.com/jketterl/codecserver), el mismo programa que usa OpenWebRX, con un chip AMBE (por
 ejemplo, un dongle USB) o una biblioteca equivalente. Corre en Linux, en la misma máquina o en otra de la red, con el
 servidor TCP prendido (`[server:tcp]` en su configuración). Su dirección va en Configuración → General, o en
@@ -118,7 +121,7 @@ servidor TCP prendido (`[server:tcp]` en su configuración). Su dirección va en
 codecserver = "192.168.1.20:1073"
 ```
 
-RustySDR solo se conecta mientras alguien escucha DMR. Si hablan dos a la vez se oye al primero, o al canal que elijas
+RustySDR solo se conecta mientras alguien escucha uno de estos modos. Si hablan dos a la vez se oye al primero, o al canal que elijas
 con «Solo este». Las llamadas cifradas quedan en silencio. Sin codecserver el panel funciona igual, y en el audio se oye
 el zumbido de la señal.
 

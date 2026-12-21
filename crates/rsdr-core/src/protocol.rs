@@ -116,9 +116,10 @@ pub enum ServerMessage {
     },
     /// Una llamada de radio digital empezó, cambió o terminó (se reconoce por su `id`).
     Call(CallInfo),
-    /// Señal de radio digital a la vista, con su código de color; `None` si se perdió.
+    /// Apareció o se perdió una señal de radio digital, con su código de color si tiene.
     Signal {
         mode: String,
+        on: bool,
         color: Option<u8>,
     },
     /// Empezó a llegar una imagen (SSTV); sus renglones van en frames [`FrameKind::Image`].
@@ -226,7 +227,7 @@ pub struct Decoded {
     pub ais: Option<serde_json::Value>,
 }
 
-/// Una llamada de radio digital (DMR).
+/// Una llamada de radio digital (DMR, YSF).
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 pub struct CallInfo {
     pub id: u64,
@@ -242,13 +243,15 @@ pub struct CallInfo {
     /// Principio y final, en milisegundos desde 1970; sin final mientras sigue.
     pub start: i64,
     pub end: Option<i64>,
-    /// Número de quien habla y del destino. Faltan si la llamada se agarró empezada.
+    /// Número o indicativo de quien habla y del destino. Faltan si la llamada se agarró empezada.
     pub from: Option<String>,
     pub to: Option<String>,
     /// El destino es un grupo.
     pub group: Option<bool>,
     /// Nombre que manda la radio de quien habla.
     pub alias: Option<String>,
+    /// Repetidor por el que pasa.
+    pub via: Option<String>,
     pub encrypted: bool,
     pub emergency: bool,
 }

@@ -10,7 +10,7 @@ export type TextModeName = 'cwdecoder' | 'rtty170' | 'rtty450' | 'rtty85' | 'bps
 /** Modos que dan imágenes. */
 export type ImageModeName = 'sstv' | 'sstvlsb' | 'sstvfm';
 /** Radio digital: da llamadas (quién habla y a quién). */
-export type CallModeName = 'dmr';
+export type CallModeName = 'dmr' | 'ysf';
 export type DigitalMode = SpotMode | TextModeName | ImageModeName | CallModeName;
 
 /** Una llamada de radio digital. */
@@ -33,6 +33,8 @@ export interface CallInfo {
   group: boolean | null;
   /** Nombre que manda la radio de quien habla. */
   alias: string | null;
+  /** Repetidor por el que pasa. */
+  via: string | null;
   encrypted: boolean;
   emergency: boolean;
 }
@@ -231,7 +233,7 @@ export type ServerMessage =
   | ({ type: 'decoded' } & Decoded)
   | { type: 'decoded_text'; mode: DigitalMode; text: string }
   | ({ type: 'call' } & CallInfo)
-  | { type: 'signal'; mode: CallModeName; color: number | null }
+  | { type: 'signal'; mode: CallModeName; on: boolean; color: number | null }
   | { type: 'image_start'; mode: DigitalMode; id: number; format: string; width: number; height: number }
   | { type: 'image_end'; mode: DigitalMode; id: number; image: ImageInfo | null }
   | { type: 'decoder_status'; mode: DigitalMode | null; problem: string | null; voice: boolean };

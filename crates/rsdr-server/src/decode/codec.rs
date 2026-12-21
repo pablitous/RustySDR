@@ -21,8 +21,32 @@ const RETRY: Duration = Duration::from_secs(10);
 /// Ningún mensaje del protocolo es más largo.
 const MAX_MESSAGE: u64 = 1 << 16;
 
-/// AMBE+2 de 2450 bits por segundo más 1150 de corrección de errores: DMR, YSF y NXDN.
-pub const AMBE2_3600: &str = "33";
+/// Modo del códec: el argumento que lo elige y lo que ocupa cada trama de 20 ms.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Rate {
+    pub name: &'static str,
+    pub value: &'static str,
+    pub bytes: usize,
+}
+
+/// AMBE+2 de 2450 bits por segundo más 1150 de corrección de errores: DMR y NXDN.
+pub const AMBE2_3600: Rate = Rate {
+    name: "index",
+    value: "33",
+    bytes: 9,
+};
+/// Lo mismo sin la corrección de errores: YSF, que usa la suya.
+pub const AMBE2_2450: Rate = Rate {
+    name: "index",
+    value: "34",
+    bytes: 7,
+};
+/// IMBE de 7200 bits por segundo: YSF en el modo de voz ancho.
+pub const IMBE_7200: Rate = Rate {
+    name: "ratep",
+    value: "0558:086b:1030:0000:0000:0190",
+    bytes: 18,
+};
 
 /// Conexión con codecserver, en su propio hilo mientras exista.
 pub struct Codec {
@@ -30,12 +54,12 @@ pub struct Codec {
 }
 
 impl Codec {
-    /// `index` es el modo del códec. El audio sale como [`DspOutput::Voice`].
-    pub fn spawn(address: String, index: &'static str, out: mpsc::Sender<DspOutput>) -> Self {
+    /// El audio sale como [`DspOutput::Voice`].
+    pub fn spawn(address: String, rate: Rate, out: mpsc::Sender<DspOutput>) -> Self {
         let (frames, input) = channel();
         let _ = std::thread::Builder::new()
             .name("codecserver".into())
-            .spawn(move || run(&address, index, &input, &out));
+            .spawn(move || run(&address, rate, &input, &out));
         Self { frames }
     }
 
@@ -45,9 +69,9 @@ impl Codec {
     }
 }
 
-fn run(address: &str, index: &str, input: &Receiver<Vec<u8>>, out: &mpsc::Sender<DspOutput>) {
+fn run(address: &str, rate: Rate, input: &Receiver<Vec<u8>>, out: &mpsc::Sender<DspOutput>) {
     loop {
-        let reason = match connect(address, index) {
+        let reason = match connect(address, rate) {
             Ok((stream, reader)) => {
                 let _ = out.blocking_send(DspOutput::VoiceProblem(None));
                 match forward(stream, reader, input, out) {
@@ -145,7 +169,7 @@ fn with_port(address: &str) -> String {
     }
 }
 
-fn connect(address: &str, index: &str) -> Result<(TcpStream, BufReader<TcpStream>), Text> {
+fn connect(address: &str, rate: Rate) -> Result<(TcpStream, BufReader<TcpStream>), Text> {
     let address = with_port(address);
     let unreachable = |e: io::Error| {
         text!(
@@ -171,7 +195,7 @@ fn connect(address: &str, index: &str) -> Result<(TcpStream, BufReader<TcpStream
         if hello.name != "Handshake" || number(&hello.body, 3) > 1 {
             return Err(io::ErrorKind::InvalidData.into());
         }
-        send(&mut stream, "Request", &request(index))?;
+        send(&mut stream, "Request", &request(rate))?;
         Ok(reader)
     })();
     let mut reader = reader.map_err(unreachable)?;
@@ -193,9 +217,13 @@ fn connect(address: &str, index: &str) -> Result<(TcpStream, BufReader<TcpStream
     Ok((stream, reader))
 }
 
-/// Pide decodificar AMBE en el modo `index`.
-fn request(index: &str) -> Vec<u8> {
-    let arg = [bytes_field(1, b"index"), bytes_field(2, index.as_bytes())].concat();
+/// Pide decodificar AMBE en ese modo.
+fn request(rate: Rate) -> Vec<u8> {
+    let arg = [
+        bytes_field(1, rate.name.as_bytes()),
+        bytes_field(2, rate.value.as_bytes()),
+    ]
+    .concat();
     // Campo 2: las direcciones; 1 = decodificar.
     let settings = [bytes_field(1, &arg), bytes_field(2, &[1])].concat();
     [bytes_field(1, b"ambe"), bytes_field(3, &settings)].concat()
@@ -355,7 +383,7 @@ mod tests {
     fn request_follows_the_protocol() {
         // Armado a mano según los .proto de codecserver.
         let want = b"\x0a\x04ambe\x1a\x10\x0a\x0b\x0a\x05index\x12\x0233\x12\x01\x01";
-        assert_eq!(request("33"), want);
+        assert_eq!(request(AMBE2_3600), want);
     }
 
     #[test]

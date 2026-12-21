@@ -176,9 +176,9 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>) -> anyhow::Result<()
                     Some(DspOutput::Call(c)) => {
                         socket.send(text(&ServerMessage::Call(*c))).await?;
                     }
-                    Some(DspOutput::Signal { mode, color }) => {
+                    Some(DspOutput::Signal { mode, on, color }) => {
                         let mode = mode.name().into();
-                        socket.send(text(&ServerMessage::Signal { mode, color })).await?;
+                        socket.send(text(&ServerMessage::Signal { mode, on, color })).await?;
                     }
                     Some(DspOutput::Voice(pcm)) => l.on_voice(&pcm),
                     Some(DspOutput::VoiceProblem(problem)) => {
