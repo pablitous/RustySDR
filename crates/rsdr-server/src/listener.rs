@@ -2,10 +2,8 @@
 //! decodificación de modos digitales.
 
 use crate::ReceiverHandle;
-use crate::decode::afsk::AfskDemod;
-use crate::decode::ais::AisDecoder;
-use crate::decode::wsjt::{self, Chopper, Tools};
-use crate::decode::{DigitalMode, ListenMode};
+use crate::decode::wsjt::{self, Tools};
+use crate::decode::{Context, Decoder, DigitalMode, ListenMode};
 use crate::dsp::{ClientDsp, DspOutput};
 use rsdr_core::protocol::ServerMessage;
 use rsdr_dsp::{DemodParams, Mode};
@@ -24,11 +22,10 @@ pub struct Listener {
     /// Último perfil visto, para reiniciar la sintonía al cambiarlo.
     profile: Option<usize>,
     tools: Arc<Tools>,
-    chopper: Option<Chopper>,
-    /// Demodulador de APRS (modo `packet`).
-    afsk: Option<AfskDemod>,
-    /// Decodificador de AIS (lee el IQ del receptor en su propio hilo).
-    ais: Option<AisDecoder>,
+    /// Modo para el que se armó `decoder`.
+    decoder_mode: Option<DigitalMode>,
+    /// `None` en los modos analógicos, o si falta el programa que decodifica.
+    decoder: Option<Box<dyn Decoder>>,
 }
 
 impl Listener {
@@ -46,9 +43,8 @@ impl Listener {
                 tx,
                 profile: None,
                 tools,
-                chopper: None,
-                afsk: None,
-                ais: None,
+                decoder_mode: None,
+                decoder: None,
             },
             out,
         )
@@ -70,9 +66,16 @@ impl Listener {
 
     /// La demodulación corre si alguien escucha o si hay que decodificar.
     fn update_dsp(&mut self) {
-        // AIS no necesita el audio: solo corre la demodulación si alguien escucha.
-        let need =
-            self.want_audio || (self.decoding() && self.mode.digital != Some(DigitalMode::Ais));
+        if self.decoder_mode != self.mode.digital {
+            self.decoder_mode = self.mode.digital;
+            let ctx = Context {
+                rx: self.rx.clone(),
+                tools: self.tools.clone(),
+                tx: self.tx.clone(),
+            };
+            self.decoder = self.mode.digital.and_then(|d| d.start(&ctx));
+        }
+        let need = self.want_audio || self.decoder.as_ref().is_some_and(|d| d.needs_audio());
         match (need, self.dsp.is_some()) {
             (true, false) => {
                 self.dsp = Some(ClientDsp::spawn(
@@ -84,32 +87,20 @@ impl Listener {
             (false, true) => self.dsp = None,
             _ => {}
         }
-        let want = self.mode.digital.filter(|_| self.decoding());
-        let wsjt = want.filter(|d| d.is_wsjt());
-        if self.chopper.as_ref().map(|c| c.mode()) != wsjt {
-            self.chopper = wsjt.map(Chopper::new);
-        }
-        let ais = want == Some(DigitalMode::Ais);
-        if ais != self.ais.is_some() {
-            self.ais = ais.then(|| AisDecoder::spawn(&self.rx, self.tx.clone()));
-        }
-        let packet = want == Some(DigitalMode::Packet);
-        if packet != self.afsk.is_some() {
-            self.afsk = packet.then(|| AfskDemod::new(wsjt::RATE));
-        }
     }
 
-    fn decoding(&self) -> bool {
-        self.mode
-            .digital
-            .is_some_and(|d| !d.is_wsjt() || self.tools.program(d).is_some())
+    /// Lo que se estaba decodificando era de otra frecuencia.
+    fn retune_decoder(&mut self) {
+        if let Some(d) = &mut self.decoder {
+            d.retune();
+        }
     }
 
     /// Cambia de receptor (vuelve a arrancar la demodulación si estaba encendida).
     pub fn switch_receiver(&mut self, rx: Arc<ReceiverHandle>) {
         self.dsp = None;
-        self.chopper = None;
-        self.ais = None;
+        self.decoder = None;
+        self.decoder_mode = None;
         self.rx = rx;
         self.profile = None;
         self.update_dsp();
@@ -124,8 +115,7 @@ impl Listener {
         let first = self.profile.is_none();
         self.profile = Some(profile);
         // Un cambio de perfil cambia la frecuencia: el ciclo en curso no sirve.
-        self.chopper = None;
-        self.afsk = None;
+        self.retune_decoder();
         // Al conectarse, se retoma la sintonía de la última persona que usó este perfil.
         if first && let Some((p, mode)) = self.rx.last_tuning(profile) {
             self.params = p;
@@ -153,7 +143,7 @@ impl Listener {
         let mode_changed = mode != self.mode;
         if mode_changed || (offset_hz - self.params.offset_hz).abs() > 1.0 {
             // El ciclo grabado hasta ahora era de otra frecuencia.
-            self.chopper = None;
+            self.retune_decoder();
         }
         self.params.offset_hz = offset_hz.clamp(-half, half);
         self.params.mode = mode.demod;
@@ -191,25 +181,9 @@ impl Listener {
         if rate != wsjt::RATE {
             return;
         }
-        if let Some(afsk) = self.afsk.as_mut() {
-            let audio: Vec<f32> = pcm.iter().map(|&s| s as f32 / 32768.0).collect();
-            let frames = afsk.process(&audio);
-            if !frames.is_empty() {
-                let freq = self.dial();
-                for f in frames {
-                    if let Some(d) = crate::decode::aprs::to_decoded(&f, wsjt::now_ms(), freq) {
-                        let _ = self.tx.try_send(DspOutput::Decoded(Box::new(d)));
-                    }
-                }
-            }
-            return;
-        }
-        let Some(chopper) = self.chopper.as_mut() else {
-            return;
-        };
-        if let Some(cycle) = chopper.push(pcm, wsjt::now_ms()) {
-            let dial = self.dial();
-            wsjt::spawn_decode(self.tools.clone(), cycle, dial, self.tx.clone());
+        let dial = self.dial();
+        if let Some(d) = &mut self.decoder {
+            d.audio(pcm, dial);
         }
     }
 

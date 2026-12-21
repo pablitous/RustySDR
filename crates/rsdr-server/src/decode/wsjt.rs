@@ -41,8 +41,8 @@ impl Tools {
     pub fn program(&self, mode: DigitalMode) -> Option<&Path> {
         match mode {
             DigitalMode::Wspr => self.wsprd.as_deref(),
-            DigitalMode::Packet | DigitalMode::Ais => None,
-            _ => self.jt9.as_deref(),
+            DigitalMode::Ft8 | DigitalMode::Ft4 => self.jt9.as_deref(),
+            _ => None,
         }
     }
 
@@ -134,10 +134,6 @@ impl Chopper {
             slot: -1,
             samples: Vec::new(),
         }
-    }
-
-    pub fn mode(&self) -> DigitalMode {
-        self.mode
     }
 
     fn cycle_len(&self) -> usize {
@@ -238,13 +234,13 @@ pub async fn decode(tools: &Tools, cycle: Cycle, dial_hz: u64) -> anyhow::Result
     match cycle.mode {
         DigitalMode::Ft8 => cmd.args(["--ft8", "-d", &tools.depth.to_string()]),
         DigitalMode::Ft4 => cmd.args(["--ft4", "-d", &tools.depth.to_string()]),
-        DigitalMode::Packet | DigitalMode::Ais => unreachable!("solo FT8, FT4 y WSPR usan WSJT-X"),
         DigitalMode::Wspr => {
             if tools.depth >= 3 {
                 cmd.arg("-d");
             }
             cmd.args(["-f", &format!("{:.6}", dial_hz as f64 / 1e6)])
         }
+        _ => unreachable!("solo FT8, FT4 y WSPR usan WSJT-X"),
     };
     cmd.arg(&name);
     #[cfg(windows)]
@@ -402,6 +398,35 @@ fn parse_wspr(d: &mut Decoded) {
         }
     } else if let [call] = t[..] {
         d.callsign = callsign(call);
+    }
+}
+
+/// FT8, FT4 o WSPR: graba cada ciclo y lo manda a decodificar cuando termina.
+pub struct WsjtDecoder {
+    chopper: Chopper,
+    tools: Arc<Tools>,
+    tx: tokio::sync::mpsc::Sender<crate::dsp::DspOutput>,
+}
+
+impl WsjtDecoder {
+    pub fn new(mode: DigitalMode, ctx: &super::Context) -> Self {
+        Self {
+            chopper: Chopper::new(mode),
+            tools: ctx.tools.clone(),
+            tx: ctx.tx.clone(),
+        }
+    }
+}
+
+impl super::Decoder for WsjtDecoder {
+    fn audio(&mut self, pcm: &[i16], dial: u64) {
+        if let Some(cycle) = self.chopper.push(pcm, now_ms()) {
+            spawn_decode(self.tools.clone(), cycle, dial, self.tx.clone());
+        }
+    }
+
+    fn retune(&mut self) {
+        self.chopper = Chopper::new(self.chopper.mode);
     }
 }
 

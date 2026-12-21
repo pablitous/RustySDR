@@ -105,6 +105,11 @@ pub enum ServerMessage {
     },
     /// Mensaje decodificado en el modo digital del oyente.
     Decoded(Decoded),
+    /// Texto corrido del modo digital del oyente (RTTY): se agrega a lo anterior.
+    DecodedText {
+        mode: String,
+        text: String,
+    },
     /// Estado del decodificador: `None` si anda, o por qué no puede decodificar.
     DecoderStatus {
         mode: Option<String>,

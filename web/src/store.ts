@@ -2,6 +2,9 @@ import { create } from 'zustand';
 import { tuningStep } from './tuning';
 import type { Bandplan, Decoded, DigitalMode, ModeInfo, ModeName, ReceiverInfo, ReceiverState } from './protocol';
 
+/** Letras que se guardan de cada modo de texto. */
+export const MAX_TEXT = 20_000;
+
 /** Mensajes decodificados que se guardan en pantalla. */
 export const MAX_DECODED = 500;
 
@@ -40,6 +43,8 @@ export interface AppStore {
   smeterDb: number | null;
   // Modos digitales
   decoded: Decoded[];
+  /** Texto corrido recibido en cada modo que lo da (RTTY). */
+  texts: Partial<Record<DigitalMode, string>>;
   decoder: { mode: DigitalMode | null; problem: string | null };
   /** Panel de mensajes abierto (se recuerda en este navegador). */
   panelOpen: boolean;
@@ -74,6 +79,7 @@ export const useApp = create<AppStore>((set) => ({
   muted: false,
   smeterDb: null,
   decoded: [],
+  texts: {},
   decoder: { mode: null, problem: null },
   panelOpen: localStorage.getItem('rustysdr.panel') !== 'closed',
   stepOverride: Number(localStorage.getItem('rustysdr.step')) || null,

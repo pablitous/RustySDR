@@ -15,6 +15,11 @@ pub enum DspOutput {
     Level(f32),
     /// Mensaje del decodificador digital.
     Decoded(Box<rsdr_core::protocol::Decoded>),
+    /// Texto corrido de un modo como RTTY.
+    Text {
+        mode: crate::decode::DigitalMode,
+        text: String,
+    },
 }
 
 struct Shared {

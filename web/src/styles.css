@@ -366,3 +366,9 @@ select.chip { padding: 5px 8px; }
   .decoded-wrap .decoded { height: auto; flex: 1; min-height: 0; }
 }
 .controls select.chip { width: auto; }
+
+/* --- Panel de texto corrido (RTTY) --- */
+.decoded-text {
+  flex: 1; min-height: 0; margin: 0; padding: 12px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere;
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 13px; line-height: 1.5;
+}

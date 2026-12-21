@@ -418,6 +418,13 @@ impl AisDecoder {
     }
 }
 
+impl super::Decoder for AisDecoder {
+    /// Lee el IQ del receptor: solo hay que demodular si alguien escucha.
+    fn needs_audio(&self) -> bool {
+        false
+    }
+}
+
 impl Drop for AisDecoder {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::Release);

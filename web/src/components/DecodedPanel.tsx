@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../store';
-import { MODE_LABELS, isDigital } from '../tuning';
+import { DIGITAL, MODE_LABELS, isDigital } from '../tuning';
 import { formatMHz } from '../format';
 import type { Decoded, DigitalMode } from '../protocol';
 import { AprsPanel } from './AprsPanel';
 import { AisPanel } from './AisPanel';
+import { TextPanel } from './TextPanel';
 import { useT } from '../i18n';
-
-const CYCLE_MS: Record<DigitalMode, number> = { ft8: 15_000, ft4: 7_500, wspr: 120_000, packet: 0, ais: 0 };
 
 const utc = (ms: number) => new Date(ms).toISOString().slice(11, 19);
 
@@ -20,9 +19,12 @@ function useCountdown(mode: DigitalMode | null) {
     return () => clearInterval(id);
   }, [mode]);
   if (!mode) return null;
-  const len = CYCLE_MS[mode];
+  const len = DIGITAL[mode].cycle;
+  if (!len) return null;
   return { left: Math.ceil((len - (now % len)) / 1000), progress: (now % len) / len };
 }
+
+const PANELS = { wsjt: WsjtPanel, aprs: AprsPanel, ais: AisPanel, text: TextPanel };
 
 /** Panel de mensajes del modo digital elegido, con una pestaña para abrirlo y cerrarlo. */
 export function DecodedPanel() {
@@ -32,6 +34,7 @@ export function DecodedPanel() {
   const set = useApp((s) => s.set);
   const t = useT();
   if (!isDigital(mode)) return null;
+  const Panel = PANELS[DIGITAL[mode].panel];
   const toggle = () => {
     localStorage.setItem('rustysdr.panel', open ? 'closed' : 'open');
     set({ panelOpen: !open });
@@ -47,11 +50,12 @@ export function DecodedPanel() {
         <span aria-hidden>{open ? '›' : '‹'}</span>
         {!open && (
           <span className="decoded-toggle-text">
-            {MODE_LABELS[mode]} · {count}
+            {MODE_LABELS[mode]}
+            {DIGITAL[mode].panel !== 'text' && ` · ${count}`}
           </span>
         )}
       </button>
-      {open && (mode === 'packet' ? <AprsPanel /> : mode === 'ais' ? <AisPanel /> : <WsjtPanel />)}
+      {open && <Panel key={mode} />}
     </div>
   );
 }
@@ -66,7 +70,7 @@ function WsjtPanel() {
   const set = useApp((s) => s.set);
   const t = useT();
   const [onlyCq, setOnlyCq] = useState(false);
-  const digital = isDigital(mode) ? (mode as DigitalMode) : null;
+  const digital = isDigital(mode) ? mode : null;
   const countdown = useCountdown(digital);
   const dial = rx ? rx.center_hz + tunedOffset : 0;
 
@@ -118,7 +122,7 @@ function WsjtPanel() {
 
       <div className="decoded-list">
         {rows.length === 0 ? (
-          <p className="muted empty">{decoder.problem ? '' : t.decoded.listening(CYCLE_MS[digital] / 1000)}</p>
+          <p className="muted empty">{decoder.problem ? '' : t.decoded.listening((DIGITAL[digital].cycle ?? 0) / 1000)}</p>
         ) : (
           <table>
             <thead>

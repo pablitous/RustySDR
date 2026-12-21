@@ -74,6 +74,12 @@ Las casillas **Bandas** y **Bookmarks** muestran u ocultan el plan de bandas y l
 bookmarks; verde: modos digitales); un clic en una la sintoniza. Son los que trae OpenWebRX+
 ([origen](crates/rsdr-server/data/openwebrxplus/README.md)), según la región ITU de la ubicación configurada.
 
+## RTTY
+
+En la lista de modos: **RTTY 45/170** (radioaficionados), **RTTY 50/450** (servicio meteorológico alemán, por ejemplo
+10.100,8 kHz) y **RTTY 50/85**. Se decodifica dentro de RustySDR. Hay que sintonizar el **centro** de la señal, entre
+sus dos tonos, con unos 20 Hz de precisión: conviene acercar el zoom. El texto aparece en el panel de la derecha.
+
 ## Estado
 
 El botón **📊 Estado** muestra u oculta, abajo a la izquierda, las estadísticas de la conexión y del servidor: audio en

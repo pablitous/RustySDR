@@ -1,20 +1,33 @@
-//! Modos digitales: se demodulan con un modo analógico de base y el audio pasa a un decodificador.
+//! Modos digitales: se demodulan con un modo analógico de base y un decodificador saca los mensajes.
 //!
 //! - FT8, FT4 y WSPR (sobre USB) usan los programas de WSJT-X (`jt9`, `wsprd`), igual que
 //!   OpenWebRX: el audio de cada ciclo UTC se graba en un WAV de 12 kHz y se decodifica al final.
 //! - APRS (sobre NFM) se decodifica acá mismo, en Rust: AFSK 1200, AX.25 y APRS.
 //! - AIS no usa el audio: decodifica sus dos canales directo del IQ del receptor (el audio que
 //!   se escucha es NFM de la frecuencia sintonizada).
+//! - RTTY (sobre CW: se sintoniza el centro de la señal y se oye en 700 Hz) entrega texto corrido.
+//!
+//! Para sumar un modo: una variante en [`DigitalMode`], su fila en [`SPECS`] y su decodificador
+//! en [`DigitalMode::start`]. En la web, su fila en `DIGITAL` (`web/src/tuning.ts`).
 
 pub mod afsk;
 pub mod ais;
 pub mod aprs;
 pub mod band;
 pub mod locator;
+pub mod rtty;
 pub mod spots;
+pub mod text;
 pub mod wsjt;
 
+use crate::ReceiverHandle;
+use crate::dsp::DspOutput;
 use rsdr_dsp::Mode;
+use std::sync::Arc;
+use tokio::sync::mpsc;
+
+/// Tono (Hz) en el que el modo CW deja la frecuencia sintonizada.
+const CW_TONE: f32 = 700.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum DigitalMode {
@@ -25,70 +38,133 @@ pub enum DigitalMode {
     Packet,
     /// AIS: barcos, en 161,975 y 162,025 MHz.
     Ais,
+    /// RTTY de radioaficionados: 170 Hz, 45,45 baudios.
+    Rtty170,
+    /// RTTY meteorológico (DWD): 450 Hz, 50 baudios.
+    Rtty450,
+    /// RTTY de 85 Hz, 50 baudios.
+    Rtty85,
+}
+
+/// Lo que distingue a un modo, aparte de su decodificador.
+struct Spec {
+    mode: DigitalMode,
+    name: &'static str,
+    label: &'static str,
+    /// Modo analógico sobre el que se decodifica.
+    underlying: Mode,
+    /// Filtro (Hz respecto de la frecuencia de dial).
+    passband: (i32, i32),
+    /// Duración del ciclo en milisegundos (0 si no va por ciclos).
+    interval_ms: u64,
+}
+
+const SPECS: [Spec; 8] = {
+    use DigitalMode::*;
+    const fn spec(
+        mode: DigitalMode,
+        name: &'static str,
+        label: &'static str,
+        underlying: Mode,
+        passband: (i32, i32),
+        interval_ms: u64,
+    ) -> Spec {
+        Spec {
+            mode,
+            name,
+            label,
+            underlying,
+            passband,
+            interval_ms,
+        }
+    }
+    [
+        spec(Ft8, "ft8", "FT8", Mode::Usb, (0, 3000), 15_000),
+        spec(Ft4, "ft4", "FT4", Mode::Usb, (0, 3000), 7_500),
+        spec(Wspr, "wspr", "WSPR", Mode::Usb, (1350, 1650), 120_000),
+        spec(Packet, "packet", "APRS", Mode::Nfm, (-6000, 6000), 0),
+        spec(Ais, "ais", "AIS", Mode::Nfm, (-6000, 6000), 0),
+        spec(Rtty170, "rtty170", "RTTY 45/170", Mode::Cw, (-170, 170), 0),
+        spec(Rtty450, "rtty450", "RTTY 50/450", Mode::Cw, (-320, 320), 0),
+        spec(Rtty85, "rtty85", "RTTY 50/85", Mode::Cw, (-130, 130), 0),
+    ]
+};
+
+/// Un decodificador en marcha. Deja de trabajar al soltarlo.
+pub trait Decoder: Send + Sync {
+    /// Si hay que demodular para darle audio, aunque nadie esté escuchando.
+    fn needs_audio(&self) -> bool {
+        true
+    }
+    /// Audio demodulado a `wsjt::RATE`, con la frecuencia sintonizada.
+    fn audio(&mut self, _pcm: &[i16], _dial: u64) {}
+    /// Cambió la frecuencia: lo acumulado era de otra señal.
+    fn retune(&mut self) {}
+}
+
+/// Lo que un decodificador puede necesitar para arrancar.
+pub struct Context {
+    pub rx: Arc<ReceiverHandle>,
+    pub tools: Arc<wsjt::Tools>,
+    pub tx: mpsc::Sender<DspOutput>,
 }
 
 impl DigitalMode {
-    pub const ALL: [DigitalMode; 5] = [
-        DigitalMode::Ft8,
-        DigitalMode::Ft4,
-        DigitalMode::Wspr,
-        DigitalMode::Packet,
-        DigitalMode::Ais,
-    ];
+    fn spec(self) -> &'static Spec {
+        SPECS
+            .iter()
+            .find(|s| s.mode == self)
+            .expect("todos los modos están en SPECS")
+    }
+
+    /// Arranca el decodificador, o `None` si falta un programa externo.
+    pub fn start(self, ctx: &Context) -> Option<Box<dyn Decoder>> {
+        let rtty = |shift_hz, baud, inverted| -> Option<Box<dyn Decoder>> {
+            let params = rtty::Params {
+                shift_hz,
+                baud,
+                inverted,
+                unshift_on_space: self == DigitalMode::Rtty170,
+            };
+            let decoder = rtty::Rtty::new(wsjt::RATE as f32, CW_TONE, params);
+            Some(Box::new(text::TextMode::new(self, decoder, ctx)))
+        };
+        match self {
+            DigitalMode::Ft8 | DigitalMode::Ft4 | DigitalMode::Wspr => {
+                ctx.tools.program(self)?;
+                Some(Box::new(wsjt::WsjtDecoder::new(self, ctx)))
+            }
+            DigitalMode::Packet => Some(Box::new(aprs::AprsDecoder::new(ctx))),
+            DigitalMode::Ais => Some(Box::new(ais::AisDecoder::spawn(&ctx.rx, ctx.tx.clone()))),
+            DigitalMode::Rtty170 => rtty(170.0, 45.45, false),
+            DigitalMode::Rtty450 => rtty(450.0, 50.0, true),
+            DigitalMode::Rtty85 => rtty(85.0, 50.0, true),
+        }
+    }
 
     /// Se decodifica con WSJT-X, por ciclos.
     pub fn is_wsjt(self) -> bool {
-        matches!(
-            self,
-            DigitalMode::Ft8 | DigitalMode::Ft4 | DigitalMode::Wspr
-        )
+        self.interval_ms() > 0
     }
 
     pub fn name(self) -> &'static str {
-        match self {
-            DigitalMode::Ft8 => "ft8",
-            DigitalMode::Ft4 => "ft4",
-            DigitalMode::Wspr => "wspr",
-            DigitalMode::Packet => "packet",
-            DigitalMode::Ais => "ais",
-        }
+        self.spec().name
     }
 
     pub fn label(self) -> &'static str {
-        match self {
-            DigitalMode::Ft8 => "FT8",
-            DigitalMode::Ft4 => "FT4",
-            DigitalMode::Wspr => "WSPR",
-            DigitalMode::Packet => "APRS",
-            DigitalMode::Ais => "AIS",
-        }
+        self.spec().label
     }
 
-    /// Modo analógico sobre el que se decodifica.
     pub fn underlying(self) -> Mode {
-        match self {
-            DigitalMode::Packet | DigitalMode::Ais => Mode::Nfm,
-            _ => Mode::Usb,
-        }
+        self.spec().underlying
     }
 
-    /// Filtro (Hz respecto de la frecuencia de dial).
     pub fn passband(self) -> (i32, i32) {
-        match self {
-            DigitalMode::Wspr => (1350, 1650),
-            DigitalMode::Packet | DigitalMode::Ais => Mode::Nfm.default_passband(),
-            _ => (0, 3000),
-        }
+        self.spec().passband
     }
 
-    /// Duración del ciclo en milisegundos (0 si no va por ciclos).
     pub fn interval_ms(self) -> u64 {
-        match self {
-            DigitalMode::Ft8 => 15_000,
-            DigitalMode::Ft4 => 7_500,
-            DigitalMode::Wspr => 120_000,
-            DigitalMode::Packet | DigitalMode::Ais => 0,
-        }
+        self.spec().interval_ms
     }
 }
 
@@ -98,9 +174,10 @@ impl std::str::FromStr for DigitalMode {
         if s.eq_ignore_ascii_case("aprs") {
             return Ok(DigitalMode::Packet);
         }
-        DigitalMode::ALL
-            .into_iter()
-            .find(|m| m.name().eq_ignore_ascii_case(s))
+        SPECS
+            .iter()
+            .find(|m| m.name.eq_ignore_ascii_case(s))
+            .map(|m| m.mode)
             .ok_or(())
     }
 }
@@ -160,14 +237,14 @@ pub fn mode_list() -> Vec<rsdr_core::protocol::ModeInfo> {
             underlying: None,
         }
     });
-    let digital = DigitalMode::ALL.iter().map(|d| {
-        let (low_cut, high_cut) = d.passband();
+    let digital = SPECS.iter().map(|d| {
+        let (low_cut, high_cut) = d.passband;
         rsdr_core::protocol::ModeInfo {
-            name: d.name().into(),
+            name: d.name.into(),
             low_cut,
             high_cut,
             kind: "digital".into(),
-            underlying: Some(d.underlying().name().into()),
+            underlying: Some(d.underlying.name().into()),
         }
     });
     analog.chain(digital).collect()
@@ -176,6 +253,15 @@ pub fn mode_list() -> Vec<rsdr_core::protocol::ModeInfo> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mode_names_round_trip() {
+        for s in &SPECS {
+            let m: ListenMode = s.name.parse().unwrap();
+            assert_eq!((m.digital, m.demod), (Some(s.mode), s.underlying));
+            assert_eq!(s.mode.name(), s.name);
+        }
+    }
 
     #[test]
     fn default_profile_modes_exist() {

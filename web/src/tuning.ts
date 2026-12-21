@@ -1,4 +1,4 @@
-import type { ModeName } from './protocol';
+import type { AnalogMode, DigitalMode, ModeName } from './protocol';
 
 /** Paso de sintonía (Hz) para clic, rueda y flechas: el del perfil o, si no tiene, según el modo. */
 export function tuningStep(mode: ModeName, profileStep?: number | null): number {
@@ -11,16 +11,8 @@ export function tuningStep(mode: ModeName, profileStep?: number | null): number 
     case 'am':
     case 'sam':
       return 1_000;
-    case 'ft8':
-    case 'ft4':
-    case 'wspr':
-      return 1_000;
-    case 'packet':
-      return 5_000;
-    case 'ais':
-      return 25_000;
     default:
-      return 100;
+      return isDigital(mode) ? DIGITAL[mode].step : 100;
   }
 }
 
@@ -34,7 +26,30 @@ export const STEPS = [
   1, 10, 50, 100, 500, 1_000, 2_500, 5_000, 6_250, 8_330, 9_000, 10_000, 12_500, 25_000, 50_000, 100_000, 200_000,
 ];
 
-export const MODE_LABELS: Record<ModeName, string> = {
+/** Los modos digitales. Para sumar uno en la web alcanza con su fila (y su nombre en `protocol.ts`). */
+export const DIGITAL: Record<
+  DigitalMode,
+  {
+    label: string;
+    /** Con qué panel se muestran los mensajes. */
+    panel: 'wsjt' | 'aprs' | 'ais' | 'text';
+    /** Paso de sintonía (Hz). */
+    step: number;
+    /** Duración del ciclo (ms), en los modos que decodifican por ciclos. */
+    cycle?: number;
+  }
+> = {
+  ft8: { label: 'FT8', panel: 'wsjt', step: 1_000, cycle: 15_000 },
+  ft4: { label: 'FT4', panel: 'wsjt', step: 1_000, cycle: 7_500 },
+  wspr: { label: 'WSPR', panel: 'wsjt', step: 1_000, cycle: 120_000 },
+  packet: { label: 'APRS', panel: 'aprs', step: 5_000 },
+  ais: { label: 'AIS', panel: 'ais', step: 25_000 },
+  rtty170: { label: 'RTTY 45/170', panel: 'text', step: 10 },
+  rtty450: { label: 'RTTY 50/450', panel: 'text', step: 10 },
+  rtty85: { label: 'RTTY 50/85', panel: 'text', step: 10 },
+};
+
+const ANALOG_LABELS: Record<AnalogMode, string> = {
   am: 'AM',
   sam: 'SAM',
   nfm: 'NFM',
@@ -42,14 +57,14 @@ export const MODE_LABELS: Record<ModeName, string> = {
   usb: 'USB',
   lsb: 'LSB',
   cw: 'CW',
-  ft8: 'FT8',
-  ft4: 'FT4',
-  wspr: 'WSPR',
-  packet: 'APRS',
-  ais: 'AIS',
 };
 
-export const isDigital = (m: ModeName) => m === 'ft8' || m === 'ft4' || m === 'wspr' || m === 'packet' || m === 'ais';
+export const MODE_LABELS: Record<ModeName, string> = {
+  ...ANALOG_LABELS,
+  ...(Object.fromEntries(Object.entries(DIGITAL).map(([k, d]) => [k, d.label])) as Record<DigitalMode, string>),
+};
+
+export const isDigital = (m: ModeName): m is DigitalMode => m in DIGITAL;
 
 /** Modos en los que tiene sentido correr el filtro respecto de la portadora. */
 export const canShiftFilter = (m: ModeName) => !isDigital(m) && m !== 'wfm';
@@ -69,6 +84,9 @@ function filterLimits(mode: ModeName): [number, number] {
     case 'wspr':
       return [0, 5_000];
     case 'cw':
+    case 'rtty170':
+    case 'rtty450':
+    case 'rtty85':
       return [-650, 3_000];
     case 'am':
     case 'sam':

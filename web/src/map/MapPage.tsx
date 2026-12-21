@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import './map.css';
-import type { DigitalMode, Spot } from '../protocol';
+import type { SpotMode, Spot } from '../protocol';
 import { MODE_LABELS } from '../tuning';
 import { aprsSymbol } from '../aprsSymbols';
 import { type Dict, useT } from '../i18n';
@@ -19,8 +19,8 @@ interface Init {
   spots: Spot[];
 }
 
-const MODES: DigitalMode[] = ['ft8', 'ft4', 'wspr', 'packet', 'ais'];
-const MODE_COLORS: Record<DigitalMode, string> = {
+const MODES: SpotMode[] = ['ft8', 'ft4', 'wspr', 'packet', 'ais'];
+const MODE_COLORS: Record<SpotMode, string> = {
   ft8: '#38bdf8',
   ft4: '#a78bfa',
   wspr: '#f472b6',
@@ -133,7 +133,7 @@ export function MapPage() {
   const [info, setInfo] = useState<Omit<Init, 'spots' | 'type'> | null>(null);
   const [spots, setSpots] = useState<Spot[]>([]);
   const [status, setStatus] = useState<'connecting' | 'open' | 'closed'>('connecting');
-  const [modes, setModes] = useState<Set<DigitalMode>>(new Set(MODES));
+  const [modes, setModes] = useState<Set<SpotMode>>(new Set(MODES));
   const [band, setBand] = useState('');
   const [hours, setHours] = useState(24);
   const [colorBy, setColorBy] = useState<'mode' | 'band'>('band');
@@ -348,7 +348,7 @@ export function MapPage() {
         .slice(0, 30),
     [visible],
   );
-  const toggleMode = (m: DigitalMode) =>
+  const toggleMode = (m: SpotMode) =>
     setModes((prev) => {
       const next = new Set(prev);
       if (next.has(m)) next.delete(m);

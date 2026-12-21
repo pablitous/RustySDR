@@ -69,6 +69,7 @@ export const es = {
     mapTitle: 'Mapa de las estaciones decodificadas, en otra pestaña',
     cycleTitle: 'El audio de cada ciclo se decodifica cuando termina',
     next: (s: number) => `Próxima decodificación en ${s} s`,
+    textHint: 'Sintonizá el centro de la señal, entre sus dos tonos. El texto aparece acá a medida que llega.',
     listening: (s: number) => `Escuchando… los mensajes aparecen al terminar cada ciclo de ${s} s.`,
     snr: 'Relación señal/ruido',
     dt: 'Desfase de tiempo',

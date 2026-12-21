@@ -1,7 +1,11 @@
 //! Tramas AX.25 y paquetes APRS: posiciones (normal, comprimida y Mic-E), objetos, ítems,
 //! estado, mensajes y clima.
 
+use super::afsk::AfskDemod;
+use super::wsjt;
+use crate::dsp::DspOutput;
 use serde::Serialize;
+use tokio::sync::mpsc;
 
 /// Una trama AX.25 de tipo UI.
 #[derive(Clone, Debug, PartialEq)]
@@ -431,6 +435,36 @@ fn parse_weather_fields(mut s: &str, mut w: Weather, comment: &mut String) -> Op
     }
     *comment = s.trim().to_string();
     (w != Weather::default()).then_some(w)
+}
+
+/// APRS a partir del audio de FM.
+pub struct AprsDecoder {
+    afsk: AfskDemod,
+    tx: mpsc::Sender<DspOutput>,
+}
+
+impl AprsDecoder {
+    pub fn new(ctx: &super::Context) -> Self {
+        Self {
+            afsk: AfskDemod::new(wsjt::RATE),
+            tx: ctx.tx.clone(),
+        }
+    }
+}
+
+impl super::Decoder for AprsDecoder {
+    fn audio(&mut self, pcm: &[i16], dial: u64) {
+        let audio: Vec<f32> = pcm.iter().map(|&s| s as f32 / 32768.0).collect();
+        for f in self.afsk.process(&audio) {
+            if let Some(d) = to_decoded(&f, wsjt::now_ms(), dial) {
+                let _ = self.tx.try_send(DspOutput::Decoded(Box::new(d)));
+            }
+        }
+    }
+
+    fn retune(&mut self) {
+        self.afsk = AfskDemod::new(wsjt::RATE);
+    }
 }
 
 /// Trama recibida → mensaje para la interfaz y el mapa.

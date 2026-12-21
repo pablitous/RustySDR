@@ -3,7 +3,11 @@
 export const PROTOCOL_VERSION = 2;
 
 export type AnalogMode = 'am' | 'sam' | 'nfm' | 'wfm' | 'usb' | 'lsb' | 'cw';
-export type DigitalMode = 'ft8' | 'ft4' | 'wspr' | 'packet' | 'ais';
+/** Modos que dan mensajes con estación: van a la lista y al mapa. */
+export type SpotMode = 'ft8' | 'ft4' | 'wspr' | 'packet' | 'ais';
+/** Modos que dan texto corrido. */
+export type TextModeName = 'rtty170' | 'rtty450' | 'rtty85';
+export type DigitalMode = SpotMode | TextModeName;
 export type ModeName = AnalogMode | DigitalMode;
 
 export type ClientMessage =
@@ -66,7 +70,7 @@ export interface BandplanMark {
 
 /** Un mensaje decodificado (FT8, FT4, WSPR). */
 export interface Decoded {
-  mode: DigitalMode;
+  mode: SpotMode;
   /** Inicio del ciclo, ms desde 1970 (UTC). */
   time: number;
   db?: number;
@@ -131,7 +135,7 @@ export interface Spot {
   locator: string;
   lat: number;
   lon: number;
-  mode: DigitalMode;
+  mode: SpotMode;
   band: string | null;
   freq: number;
   db?: number;
@@ -187,6 +191,7 @@ export type ServerMessage =
   | { type: 'pong'; t: number }
   | { type: 'error'; message: string }
   | ({ type: 'decoded' } & Decoded)
+  | { type: 'decoded_text'; mode: DigitalMode; text: string }
   | { type: 'decoder_status'; mode: DigitalMode | null; problem: string | null };
 
 export const FRAME_HEADER_LEN = 8;

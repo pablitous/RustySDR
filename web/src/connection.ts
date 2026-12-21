@@ -1,7 +1,7 @@
 // Conexión WebSocket con el servidor RustySDR (protocolo v2), con reconexión automática.
 // Las filas de cascada y el audio NO pasan por React: van directo a WebGL y al AudioWorklet.
 
-import { MAX_DECODED, useApp } from './store';
+import { MAX_DECODED, MAX_TEXT, useApp } from './store';
 import { audioPlayer } from './audio';
 import { decodeAdpcm, decodePcm16 } from './adpcm';
 import { currentLang, useLang } from './i18n';
@@ -175,6 +175,11 @@ class Connection {
         const { type: _t, ...d } = msg;
         const list = app.decoded.length >= MAX_DECODED ? app.decoded.slice(-MAX_DECODED + 1) : app.decoded;
         app.set({ decoded: [...list, d] });
+        break;
+      }
+      case 'decoded_text': {
+        const all = (app.texts[msg.mode] ?? '') + msg.text;
+        app.set({ texts: { ...app.texts, [msg.mode]: all.slice(-MAX_TEXT) } });
         break;
       }
       case 'decoder_status':
