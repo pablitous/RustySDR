@@ -9,7 +9,7 @@ import { useT } from '../i18n';
 import type { ModeInfo, ModeName } from '../protocol';
 
 /** Modos con botón propio; el resto se elige en la lista, que los tiene todos. */
-const QUICK_MODES: ModeName[] = ['am', 'sam', 'nfm', 'wfm', 'usb', 'lsb', 'cw', 'ft8', 'ais'];
+const QUICK_MODES: ModeName[] = ['am', 'nfm', 'wfm', 'usb', 'lsb', 'cw'];
 
 export function ControlPanel() {
   const t = useT();
@@ -22,7 +22,7 @@ export function ControlPanel() {
   const audioOn = useApp((s) => s.audioOn);
   const volume = useApp((s) => s.volume);
   const muted = useApp((s) => s.muted);
-  const smeterDb = useApp((s) => s.smeterDb);
+  const squelchAuto = useApp((s) => s.squelchAuto);
   const status = useApp((s) => s.status);
   const set = useApp((s) => s.set);
   const stepOverride = useApp((s) => s.stepOverride);
@@ -143,11 +143,20 @@ export function ControlPanel() {
           </select>
         </label>
 
-        <label
+        <div
           className={`group slider ${digital ? 'disabled' : ''}`}
           title={digital ? t.controls.squelchDigital : t.controls.squelchTitle}
         >
-          <span>Squelch</span>
+          <button
+            className={`chip ${squelchAuto && !digital ? 'active' : ''}`}
+            disabled={digital}
+            aria-pressed={squelchAuto}
+            aria-label={t.controls.squelchAuto}
+            title={digital ? undefined : squelchAuto ? t.controls.squelchAutoOn : t.controls.squelchAutoOff}
+            onClick={() => connection.setSquelchAuto(!squelchAuto)}
+          >
+            SQ
+          </button>
           <input
             type="range"
             min={-120}
@@ -155,35 +164,28 @@ export function ControlPanel() {
             step={1}
             disabled={digital}
             value={squelchDb ?? -120}
+            aria-label={t.controls.squelchTitle}
             onChange={(e) => {
               const v = Number(e.target.value);
               connection.setSquelch(v <= -120 ? null : v);
             }}
           />
           <span className="value">{squelchDb === null ? t.controls.squelchOpen : `${squelchDb} dB`}</span>
-          <button
-            className="chip"
-            disabled={smeterDb === null || digital}
-            title={t.controls.squelchAuto}
-            onClick={() => smeterDb !== null && connection.setSquelch(Math.round(smeterDb + 6))}
-          >
-            {t.common.auto}
-          </button>
-        </label>
+        </div>
 
         <div className="group slider">
           <button
             className={`chip mute ${muted ? 'active' : ''}`}
             aria-pressed={muted}
+            aria-label={muted ? t.controls.unmute : t.controls.mute}
             title={muted ? t.controls.unmute : t.controls.mute}
             onClick={() => {
               set({ muted: !muted });
               audioPlayer.setVolume(muted ? volume : 0);
             }}
           >
-            {muted ? `🔇 ${t.controls.muted}` : '🔊'}
+            {muted ? '🔇' : '🔊'}
           </button>
-          <span>{t.controls.volume}</span>
           <input
             type="range"
             min={0}

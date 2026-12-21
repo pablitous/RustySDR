@@ -71,7 +71,7 @@ export type ClientMessage =
   | { type: 'set_lang'; lang: string }
   | { type: 'select_profile'; receiver: string; profile: number }
   | { type: 'tune'; offset_hz: number; mode: ModeName; low_cut?: number; high_cut?: number }
-  | { type: 'set_squelch'; db: number | null }
+  | { type: 'set_squelch'; db: number | null; auto: boolean }
   | { type: 'audio'; enabled: boolean }
   | { type: 'voice_slot'; slot: number | null }
   | { type: 'waterfall'; width: number | null; lo?: number; span?: number }
@@ -240,6 +240,8 @@ export interface DemodState {
   low_cut: number;
   high_cut: number;
   squelch_db: number | null;
+  /** El servidor lo ajusta según el ruido. */
+  squelch_auto: boolean;
 }
 
 export type ServerMessage =
@@ -256,6 +258,7 @@ export type ServerMessage =
   | ({ type: 'demod_state' } & DemodState)
   | { type: 'audio_format'; codec: 'adpcm' | 'pcm16'; sample_rate: number }
   | { type: 'smeter'; db: number }
+  | { type: 'squelch'; db: number }
   | { type: 'pong'; t: number }
   | { type: 'error'; message: string }
   | ({ type: 'decoded' } & Decoded)

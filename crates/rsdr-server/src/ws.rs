@@ -41,6 +41,7 @@ fn demod_state(l: &Listener) -> ServerMessage {
         low_cut: l.params.low_cut,
         high_cut: l.params.high_cut,
         squelch_db: l.params.squelch_db,
+        squelch_auto: l.squelch_auto(),
     }
 }
 
@@ -133,6 +134,9 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>) -> anyhow::Result<()
                     Err(RecvError::Lagged(_)) => continue,
                     Err(RecvError::Closed) => return Ok(()),
                 };
+                if let Some(db) = l.follow_noise(&row.db) {
+                    socket.send(text(&ServerMessage::Squelch { db })).await?;
+                }
                 if matches!(screen, Some((0, ..))) {
                     continue;
                 }
@@ -261,8 +265,8 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>) -> anyhow::Result<()
                             }
                         }
                     }
-                    Ok(ClientMessage::SetSquelch { db }) => {
-                        l.set_squelch(db);
+                    Ok(ClientMessage::SetSquelch { db, auto }) => {
+                        l.set_squelch(db, auto);
                         socket.send(text(&demod_state(&l))).await?;
                     }
                     Ok(ClientMessage::Audio { enabled }) => {

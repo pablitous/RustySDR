@@ -38,8 +38,12 @@ pub enum ClientMessage {
         high_cut: Option<i32>,
     },
     /// Nivel de squelch en dBFS; `null` lo abre.
+    /// Con `auto`, el servidor lo mantiene apenas por encima del ruido e ignora `db`.
     SetSquelch {
+        #[serde(default)]
         db: Option<f32>,
+        #[serde(default)]
+        auto: bool,
     },
     /// Encender o apagar el audio (y la demodulación) de este oyente.
     Audio {
@@ -105,6 +109,11 @@ pub enum ServerMessage {
         low_cut: i32,
         high_cut: i32,
         squelch_db: Option<f32>,
+        squelch_auto: bool,
+    },
+    /// El squelch automático cambió de nivel.
+    Squelch {
+        db: f32,
     },
     /// Formato de los frames de audio que siguen. `codec`: `adpcm` o `pcm16`.
     AudioFormat {

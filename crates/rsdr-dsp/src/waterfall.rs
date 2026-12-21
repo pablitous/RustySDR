@@ -103,6 +103,31 @@ pub fn quantize_db(row: &[f32], db_min: f32, db_max: f32) -> Vec<u8> {
         .collect()
 }
 
+/// Potencia (dBFS) que tiene el ruido de fondo en un canal de `low` a `high` Hz alrededor de
+/// `offset`, según una fila de la cascada. Mira lo más tranquilo de la zona, así que una señal en
+/// el canal o al lado no la cambia.
+pub fn channel_noise(row: &[f32], rate: f64, offset: f64, low: i32, high: i32) -> f32 {
+    /// Ancho de banda de ruido de la ventana Blackman-Harris, en bins.
+    const WINDOW_NOISE: f64 = 2.0;
+    /// Se juntan de a varios para que el azar de cada uno no baje el resultado.
+    const GROUP: usize = 8;
+    let bin = rate / row.len() as f64;
+    let width = f64::from(high - low).max(1.0);
+    let center = offset + f64::from(low + high) / 2.0;
+    let half = (width * 5.0).max(50_000.0).max(bin * 200.0);
+    let at = |hz: f64| (((hz + rate / 2.0) / bin).max(0.0) as usize).min(row.len());
+    let mut groups: Vec<f32> = row[at(center - half)..at(center + half)]
+        .chunks_exact(GROUP)
+        .map(|c| c.iter().map(|db| 10f32.powf(db / 10.0)).sum::<f32>() / GROUP as f32)
+        .collect();
+    if groups.is_empty() {
+        return -150.0;
+    }
+    let quarter = groups.len() / 4;
+    let (_, floor, _) = groups.select_nth_unstable_by(quarter, f32::total_cmp);
+    10.0 * floor.max(1e-20).log10() + (10.0 * (width / (bin * WINDOW_NOISE)).log10()) as f32
+}
+
 /// Puntos de la vista general cuando hay zoom.
 const OVERVIEW: usize = 1024;
 
@@ -149,6 +174,40 @@ pub fn reduce_row(row: &[u8], width: usize, lo: f32, span: f32) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn channel_noise_ignores_signals() {
+        let (n, rate) = (4096, 1_000_000.0);
+        // Ruido blanco de −40 dBFS en toda la banda, con y sin una señal fuerte en el canal.
+        let mut seed = 1u32;
+        let mut uniform = || {
+            seed ^= seed << 13;
+            seed ^= seed >> 17;
+            seed ^= seed << 5;
+            (seed as f32 / u32::MAX as f32).max(1e-9)
+        };
+        for tone in [0.0, 0.3f32] {
+            let mut w = WaterfallFft::new(n);
+            for _ in 0..4 {
+                let iq: Vec<Complex32> = (0..n)
+                    .map(|i| {
+                        let r = (-uniform().ln() * 1e-4).sqrt();
+                        let t = 2.0 * PI * 0.1 * i as f32;
+                        Complex32::from_polar(r, 2.0 * PI * uniform())
+                            + Complex32::from_polar(tone, t)
+                    })
+                    .collect();
+                w.push(&iq);
+            }
+            let row = w.take_row().unwrap();
+            let got = channel_noise(&row, rate, 100_000.0, -5_000, 5_000);
+            // 10 kHz de 1 MHz: 20 dB menos que el total.
+            assert!((got + 60.0).abs() < 2.0, "{got}");
+        }
+        // En el borde de la banda no se sale de la fila.
+        assert!(channel_noise(&[-100.0; 4096], rate, 5e5, -5_000, 5_000).is_finite());
+        assert!(channel_noise(&[-100.0; 4096], rate, 9e5, -5_000, 5_000).is_finite());
+    }
 
     fn header(b: &[u8]) -> [usize; 5] {
         let long = |i: usize| u32::from_le_bytes(b[i..i + 4].try_into().unwrap()) as usize;

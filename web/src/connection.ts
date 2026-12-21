@@ -122,8 +122,15 @@ class Connection {
   }
 
   setSquelch(db: number | null) {
-    useApp.getState().set({ squelchDb: db });
-    this.send({ type: 'set_squelch', db });
+    useApp.getState().set({ squelchDb: db, squelchAuto: false });
+    this.send({ type: 'set_squelch', db, auto: false });
+  }
+
+  /** Al apagarlo queda en el nivel donde estaba. */
+  setSquelchAuto(auto: boolean) {
+    const { squelchDb, set } = useApp.getState();
+    set({ squelchAuto: auto });
+    this.send({ type: 'set_squelch', db: squelchDb, auto });
   }
 
   setVoiceSlot(slot: number | null) {
@@ -176,6 +183,7 @@ class Connection {
           mode: msg.mode,
           tunedOffset: msg.offset_hz,
           squelchDb: msg.squelch_db,
+          squelchAuto: msg.squelch_auto,
           ...(this.filterHold ? {} : filter),
         });
         break;
@@ -186,6 +194,9 @@ class Connection {
         break;
       case 'smeter':
         app.set({ smeterDb: msg.db });
+        break;
+      case 'squelch':
+        if (app.squelchAuto) app.set({ squelchDb: msg.db });
         break;
       case 'error':
         app.set({ error: msg.message });

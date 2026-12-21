@@ -7,7 +7,7 @@ use num_complex::Complex32;
 use rsdr_core::config::{Profile, ReceiverConfig, ServerConfig};
 use rsdr_core::protocol::{ProfileInfo, ReceiverInfo};
 use rsdr_device::DeviceOptions;
-use rsdr_dsp::{DemodParams, Mode, WaterfallFft};
+use rsdr_dsp::{Mode, WaterfallFft};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
@@ -189,7 +189,7 @@ impl ReceiverHandle {
     }
 
     /// Guarda la sintonía de quien acaba de usar el receptor.
-    pub fn remember(&self, profile: usize, params: &DemodParams, mode: ListenMode) {
+    pub fn remember(&self, profile: usize, tuning: Tuning) {
         let name = self
             .profiles
             .get(profile)
@@ -198,18 +198,18 @@ impl ReceiverHandle {
         self.saved.update(&self.id, |s| {
             s.profile = profile;
             s.profile_name = name;
-            s.tuning = Some(Tuning::from_params(params, mode));
+            s.tuning = Some(tuning);
         });
     }
 
     /// La última sintonía guardada para ese perfil, si la hay.
-    pub fn last_tuning(&self, profile: usize) -> Option<(DemodParams, ListenMode)> {
+    pub fn last_tuning(&self, profile: usize) -> Option<Tuning> {
         let s = self.saved.get(&self.id)?;
         let name = &self.profiles.get(profile)?.name;
         if s.profile != profile || &s.profile_name != name {
             return None;
         }
-        s.tuning?.to_params()
+        s.tuning
     }
 
     /// Modo inicial del perfil (si el texto de la configuración no es un modo válido, NFM).

@@ -29,6 +29,9 @@ pub struct Tuning {
     pub low_cut: i32,
     pub high_cut: i32,
     pub squelch_db: Option<f32>,
+    /// El squelch sigue solo al ruido.
+    #[serde(default)]
+    pub squelch_auto: bool,
 }
 
 impl Tuning {
@@ -39,6 +42,7 @@ impl Tuning {
             low_cut: p.low_cut,
             high_cut: p.high_cut,
             squelch_db: p.squelch_db,
+            squelch_auto: false,
         }
     }
 

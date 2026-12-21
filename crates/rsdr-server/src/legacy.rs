@@ -217,7 +217,7 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>) -> anyhow::Result<()
                         }
                         if let Some(sq) = p["squelch_level"].as_f64() {
                             // OpenWebRX usa -150 para "squelch abierto".
-                            l.set_squelch((sq > -150.0).then_some(sq as f32));
+                            l.set_squelch((sq > -150.0).then_some(sq as f32), false);
                         }
                         if v["action"] == "start" {
                             l.set_audio(true);

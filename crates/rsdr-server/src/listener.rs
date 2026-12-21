@@ -5,6 +5,7 @@ use crate::decode::images::ImageStore;
 use crate::decode::wsjt::{self, Tools};
 use crate::decode::{Context, Decoder, DigitalMode, ListenMode};
 use crate::dsp::{ClientDsp, DspOutput};
+use crate::persist::Tuning;
 use crate::{Live, ReceiverHandle};
 use rsdr_core::Text;
 use rsdr_core::protocol::ServerMessage;
@@ -13,11 +14,26 @@ use std::collections::VecDeque;
 use std::sync::Arc;
 use tokio::sync::mpsc;
 
+/// Squelch automático: sigue al ruido de fondo.
+#[derive(Default)]
+struct AutoSquelch {
+    /// Ruido del canal en dBFS; `None` hasta medirlo en la frecuencia actual.
+    noise: Option<f32>,
+    /// Filas de la cascada desde la última medición.
+    rows: u32,
+}
+
+impl AutoSquelch {
+    /// Cuánto por encima del ruido se abre (dB).
+    const MARGIN: f32 = 6.0;
+}
+
 pub struct Listener {
     pub rx: Arc<ReceiverHandle>,
     pub params: DemodParams,
     /// Modo pedido (los digitales usan `params.mode` como modo de base).
     pub mode: ListenMode,
+    auto_squelch: Option<AutoSquelch>,
     dsp: Option<ClientDsp>,
     /// El oyente pidió escuchar el audio.
     want_audio: bool,
@@ -46,6 +62,7 @@ impl Listener {
                 rx,
                 params,
                 mode,
+                auto_squelch: None,
                 dsp: None,
                 want_audio: false,
                 tx,
@@ -144,11 +161,19 @@ impl Listener {
         // Un cambio de perfil cambia la frecuencia: el ciclo en curso no sirve.
         self.retune_decoder();
         // Al conectarse, se retoma la sintonía de la última persona que usó este perfil.
-        if first && let Some((p, mode)) = self.rx.last_tuning(profile) {
+        if first
+            && let Some(last) = self.rx.last_tuning(profile)
+            && let Some((p, mode)) = last.to_params()
+        {
+            self.auto_squelch = last.squelch_auto.then(AutoSquelch::default);
             self.params = p;
             self.mode = mode;
         } else {
-            let squelch = self.rx.profile_squelch(profile).or(self.params.squelch_db);
+            let fixed = self.rx.profile_squelch(profile);
+            // El nivel que pide el perfil manda.
+            self.auto_squelch =
+                (self.auto_squelch.is_some() && fixed.is_none()).then(AutoSquelch::default);
+            let squelch = fixed.or(self.params.squelch_db);
             self.mode = self.rx.profile_mode(profile);
             self.params = params_for(self.mode);
             self.params.offset_hz = self.rx.profile_start_offset(profile);
@@ -193,14 +218,54 @@ impl Listener {
         };
         self.params.low_cut = lo.clamp(-limit, limit);
         self.params.high_cut = hi.clamp(-limit, limit);
+        if let Some(a) = &mut self.auto_squelch {
+            // En otra frecuencia, o con otro filtro, el ruido es otro.
+            a.noise = None;
+        }
         self.push();
         self.remember();
     }
 
-    pub fn set_squelch(&mut self, db: Option<f32>) {
-        self.params.squelch_db = db.map(|d| d.clamp(-150.0, 0.0));
+    /// Con `auto` el nivel lo pone `follow_noise`; hasta entonces queda el que estaba.
+    pub fn set_squelch(&mut self, db: Option<f32>, auto: bool) {
+        self.auto_squelch = auto.then(AutoSquelch::default);
+        if !auto {
+            self.params.squelch_db = db.map(|d| d.clamp(-150.0, 0.0));
+        }
         self.push();
         self.remember();
+    }
+
+    pub fn squelch_auto(&self) -> bool {
+        self.auto_squelch.is_some()
+    }
+
+    /// Ajusta el squelch automático con una fila de la cascada. Devuelve el nivel si cambió.
+    pub fn follow_noise(&mut self, row: &[f32]) -> Option<f32> {
+        let a = self.auto_squelch.as_mut()?;
+        a.rows += 1;
+        // Alcanza con medir cuatro veces por segundo.
+        if a.noise.is_some() && a.rows < self.rx.fft_fps / 4 {
+            return None;
+        }
+        a.rows = 0;
+        let p = &self.params;
+        let rate = self.rx.state().borrow().sample_rate as f64;
+        let now = rsdr_dsp::channel_noise(row, rate, p.offset_hz, p.low_cut, p.high_cut);
+        let (noise, fresh) = match a.noise {
+            Some(n) => (n + (now - n) * 0.2, false),
+            None => (now, true),
+        };
+        a.noise = Some(noise);
+        let db = (noise + AutoSquelch::MARGIN).clamp(-150.0, 0.0).round();
+        // Un cambio de menos de 1 dB puede ser solo el redondeo.
+        let near = |old: f32| (noise + AutoSquelch::MARGIN - old).abs() < 1.0;
+        if p.squelch_db == Some(db) || (!fresh && p.squelch_db.is_some_and(near)) {
+            return None;
+        }
+        self.params.squelch_db = Some(db);
+        self.push();
+        Some(db)
     }
 
     /// Audio demodulado: se lo pasa al decodificador si hay un modo digital. Devuelve el que
@@ -257,7 +322,9 @@ impl Listener {
 
     fn remember(&self) {
         if let Some(p) = self.profile {
-            self.rx.remember(p, &self.params, self.mode);
+            let mut tuning = Tuning::from_params(&self.params, self.mode);
+            tuning.squelch_auto = self.squelch_auto();
+            self.rx.remember(p, tuning);
         }
     }
 

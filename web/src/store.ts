@@ -26,6 +26,7 @@ export interface AppStore {
   lowCut: number;
   highCut: number;
   squelchDb: number | null;
+  squelchAuto: boolean;
   // Zoom de la cascada (1 = toda la banda) y centro de la vista (Hz respecto del centro)
   zoom: number;
   viewCenter: number;
@@ -83,6 +84,7 @@ export const useApp = create<AppStore>((set) => ({
   lowCut: -6000,
   highCut: 6000,
   squelchDb: null,
+  squelchAuto: false,
   zoom: 1,
   viewCenter: 0,
   bandplan: null,
