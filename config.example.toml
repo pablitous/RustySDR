@@ -50,6 +50,38 @@ tuning_step = 10000
 waterfall_auto = true
 
 [[receiver.profile]]
+name = "Onda corta 120 m"
+center = "2.4 MHz"
+sample_rate = "1.024 MHz"
+mode = "am"
+tuning_step = 5000
+waterfall_auto = true
+
+[[receiver.profile]]
+name = "Onda corta 90 m"
+center = "3.3 MHz"
+sample_rate = "1.024 MHz"
+mode = "am"
+tuning_step = 5000
+waterfall_auto = true
+
+[[receiver.profile]]
+name = "Onda corta 75 m"
+center = "3.95 MHz"
+sample_rate = "1.024 MHz"
+mode = "am"
+tuning_step = 5000
+waterfall_auto = true
+
+[[receiver.profile]]
+name = "Onda corta 60 m"
+center = "4.905 MHz"
+sample_rate = "1.024 MHz"
+mode = "am"
+tuning_step = 5000
+waterfall_auto = true
+
+[[receiver.profile]]
 name = "Onda corta 49 m"
 center = "6.1 MHz"
 sample_rate = "1.024 MHz"
@@ -58,8 +90,72 @@ tuning_step = 5000
 waterfall_auto = true
 
 [[receiver.profile]]
+name = "Onda corta 41 m"
+center = "7.325 MHz"
+sample_rate = "1.024 MHz"
+mode = "am"
+tuning_step = 5000
+waterfall_auto = true
+
+[[receiver.profile]]
 name = "Onda corta 31 m"
 center = "9.65 MHz"
+sample_rate = "1.024 MHz"
+mode = "am"
+tuning_step = 5000
+waterfall_auto = true
+
+[[receiver.profile]]
+name = "Onda corta 25 m"
+center = "11.85 MHz"
+sample_rate = "1.024 MHz"
+mode = "am"
+tuning_step = 5000
+waterfall_auto = true
+
+[[receiver.profile]]
+name = "Onda corta 22 m"
+center = "13.72 MHz"
+sample_rate = "1.024 MHz"
+mode = "am"
+tuning_step = 5000
+waterfall_auto = true
+
+[[receiver.profile]]
+name = "Onda corta 19 m"
+center = "15.45 MHz"
+sample_rate = "1.024 MHz"
+mode = "am"
+tuning_step = 5000
+waterfall_auto = true
+
+[[receiver.profile]]
+name = "Onda corta 16 m"
+center = "17.69 MHz"
+sample_rate = "1.024 MHz"
+mode = "am"
+tuning_step = 5000
+waterfall_auto = true
+
+[[receiver.profile]]
+name = "Onda corta 15 m"
+center = "18.96 MHz"
+sample_rate = "1.024 MHz"
+mode = "am"
+tuning_step = 5000
+waterfall_auto = true
+
+[[receiver.profile]]
+name = "Onda corta 13 m"
+center = "21.65 MHz"
+sample_rate = "1.024 MHz"
+mode = "am"
+tuning_step = 5000
+waterfall_auto = true
+
+[[receiver.profile]]
+name = "Onda corta 11 m"
+center = "25.885 MHz"
 sample_rate = "1.024 MHz"
 mode = "am"
 tuning_step = 5000

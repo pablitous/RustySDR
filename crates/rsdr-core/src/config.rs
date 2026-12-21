@@ -258,6 +258,18 @@ fn english_name(name: &str) -> &str {
         "Sensores 433 MHz" => "433 MHz sensors",
         "Onda corta 49 m" => "49 m shortwave",
         "Onda corta 31 m" => "31 m shortwave",
+        "Onda corta 120 m" => "120 m shortwave",
+        "Onda corta 90 m" => "90 m shortwave",
+        "Onda corta 75 m" => "75 m shortwave",
+        "Onda corta 60 m" => "60 m shortwave",
+        "Onda corta 41 m" => "41 m shortwave",
+        "Onda corta 25 m" => "25 m shortwave",
+        "Onda corta 22 m" => "22 m shortwave",
+        "Onda corta 19 m" => "19 m shortwave",
+        "Onda corta 16 m" => "16 m shortwave",
+        "Onda corta 15 m" => "15 m shortwave",
+        "Onda corta 13 m" => "13 m shortwave",
+        "Onda corta 11 m" => "11 m shortwave",
         "NAVTEX (avisos a barcos)" => "NAVTEX (ship warnings)",
         "Fax meteorológico" => "Weather fax",
         "VHF marina" => "Marine VHF",
@@ -268,9 +280,21 @@ fn english_name(name: &str) -> &str {
     }
 }
 
-/// Los que aparecieron en la versión que empezó a agregarlos sola: a una instalación anterior le
-/// faltan estos, y cualquier otro que no tenga es porque lo borraron.
-const FIRST_ADDED: [&str; 19] = [
+/// Los que aparecieron desde la versión que empezó a agregarlos sola: a una instalación anterior le
+/// faltan estos, y cualquier otro que no tenga es porque lo borraron. Los nuevos se suman acá.
+const FIRST_ADDED: [&str; 31] = [
+    "Onda corta 120 m",
+    "Onda corta 90 m",
+    "Onda corta 75 m",
+    "Onda corta 60 m",
+    "Onda corta 41 m",
+    "Onda corta 25 m",
+    "Onda corta 22 m",
+    "Onda corta 19 m",
+    "Onda corta 16 m",
+    "Onda corta 15 m",
+    "Onda corta 13 m",
+    "Onda corta 11 m",
     "Onda corta 49 m",
     "Onda corta 31 m",
     "CW 40 m",
@@ -336,17 +360,72 @@ fn spanish_profiles() -> Vec<Profile> {
             None,
             Some(10_000),
         ),
+        // Onda corta: las bandas de radiodifusión enteras entran en 1 MHz
         p(
-            "Onda corta 49 m",
-            6_100_000,
+            "Onda corta 120 m",
+            2400 * K,
+            narrow,
+            "am",
+            None,
+            Some(5_000),
+        ),
+        p("Onda corta 90 m", 3300 * K, narrow, "am", None, Some(5_000)),
+        p("Onda corta 75 m", 3950 * K, narrow, "am", None, Some(5_000)),
+        p("Onda corta 60 m", 4905 * K, narrow, "am", None, Some(5_000)),
+        p("Onda corta 49 m", 6100 * K, narrow, "am", None, Some(5_000)),
+        p("Onda corta 41 m", 7325 * K, narrow, "am", None, Some(5_000)),
+        p("Onda corta 31 m", 9650 * K, narrow, "am", None, Some(5_000)),
+        p(
+            "Onda corta 25 m",
+            11850 * K,
             narrow,
             "am",
             None,
             Some(5_000),
         ),
         p(
-            "Onda corta 31 m",
-            9_650_000,
+            "Onda corta 22 m",
+            13720 * K,
+            narrow,
+            "am",
+            None,
+            Some(5_000),
+        ),
+        p(
+            "Onda corta 19 m",
+            15450 * K,
+            narrow,
+            "am",
+            None,
+            Some(5_000),
+        ),
+        p(
+            "Onda corta 16 m",
+            17690 * K,
+            narrow,
+            "am",
+            None,
+            Some(5_000),
+        ),
+        p(
+            "Onda corta 15 m",
+            18960 * K,
+            narrow,
+            "am",
+            None,
+            Some(5_000),
+        ),
+        p(
+            "Onda corta 13 m",
+            21650 * K,
+            narrow,
+            "am",
+            None,
+            Some(5_000),
+        ),
+        p(
+            "Onda corta 11 m",
+            25885 * K,
             narrow,
             "am",
             None,
@@ -823,7 +902,7 @@ mod tests {
     fn example_config_is_the_default() {
         let example = Config::from_toml_str(include_str!("../../../config.example.toml")).unwrap();
         assert_eq!(example, Config::from_toml_str("").unwrap());
-        assert_eq!(example.receivers[0].profiles.len(), 45);
+        assert_eq!(example.receivers[0].profiles.len(), 57);
     }
 
     #[test]
@@ -849,7 +928,7 @@ mod tests {
             p.name = english_name(&p.name).into();
         }
 
-        assert_eq!(c.add_new_profiles(&known).len(), 19);
+        assert_eq!(c.add_new_profiles(&known).len(), 31);
         let now = &c.receivers[0].profiles;
         assert_eq!(now[..before.len()], before);
         assert!(now.iter().any(|p| p.name == "ADS-B (aviones)"));
@@ -865,7 +944,7 @@ mod tests {
 
         let added = english.add_new_profiles(&known);
         assert!(added.contains(&"ADS-B (aircraft)".to_string()));
-        assert_eq!(added.len(), 19);
+        assert_eq!(added.len(), 31);
     }
 
     #[test]
