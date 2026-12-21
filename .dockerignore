@@ -1,0 +1,6 @@
+target
+web/node_modules
+web/dist
+apps/desktop/src-tauri/gen
+apps/desktop/src-tauri/target
+.git

@@ -1,0 +1,11 @@
+[package]
+name = "rsdr-dsp"
+description = "DSP de rsdr: FFT de cascada, filtros y demoduladores"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+num-complex.workspace = true
+rustfft.workspace = true

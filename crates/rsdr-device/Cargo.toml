@@ -1,0 +1,15 @@
+[package]
+name = "rsdr-device"
+description = "Drivers de receptores SDR para RustySDR"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+num-complex.workspace = true
+rsdr-core.workspace = true
+# Driver RTL-SDR en Rust puro (USB con nusb, sin librtlsdr); soporta el RTL-SDR Blog V4.
+rtl-sdr-rs = "0.4.5"
+thiserror.workspace = true
+tracing.workspace = true

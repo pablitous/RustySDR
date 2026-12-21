@@ -1,0 +1,17 @@
+[package]
+name = "rustysdr"
+description = "Receptor SDR web: servidor"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+rsdr-core.workspace = true
+rsdr-server.workspace = true
+rpassword.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true

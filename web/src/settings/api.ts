@@ -1,0 +1,158 @@
+// API de la pantalla de configuración (`/api/v2/auth/*` y `/api/v2/admin/*`).
+// La sesión va en una cookie HttpOnly que pone el servidor.
+
+import { currentLang, type Lang } from '../i18n';
+
+export interface Location {
+  lat: number;
+  lon: number;
+}
+
+export interface ServerCfg {
+  bind: string;
+  port: number;
+  name: string;
+  location: Location | null;
+  fft_size: number;
+  fft_fps: number;
+  legacy_protocol: boolean;
+  /** Idioma predeterminado de la interfaz; null o ausente = el del navegador. */
+  language?: Lang | null;
+}
+
+export interface ProfileCfg {
+  name: string;
+  /** Frecuencias: texto como "145 MHz" o número en Hz (el servidor acepta las dos formas). */
+  center: string | number;
+  sample_rate: string | number;
+  mode: string;
+  start_freq: string | number | null;
+  tuning_step: number | null;
+  /** 'auto' = AGC, número = dB, null = la del receptor. */
+  gain: 'auto' | number | null;
+  waterfall_min: number | null;
+  waterfall_max: number | null;
+  waterfall_auto: boolean;
+  /** Squelch inicial en dBFS; null = abierto. */
+  squelch: number | null;
+}
+
+export interface ReceiverCfg {
+  id: string;
+  name: string | null;
+  enabled: boolean;
+  device: string;
+  /** dB; null = automática (AGC del sintonizador). */
+  gain: number | null;
+  ppm: number;
+  bias_tee: boolean;
+  profile: ProfileCfg[];
+}
+
+export interface DecodersCfg {
+  /** Carpeta de WSJT-X (vacío = buscarla sola). */
+  wsjt_path: string | null;
+  decoding_depth: number;
+  map_hours: number;
+}
+
+export interface Config {
+  server: ServerCfg;
+  receiver: ReceiverCfg[];
+  decoders: DecodersCfg;
+}
+
+export interface ConfigResponse {
+  config: Config;
+  path: string;
+  env_overrides: string[];
+  /** Programas de WSJT-X que encontró el servidor (null = no están). */
+  wsjt: { jt9: string | null; wsprd: string | null };
+  modes: string[];
+  default_profiles: ProfileCfg[];
+}
+
+export interface Me {
+  user: string | null;
+  setup_required: boolean;
+  setup_allowed: boolean;
+}
+
+export interface UserInfo {
+  user: string;
+  enabled: boolean;
+}
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+async function call<T>(method: string, url: string, body?: unknown): Promise<T> {
+  const res = await fetch(url, {
+    method,
+    credentials: 'same-origin',
+    // Los errores del servidor vienen en el idioma elegido.
+    headers: {
+      'Accept-Language': currentLang(),
+      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const text = await res.text();
+  let data: unknown = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    /* respuesta sin JSON */
+  }
+  if (!res.ok) {
+    const msg = (data as { error?: string } | null)?.error ?? `Error ${res.status}`;
+    throw new ApiError(res.status, msg);
+  }
+  return data as T;
+}
+
+export const api = {
+  me: () => call<Me>('GET', '/api/v2/auth/me'),
+  login: (user: string, password: string) => call<{ user: string }>('POST', '/api/v2/auth/login', { user, password }),
+  setup: (user: string, password: string) => call<{ user: string }>('POST', '/api/v2/auth/setup', { user, password }),
+  logout: () => call<unknown>('POST', '/api/v2/auth/logout'),
+  getConfig: () => call<ConfigResponse>('GET', '/api/v2/admin/config'),
+  putConfig: (c: Config) => call<{ saved: boolean; restart_required: boolean }>('PUT', '/api/v2/admin/config', c),
+  devices: () => call<{ rtlsdr: number }>('GET', '/api/v2/admin/devices'),
+  users: () => call<UserInfo[]>('GET', '/api/v2/admin/users'),
+  addUser: (user: string, password: string) => call<UserInfo[]>('POST', '/api/v2/admin/users', { user, password }),
+  removeUser: (user: string) => call<UserInfo[]>('DELETE', `/api/v2/admin/users/${encodeURIComponent(user)}`),
+  restore: (backup: unknown) =>
+    call<{ restored: boolean; restart_required: boolean }>('POST', '/api/v2/admin/restore', backup),
+  changePassword: (current: string, next: string) =>
+    call<unknown>('POST', '/api/v2/admin/password', { current, new: next }),
+};
+
+/** Interpreta "98.0 MHz", "2400 kHz", "7.1M" o un número en Hz, como el servidor. */
+export function parseHz(v: string | number | null | undefined): number | null {
+  if (v === null || v === undefined) return null;
+  if (typeof v === 'number') return Number.isFinite(v) && v >= 0 ? Math.round(v) : null;
+  const t = v.trim().replace(',', '.');
+  const m = /^([0-9_.]+)\s*([a-zA-Z]*)$/.exec(t);
+  if (!m) return null;
+  const num = Number(m[1].replace(/_/g, ''));
+  const mult: Record<string, number> = { '': 1, hz: 1, k: 1e3, khz: 1e3, m: 1e6, mhz: 1e6, g: 1e9, ghz: 1e9 };
+  const k = mult[m[2].toLowerCase()];
+  if (!Number.isFinite(num) || k === undefined) return null;
+  return Math.round(num * k);
+}
+
+/** Texto legible de una frecuencia en Hz, como lo escribe el servidor. */
+export function formatHz(hz: number): string {
+  const trim = (x: number) => String(Number(x.toFixed(6)));
+  if (hz >= 1e9) return `${trim(hz / 1e9)} GHz`;
+  if (hz >= 1e6) return `${trim(hz / 1e6)} MHz`;
+  if (hz >= 1e3) return `${trim(hz / 1e3)} kHz`;
+  return `${hz} Hz`;
+}

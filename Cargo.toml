@@ -1,0 +1,52 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "apps/rustysdr", "apps/desktop/src-tauri"]
+# La app de escritorio necesita las librerías de sistema de Tauri (WebView);
+# por defecto solo se compila el servidor.
+default-members = ["crates/*", "apps/rustysdr"]
+exclude = ["vendor"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+# repository = "https://github.com/<usuario>/rustysdr"
+rust-version = "1.88"
+
+[workspace.dependencies]
+rsdr-core = { path = "crates/rsdr-core" }
+rsdr-dsp = { path = "crates/rsdr-dsp" }
+rsdr-device = { path = "crates/rsdr-device" }
+rsdr-server = { path = "crates/rsdr-server" }
+anyhow = "1"
+axum = { version = "0.8", features = ["ws"] }
+clap = { version = "4", features = ["derive", "env"] }
+figment = { version = "0.10", features = ["toml", "env"] }
+futures-util = "0.3"
+getrandom = "0.4"
+hex = "0.4"
+mime_guess = "2"
+num-complex = "0.4"
+pbkdf2 = { version = "0.13", features = ["hmac"] }
+rpassword = "7"
+rust-embed = "8"
+rustfft = "6"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+thiserror = "2"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "signal", "net", "process", "fs", "io-util"] }
+toml = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
+
+# rtl-sdr-rs 0.4.5 con un arreglo para que Windows reconozca el RTL-SDR Blog V4
+# (ver `device_strings` en vendor/rtl-sdr-rs/src/device/device_handle.rs).
+# Quitar cuando una versión publicada lo incluya.
+[patch.crates-io]
+rtl-sdr-rs = { path = "vendor/rtl-sdr-rs" }

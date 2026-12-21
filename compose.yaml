@@ -1,0 +1,19 @@
+# Uso: docker compose up -d   y abrir http://localhost:8073
+services:
+  rustysdr:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    image: rustysdr:latest
+    ports:
+      - "8073:8073"
+    volumes:
+      - ./data:/data            # config.toml, usuarios, bookmarks
+    # Para usar un RTL-SDR conectado a esta máquina (Linux), descomentá las líneas de abajo.
+    # En la máquina host, antes:
+    #   - que el kernel no tome el dispositivo:  echo "blacklist dvb_usb_rtl28xxu" | sudo tee /etc/modprobe.d/rtlsdr.conf
+    #   - permisos para el usuario del contenedor (uid 1000), por ejemplo con la regla udev
+    #     SUBSYSTEM=="usb", ATTRS{idVendor}=="0bda", ATTRS{idProduct}=="2838", MODE="0666"
+    # devices:
+    #   - /dev/bus/usb:/dev/bus/usb
+    restart: unless-stopped

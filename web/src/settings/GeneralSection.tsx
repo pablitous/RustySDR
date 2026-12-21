@@ -1,0 +1,177 @@
+import type { Config, ConfigResponse } from './api';
+import { Field, NumberInput, RestartBadge, Toggle } from './fields';
+import { LANGS, type Lang, locale, useT } from '../i18n';
+
+const FFT_SIZES = [1024, 2048, 4096, 8192, 16384, 32768];
+
+export function GeneralSection({
+  config,
+  update,
+  wsjt,
+}: {
+  config: Config;
+  update: (fn: (c: Config) => void) => void;
+  wsjt?: ConfigResponse['wsjt'];
+}) {
+  const t = useT();
+  const g = t.general;
+  const s = config.server;
+  const d = config.decoders;
+  return (
+    <>
+      <section className="card">
+        <h2>{g.receiver}</h2>
+        <Field label={g.name} hint={g.nameHint}>
+          <input value={s.name} onChange={(e) => update((c) => void (c.server.name = e.target.value))} />
+        </Field>
+        <Field label={g.language} hint={g.languageHint}>
+          <select
+            value={s.language ?? ''}
+            onChange={(e) => update((c) => void (c.server.language = (e.target.value || null) as Lang | null))}
+          >
+            <option value="">{g.languageAuto}</option>
+            {LANGS.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Toggle
+          label={g.publishLocation}
+          checked={!!s.location}
+          onChange={(v) => update((c) => void (c.server.location = v ? { lat: -34.6037, lon: -58.3816 } : null))}
+          hint={g.publishLocationHint}
+        />
+        {s.location && (
+          <div className="row">
+            <Field label={g.latitude} hint={g.latitudeHint}>
+              <NumberInput
+                value={s.location.lat}
+                step={0.0001}
+                min={-90}
+                max={90}
+                onChange={(v) => update((c) => void (c.server.location!.lat = Number.isNaN(v) ? 0 : v))}
+              />
+            </Field>
+            <Field label={g.longitude} hint={g.longitudeHint}>
+              <NumberInput
+                value={s.location.lon}
+                step={0.0001}
+                min={-180}
+                max={180}
+                onChange={(v) => update((c) => void (c.server.location!.lon = Number.isNaN(v) ? 0 : v))}
+              />
+            </Field>
+          </div>
+        )}
+      </section>
+
+      <section className="card">
+        <h2>{g.waterfall}</h2>
+        <div className="row">
+          <Field label={g.fftSize} hint={g.fftSizeHint}>
+            <select
+              value={s.fft_size}
+              onChange={(e) => update((c) => void (c.server.fft_size = Number(e.target.value)))}
+            >
+              {FFT_SIZES.map((n) => (
+                <option key={n} value={n}>
+                  {n.toLocaleString(locale())}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label={g.fps} hint={g.fpsHint}>
+            <NumberInput
+              value={s.fft_fps}
+              min={1}
+              max={60}
+              onChange={(v) => update((c) => void (c.server.fft_fps = v))}
+            />
+          </Field>
+        </div>
+      </section>
+
+      <section className="card">
+        <h2>{g.digital}</h2>
+        <p className="hint">
+          {g.wsjtIntro1}{' '}
+          <a href="https://wsjt.sourceforge.io/wsjtx.html" target="_blank" rel="noreferrer">
+            WSJT-X
+          </a>{' '}
+          (<code>jt9</code> {g.and} <code>wsprd</code>). {g.wsjtIntro2}
+        </p>
+        <div className="wsjt-status">
+          <span className={wsjt?.jt9 ? 'ok' : 'bad'}>{wsjt?.jt9 ? `✓ jt9: ${wsjt.jt9}` : `✗ ${g.jt9Missing}`}</span>
+          <span className={wsjt?.wsprd ? 'ok' : 'bad'}>
+            {wsjt?.wsprd ? `✓ wsprd: ${wsjt.wsprd}` : `✗ ${g.wsprdMissing}`}
+          </span>
+        </div>
+        <Field
+          label={g.wsjtPath}
+          hint={
+            <>
+              {g.wsjtPathHint1} <code>C:\WSJT\wsjtx</code> {g.or} <code>/opt/wsjtx</code>. {g.wsjtPathHint2}
+            </>
+          }
+        >
+          <input
+            value={d.wsjt_path ?? ''}
+            placeholder={g.automatic}
+            onChange={(e) => update((c) => void (c.decoders.wsjt_path = e.target.value.trim() || null))}
+          />
+        </Field>
+        <div className="row">
+          <Field label={g.depth} hint={g.depthHint}>
+            <select
+              value={d.decoding_depth}
+              onChange={(e) => update((c) => void (c.decoders.decoding_depth = Number(e.target.value)))}
+            >
+              <option value={1}>1 · {g.depthFast}</option>
+              <option value={2}>2 · {g.depthNormal}</option>
+              <option value={3}>3 · {g.depthDeep}</option>
+            </select>
+          </Field>
+          <Field label={g.mapHours} hint={g.mapHoursHint}>
+            <NumberInput
+              value={d.map_hours}
+              min={1}
+              max={720}
+              onChange={(v) => update((c) => void (c.decoders.map_hours = v))}
+            />
+          </Field>
+        </div>
+      </section>
+
+      <section className="card">
+        <h2>{g.network}</h2>
+        <div className="row">
+          <Field
+            label={g.bind}
+            hint={
+              <>
+                <code>0.0.0.0</code> = {g.bindAll}; <code>127.0.0.1</code> = {g.bindLocal}. <RestartBadge />
+              </>
+            }
+          >
+            <input value={s.bind} onChange={(e) => update((c) => void (c.server.bind = e.target.value.trim()))} />
+          </Field>
+          <Field label={g.port} hint={<RestartBadge />}>
+            <NumberInput value={s.port} min={1} max={65535} onChange={(v) => update((c) => void (c.server.port = v))} />
+          </Field>
+        </div>
+        <Toggle
+          label={g.legacy}
+          checked={s.legacy_protocol}
+          onChange={(v) => update((c) => void (c.server.legacy_protocol = v))}
+          hint={
+            <>
+              {g.legacyHint} <code>/ws/</code>. <RestartBadge />
+            </>
+          }
+        />
+      </section>
+    </>
+  );
+}

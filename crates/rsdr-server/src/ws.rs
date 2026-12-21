@@ -1,0 +1,281 @@
+//! Protocolo v2 (`/api/v2/ws`): JSON tipado para control y frames binarios con cabecera de 8 bytes.
+
+use crate::AppState;
+use crate::decode::ListenMode;
+use crate::dsp::DspOutput;
+use crate::listener::Listener;
+use axum::extract::State;
+use axum::extract::ws::{Message, Utf8Bytes, WebSocket, WebSocketUpgrade};
+use axum::response::Response;
+use rsdr_core::protocol::*;
+use rsdr_core::{Lang, Text, VERSION, text as tr};
+use rsdr_dsp::adpcm::AdpcmEncoder;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+use tokio::sync::broadcast::error::RecvError;
+
+pub async fn handler(ws: WebSocketUpgrade, State(state): State<Arc<AppState>>) -> Response {
+    ws.on_upgrade(move |socket| async move {
+        if let Err(e) = session(socket, state).await {
+            tracing::debug!("cliente v2 desconectado: {e:#}");
+        }
+    })
+}
+
+fn error(t: &Text, lang: Lang) -> Message {
+    text(&ServerMessage::Error {
+        message: t.get(lang).to_string(),
+    })
+}
+
+fn text(msg: &ServerMessage) -> Message {
+    Message::Text(Utf8Bytes::from(
+        serde_json::to_string(msg).expect("serializable"),
+    ))
+}
+
+fn demod_state(l: &Listener) -> ServerMessage {
+    ServerMessage::DemodState {
+        mode: l.mode.name().into(),
+        offset_hz: l.params.offset_hz.round() as i64,
+        low_cut: l.params.low_cut,
+        high_cut: l.params.high_cut,
+        squelch_db: l.params.squelch_db,
+    }
+}
+
+async fn session(mut socket: WebSocket, app: Arc<AppState>) -> anyhow::Result<()> {
+    // Configuración vigente al conectar; si se cambia desde la web, la sesión se cierra y el cliente se reconecta.
+    let app = app.live();
+    // 1. Esperar `hello`.
+    let hello = tokio::time::timeout(Duration::from_secs(10), socket.recv()).await?;
+    let mut lang = match hello {
+        Some(Ok(Message::Text(t))) => match serde_json::from_str::<ClientMessage>(&t)? {
+            ClientMessage::Hello {
+                protocol,
+                lang: client_lang,
+                ..
+            } => {
+                let lang = client_lang
+                    .as_deref()
+                    .and_then(Lang::parse)
+                    .or(app.config.server.language)
+                    .unwrap_or_default();
+                if protocol != PROTOCOL_VERSION {
+                    let msg = tr!(
+                        "versión de protocolo {protocol} no soportada (este servidor usa {PROTOCOL_VERSION})",
+                        "protocol version {protocol} is not supported (this server uses {PROTOCOL_VERSION})"
+                    );
+                    socket.send(error(&msg, lang)).await?;
+                    return Ok(());
+                }
+                lang
+            }
+            _ => anyhow::bail!("se esperaba hello"),
+        },
+        _ => anyhow::bail!("conexión cerrada antes de hello"),
+    };
+
+    let modes = crate::decode::mode_list();
+    socket
+        .send(text(&ServerMessage::Welcome {
+            protocol: PROTOCOL_VERSION,
+            server: "RustySDR".into(),
+            version: VERSION.into(),
+            name: app.config.server.name.clone(),
+            receivers: app.receivers.iter().map(|r| r.info()).collect(),
+            modes,
+        }))
+        .await?;
+
+    // 2. Suscribirse al primer receptor.
+    let (mut l, mut dsp_out) = Listener::new(app.receivers[0].clone(), app.tools.clone());
+    let mut rows = l.rx.subscribe();
+    let mut state = l.rx.state();
+    state.mark_changed();
+    let started = Instant::now();
+    let mut audio_seq = 0u16;
+    let mut audio_rate = 0u32;
+    let mut adpcm = AdpcmEncoder::default();
+
+    loop {
+        tokio::select! {
+            changed = state.changed() => {
+                changed?;
+                let s = state.borrow_and_update().clone();
+                if let Some(e) = &s.error {
+                    socket.send(error(e, lang)).await?;
+                }
+                socket.send(text(&ServerMessage::ReceiverState {
+                    receiver: l.rx.id.clone(),
+                    profile: s.profile,
+                    center_hz: s.center_hz,
+                    sample_rate: s.sample_rate,
+                    fft_size: l.rx.fft_size,
+                    fft_fps: l.rx.fft_fps,
+                    db_min: s.db_min,
+                    db_max: s.db_max,
+                    waterfall_auto: s.waterfall_auto,
+                    device: s.device.clone(),
+                    notice: s.notice.as_ref().map(|n| n.get(lang).to_string()),
+                })).await?;
+                if l.on_receiver_state(s.profile) {
+                    socket.send(text(&demod_state(&l))).await?;
+                    socket.send(text(&l.decoder_status(lang))).await?;
+                }
+            }
+            row = rows.recv() => {
+                let row = match row {
+                    Ok(r) => r,
+                    // Cliente lento: se saltan filas de cascada en vez de acumular retraso.
+                    Err(RecvError::Lagged(_)) => continue,
+                    Err(RecvError::Closed) => return Ok(()),
+                };
+                let (min, max) = { let s = state.borrow(); (s.db_min, s.db_max) };
+                let header = FrameHeader {
+                    kind: FrameKind::Waterfall,
+                    flags: 0,
+                    seq: row.seq as u16,
+                    timestamp_ms: started.elapsed().as_millis() as u32,
+                };
+                let payload = header.encode(&rsdr_dsp::quantize_db(&row.db, min, max));
+                socket.send(Message::Binary(payload.into())).await?;
+            }
+            out = dsp_out.recv() => {
+                match out {
+                    Some(DspOutput::Audio { rate, pcm }) => {
+                        l.on_audio(rate, &pcm);
+                        if !l.audio_enabled() {
+                            continue;
+                        }
+                        if rate != audio_rate {
+                            audio_rate = rate;
+                            adpcm = AdpcmEncoder::default();
+                            socket.send(text(&ServerMessage::AudioFormat { codec: "adpcm".into(), sample_rate: rate })).await?;
+                        }
+                        audio_seq = audio_seq.wrapping_add(1);
+                        let header = FrameHeader {
+                            kind: FrameKind::Audio,
+                            flags: audio_flags::ADPCM,
+                            seq: audio_seq,
+                            timestamp_ms: started.elapsed().as_millis() as u32,
+                        };
+                        socket.send(Message::Binary(header.encode(&adpcm.encode_frame(&pcm)).into())).await?;
+                    }
+                    Some(DspOutput::Level(db)) => {
+                        socket.send(text(&ServerMessage::Smeter { db: (db * 10.0).round() / 10.0 })).await?;
+                    }
+                    Some(DspOutput::Decoded(d)) => {
+                        app.spots.add(&d, &l.rx.id);
+                        socket.send(text(&ServerMessage::Decoded(*d))).await?;
+                    }
+                    None => {}
+                }
+            }
+            msg = socket.recv() => {
+                let Some(msg) = msg else { return Ok(()) };
+                let Message::Text(t) = msg? else { continue };
+                match serde_json::from_str::<ClientMessage>(&t) {
+                    Ok(ClientMessage::SelectProfile { receiver, profile }) => {
+                        match app.receiver(&receiver) {
+                            Some(r) if r.select_profile(profile) => {
+                                if r.id != l.rx.id {
+                                    l.switch_receiver(r.clone());
+                                    rows = l.rx.subscribe();
+                                    state = l.rx.state();
+                                }
+                                state.mark_changed();
+                            }
+                            _ => {
+                                let msg = tr!(
+                                    "perfil {profile} de {receiver:?} no existe",
+                                    "profile {profile} of {receiver:?} does not exist"
+                                );
+                                socket.send(error(&msg, lang)).await?;
+                            }
+                        }
+                    }
+                    Ok(ClientMessage::Tune { offset_hz, mode, low_cut, high_cut }) => {
+                        match mode.parse::<ListenMode>() {
+                            Ok(m) => {
+                                let was = l.digital();
+                                l.tune(offset_hz as f64, m, low_cut, high_cut);
+                                socket.send(text(&demod_state(&l))).await?;
+                                if l.digital() != was {
+                                    socket.send(text(&l.decoder_status(lang))).await?;
+                                }
+                            }
+                            Err(_) => {
+                                let msg = tr!("modo desconocido: {mode}", "unknown mode: {mode}");
+                                socket.send(error(&msg, lang)).await?;
+                            }
+                        }
+                    }
+                    Ok(ClientMessage::SetSquelch { db }) => {
+                        l.set_squelch(db);
+                        socket.send(text(&demod_state(&l))).await?;
+                    }
+                    Ok(ClientMessage::Audio { enabled }) => {
+                        l.set_audio(enabled);
+                        if enabled {
+                            audio_rate = 0; // fuerza reenviar el formato
+                        }
+                    }
+                    Ok(ClientMessage::Ping { t }) => socket.send(text(&ServerMessage::Pong { t })).await?,
+                    Ok(ClientMessage::SetLang { lang: new }) => {
+                        if let Some(new) = Lang::parse(&new) {
+                            lang = new;
+                            // Vuelve a mandar los textos que dependen del idioma.
+                            state.mark_changed();
+                            socket.send(text(&l.decoder_status(lang))).await?;
+                        }
+                    }
+                    Ok(ClientMessage::Hello { .. }) => {}
+                    Err(e) => {
+                        let msg = tr!("mensaje inválido: {e}", "invalid message: {e}");
+                        socket.send(error(&msg, lang)).await?;
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// `/api/v2/map/ws`: los spots vigentes al conectar y después cada spot nuevo.
+pub async fn map_handler(ws: WebSocketUpgrade, State(state): State<Arc<AppState>>) -> Response {
+    ws.on_upgrade(move |socket| async move {
+        if let Err(e) = map_session(socket, state).await {
+            tracing::debug!("mapa desconectado: {e:#}");
+        }
+    })
+}
+
+async fn map_session(mut socket: WebSocket, app: Arc<AppState>) -> anyhow::Result<()> {
+    let live = app.live();
+    let mut events = app.spots.subscribe();
+    let json = |v: serde_json::Value| Message::Text(Utf8Bytes::from(v.to_string()));
+    socket
+        .send(json(serde_json::json!({
+            "type": "map_init",
+            "name": live.config.server.name,
+            "location": live.config.server.location,
+            "hours": live.config.decoders.map_hours,
+            "spots": app.spots.snapshot(),
+        })))
+        .await?;
+    drop(live);
+    loop {
+        tokio::select! {
+            ev = events.recv() => match ev {
+                Ok(spot) => socket.send(json(serde_json::json!({ "type": "spot", "spot": spot }))).await?,
+                Err(RecvError::Lagged(_)) => continue,
+                Err(RecvError::Closed) => return Ok(()),
+            },
+            msg = socket.recv() => match msg {
+                Some(Ok(Message::Close(_))) | None => return Ok(()),
+                Some(Err(e)) => return Err(e.into()),
+                _ => {}
+            },
+        }
+    }
+}

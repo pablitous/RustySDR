@@ -1,0 +1,293 @@
+import { useEffect, useRef } from 'react';
+import { connection } from '../connection';
+import { currentStep, useApp } from '../store';
+import { WaterfallGl } from '../waterfallGl';
+import { buildPalette, paletteCss } from '../palette';
+import { maxZoom, snapOffset, viewRange } from '../tuning';
+import { useT } from '../i18n';
+
+/** Espectro (arriba) y cascada (abajo). Clic para sintonizar, rueda para ajustar,
+ *  Ctrl+rueda (o rueda sobre el espectro) para hacer zoom y arrastrar para moverse. */
+export function Waterfall() {
+  const glCanvas = useRef<HTMLCanvasElement>(null);
+  const specCanvas = useRef<HTMLCanvasElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const rx = useApp((s) => s.rx);
+  const tunedOffset = useApp((s) => s.tunedOffset);
+  const lowCut = useApp((s) => s.lowCut);
+  const highCut = useApp((s) => s.highCut);
+  const zoom = useApp((s) => s.zoom);
+  const wfAuto = useApp((s) => s.wfAuto);
+  const viewCenter = useApp((s) => s.viewCenter);
+  const set = useApp((s) => s.set);
+  const t = useT();
+  const rxKey = rx ? `${rx.receiver}/${rx.profile}/${rx.fft_size}` : '';
+  // Vista actual en fracciones de la banda, para el dibujo (fuera de React).
+  const viewRef = useRef({ start: 0, span: 1 });
+  const drag = useRef<{ x: number; center: number; moved: boolean } | null>(null);
+
+  const view = rx ? viewRange(rx.sample_rate, zoom, viewCenter) : { lo: 0, span: 1, center: 0 };
+  if (rx) viewRef.current = { start: view.lo / rx.sample_rate + 0.5, span: view.span / rx.sample_rate };
+
+  useEffect(() => {
+    let wf: WaterfallGl;
+    try {
+      wf = new WaterfallGl(glCanvas.current!);
+    } catch (e) {
+      set({ error: String(e) });
+      return;
+    }
+    const palette = buildPalette();
+    let last: Uint8Array | null = null;
+    // Contraste automático: piso de ruido y picos de las últimas filas, suavizados.
+    let lo = 0;
+    let hi = 255;
+    const hist = new Uint32Array(256);
+    let lastView = '';
+    let peak: Float32Array | null = null;
+    const off = connection.onRow((row) => {
+      wf.pushRow(row);
+      last = row;
+    });
+    let raf = 0;
+    const loop = () => {
+      const v = viewRef.current;
+      wf.setView(v.start, v.span);
+      if (last && useApp.getState().wfAuto) {
+        const [floor, peak] = levelsOf(last, hist, v.start, v.span);
+        const tLo = Math.max(0, floor - 10);
+        const tHi = Math.min(255, Math.max(peak + 15, tLo + 50));
+        lo += (tLo - lo) * 0.1;
+        hi += (tHi - hi) * 0.1;
+      } else if (!useApp.getState().wfAuto) {
+        lo = 0;
+        hi = 255;
+      }
+      wf.setLevels(lo / 255, hi / 255);
+      wf.draw();
+      const key = `${v.start}/${v.span}`;
+      if (key !== lastView) peak = null;
+      lastView = key;
+      if (last && specCanvas.current) peak = drawSpectrum(specCanvas.current, last, peak, palette, v.start, v.span);
+      last = null;
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => {
+      off();
+      cancelAnimationFrame(raf);
+    };
+    // Se recrea al cambiar de receptor o perfil para limpiar la cascada.
+  }, [rxKey, set]);
+
+  // Al cambiar de perfil se vuelve a ver toda la banda.
+  useEffect(() => set({ zoom: 1, viewCenter: 0 }), [rxKey, set]);
+
+  // Si la sintonía sale de la vista (flechas, frecuencia escrita), la vista la sigue.
+  useEffect(() => {
+    const s = useApp.getState();
+    if (!s.rx || s.zoom === 1) return;
+    const v = viewRange(s.rx.sample_rate, s.zoom, s.viewCenter);
+    if (s.tunedOffset < v.lo || s.tunedOffset > v.lo + v.span) s.set({ viewCenter: s.tunedOffset });
+  }, [tunedOffset]);
+
+  // Rueda: sintonía fina, o zoom con Ctrl o sobre el espectro (listener no pasivo para cancelar el scroll).
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const onWheel = (ev: WheelEvent) => {
+      const s = useApp.getState();
+      if (!s.rx) return;
+      ev.preventDefault();
+      const r = el.getBoundingClientRect();
+      const overSpectrum = ev.clientY - r.top < (specCanvas.current?.clientHeight ?? 0);
+      if (ev.ctrlKey || overSpectrum) {
+        const frac = (ev.clientX - r.left) / r.width;
+        zoomAt(ev.deltaY < 0 ? 2 : 0.5, frac);
+        return;
+      }
+      const step = currentStep(s) * (ev.shiftKey ? 10 : 1);
+      const next = snapOffset(s.rx.center_hz, s.tunedOffset + (ev.deltaY < 0 ? step : -step), step);
+      if (Math.abs(next) <= s.rx.sample_rate / 2) connection.tune(next);
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, []);
+
+  const offsetAt = (clientX: number) => {
+    const r = box.current!.getBoundingClientRect();
+    return view.lo + ((clientX - r.left) / r.width) * view.span;
+  };
+
+  const onPointerDown = (ev: React.PointerEvent<HTMLDivElement>) => {
+    if (ev.button !== 0 || (ev.target as HTMLElement).closest('.zoom-bar')) return;
+    drag.current = { x: ev.clientX, center: view.center, moved: false };
+    ev.currentTarget.setPointerCapture(ev.pointerId);
+  };
+  const onPointerMove = (ev: React.PointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    if (!d || !rx || zoom === 1) return;
+    const dx = ev.clientX - d.x;
+    if (!d.moved && Math.abs(dx) < 4) return;
+    d.moved = true;
+    const w = box.current!.clientWidth;
+    set({ viewCenter: viewRange(rx.sample_rate, zoom, d.center - (dx / w) * view.span).center });
+  };
+  const onPointerUp = (ev: React.PointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    drag.current = null;
+    if (!d || d.moved || !rx) return;
+    connection.tune(snapOffset(rx.center_hz, offsetAt(ev.clientX), currentStep(useApp.getState())));
+  };
+
+  const pos = (hz: number) => ((hz - view.lo) / view.span) * 100;
+  const left = pos(tunedOffset + lowCut);
+  const right = pos(tunedOffset + highCut);
+  const max = rx ? maxZoom(rx.fft_size) : 1;
+
+  return (
+    <div
+      ref={box}
+      className={`waterfall ${zoom > 1 ? 'zoomed' : ''}`}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={() => (drag.current = null)}
+      role="application"
+      aria-label={t.waterfall.label}
+    >
+      <canvas ref={specCanvas} className="spectrum-canvas" />
+      <canvas ref={glCanvas} className="waterfall-canvas" />
+      <div className="passband" style={{ left: `${left}%`, width: `${Math.max(0.15, right - left)}%` }} />
+      <div className="tune-marker" style={{ left: `${pos(tunedOffset)}%` }} />
+      <div className="zoom-bar" role="group" aria-label={t.waterfall.zoom}>
+        <button className="chip" onClick={() => zoomAround(0.5)} disabled={zoom <= 1} title={t.waterfall.zoomOut}>
+          −
+        </button>
+        <span className="zoom-value">{zoom}×</span>
+        <button className="chip" onClick={() => zoomAround(2)} disabled={zoom >= max} title={t.waterfall.zoomIn}>
+          +
+        </button>
+        <button
+          className="chip"
+          onClick={() => set({ zoom: 1, viewCenter: 0 })}
+          disabled={zoom === 1}
+          title={t.waterfall.wholeTitle}
+        >
+          {t.waterfall.whole}
+        </button>
+        <button
+          className={`chip ${wfAuto ? 'active' : ''}`}
+          aria-pressed={wfAuto}
+          onClick={() => set({ wfAuto: !wfAuto })}
+          title={t.waterfall.autoTitle}
+        >
+          {t.waterfall.auto}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Piso de ruido (percentil 20) y pico (percentil 99.5) de la parte visible de una fila. */
+function levelsOf(row: Uint8Array, hist: Uint32Array, start: number, span: number): [number, number] {
+  hist.fill(0);
+  const a = Math.max(0, Math.floor(start * row.length));
+  const b = Math.min(row.length, a + Math.round(span * row.length));
+  for (let i = a; i < b; i++) hist[row[i]]++;
+  const n = b - a;
+  let acc = 0;
+  let floor = 0;
+  let peak = 255;
+  for (let v = 0; v < 256; v++) {
+    acc += hist[v];
+    if (acc < n * 0.2) floor = v;
+    if (acc >= n * 0.995) {
+      peak = v;
+      break;
+    }
+  }
+  return [floor, peak];
+}
+
+/** Zoom manteniendo fijo el punto bajo el cursor (`frac` = posición 0..1 en pantalla). */
+function zoomAt(factor: number, frac: number) {
+  const s = useApp.getState();
+  if (!s.rx) return;
+  const next = Math.max(1, Math.min(maxZoom(s.rx.fft_size), s.zoom * factor));
+  if (next === s.zoom) return;
+  const v = viewRange(s.rx.sample_rate, s.zoom, s.viewCenter);
+  const anchor = v.lo + frac * v.span;
+  const span = s.rx.sample_rate / next;
+  const center = anchor - (frac - 0.5) * span;
+  s.set({ zoom: next, viewCenter: viewRange(s.rx.sample_rate, next, center).center });
+}
+
+/** Zoom centrado en la frecuencia sintonizada (botones + y −). */
+function zoomAround(factor: number) {
+  const s = useApp.getState();
+  if (!s.rx) return;
+  const next = Math.max(1, Math.min(maxZoom(s.rx.fft_size), s.zoom * factor));
+  s.set({ zoom: next, viewCenter: viewRange(s.rx.sample_rate, next, s.tunedOffset).center });
+}
+
+/** Dibuja el espectro de la última fila: máximo por píxel y una línea de picos que decae. */
+function drawSpectrum(
+  c: HTMLCanvasElement,
+  full: Uint8Array,
+  peak: Float32Array | null,
+  palette: Uint8Array,
+  viewStart: number,
+  viewSpan: number,
+) {
+  const first = Math.max(0, Math.floor(viewStart * full.length));
+  const row = full.subarray(first, Math.min(full.length, first + Math.max(1, Math.round(viewSpan * full.length))));
+  const dpr = window.devicePixelRatio || 1;
+  const w = Math.round(c.clientWidth * dpr);
+  const h = Math.round(c.clientHeight * dpr);
+  if (c.width !== w || c.height !== h) {
+    c.width = w;
+    c.height = h;
+  }
+  if (!peak || peak.length !== w) peak = new Float32Array(w);
+  const ctx = c.getContext('2d')!;
+  ctx.clearRect(0, 0, w, h);
+
+  ctx.strokeStyle = 'rgba(148,163,184,0.12)';
+  ctx.lineWidth = 1;
+  for (let i = 1; i < 4; i++) {
+    const y = Math.round((h * i) / 4) + 0.5;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(w, y);
+    ctx.stroke();
+  }
+
+  const binsPerPx = row.length / w;
+  const grad = ctx.createLinearGradient(0, 0, 0, h);
+  grad.addColorStop(0, paletteCss(palette, 230));
+  grad.addColorStop(1, paletteCss(palette, 60));
+  ctx.beginPath();
+  ctx.moveTo(0, h);
+  for (let x = 0; x < w; x++) {
+    const a = Math.floor(x * binsPerPx);
+    const b = Math.max(a + 1, Math.floor((x + 1) * binsPerPx));
+    let m = 0;
+    for (let i = a; i < b && i < row.length; i++) m = Math.max(m, row[i]);
+    peak[x] = Math.max(m, peak[x] - 0.6);
+    ctx.lineTo(x, h - (m / 255) * h);
+  }
+  ctx.lineTo(w, h);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(56,189,248,0.10)';
+  ctx.fill();
+  ctx.strokeStyle = grad;
+  ctx.lineWidth = dpr;
+  ctx.stroke();
+
+  ctx.beginPath();
+  for (let x = 0; x < w; x++) ctx.lineTo(x, h - (peak[x] / 255) * h);
+  ctx.strokeStyle = 'rgba(250,204,21,0.35)';
+  ctx.stroke();
+  return peak;
+}

@@ -1,0 +1,30 @@
+[package]
+name = "rsdr-server"
+description = "Servidor HTTP/WebSocket de RustySDR"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+axum.workspace = true
+futures-util.workspace = true
+getrandom.workspace = true
+hex.workspace = true
+mime_guess.workspace = true
+num-complex.workspace = true
+pbkdf2.workspace = true
+rsdr-core.workspace = true
+rsdr-device.workspace = true
+rsdr-dsp.workspace = true
+rust-embed.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tempfile = "3"

@@ -1,0 +1,172 @@
+// Tipos del protocolo v2. Espejo de crates/rsdr-core/src/protocol.rs.
+
+export const PROTOCOL_VERSION = 2;
+
+export type AnalogMode = 'am' | 'sam' | 'nfm' | 'wfm' | 'usb' | 'lsb' | 'cw';
+export type DigitalMode = 'ft8' | 'ft4' | 'wspr' | 'packet' | 'ais';
+export type ModeName = AnalogMode | DigitalMode;
+
+export type ClientMessage =
+  | { type: 'hello'; protocol: number; client: string; lang?: string }
+  | { type: 'set_lang'; lang: string }
+  | { type: 'select_profile'; receiver: string; profile: number }
+  | { type: 'tune'; offset_hz: number; mode: ModeName; low_cut?: number; high_cut?: number }
+  | { type: 'set_squelch'; db: number | null }
+  | { type: 'audio'; enabled: boolean }
+  | { type: 'ping'; t: number };
+
+export interface ProfileInfo {
+  name: string;
+  center_hz: number;
+  sample_rate: number;
+  mode: string;
+  tuning_step?: number;
+}
+
+export interface ReceiverInfo {
+  id: string;
+  name: string;
+  profiles: ProfileInfo[];
+}
+
+export interface ModeInfo {
+  name: ModeName;
+  low_cut: number;
+  high_cut: number;
+  /** Los digitales se decodifican sobre un modo analógico (`underlying`). */
+  kind: 'analog' | 'digital';
+  underlying?: AnalogMode;
+}
+
+/** Un mensaje decodificado (FT8, FT4, WSPR). */
+export interface Decoded {
+  mode: DigitalMode;
+  /** Inicio del ciclo, ms desde 1970 (UTC). */
+  time: number;
+  db?: number;
+  dt?: number;
+  /** Frecuencia absoluta en Hz. */
+  freq: number;
+  /** El mensaje (en APRS, el paquete en formato TNC2). */
+  msg: string;
+  callsign?: string;
+  locator?: string;
+  callee?: string;
+  lat?: number;
+  lon?: number;
+  /** Símbolo APRS: tabla y código. */
+  symbol?: string;
+  aprs?: AprsInfo;
+  ais?: AisInfo;
+}
+
+/** Qué emite: barco clase A o B, estación base, ayuda a la navegación, emergencia, aeronave SAR. */
+export type AisKind = 'vessel' | 'class_b' | 'base' | 'aton' | 'sart' | 'sar_aircraft' | 'unknown';
+
+export interface AisInfo {
+  channel: 'A' | 'B';
+  msg_type: number;
+  mmsi: number;
+  kind: AisKind;
+  name: string | null;
+  callsign: string | null;
+  /** Tipo de barco (código AIS 20-99). */
+  ship_type: number | null;
+  /** Estado de navegación (código AIS 0-14). */
+  status: number | null;
+  speed_kn: number | null;
+  course: number | null;
+  heading: number | null;
+  destination: string | null;
+}
+
+export interface AprsInfo {
+  source: string;
+  kind: 'position' | 'object' | 'item' | 'status' | 'message' | 'bulletin' | 'weather' | 'telemetry' | 'other';
+  comment: string;
+  speed_kmh: number | null;
+  course: number | null;
+  altitude_m: number | null;
+  path: string[];
+  weather: {
+    temp_c: number | null;
+    humidity: number | null;
+    wind_kmh: number | null;
+    wind_dir: number | null;
+    gust_kmh: number | null;
+    pressure_hpa: number | null;
+    rain_1h_mm: number | null;
+  } | null;
+}
+
+/** Estación con locator, para el mapa. */
+export interface Spot {
+  callsign: string;
+  locator: string;
+  lat: number;
+  lon: number;
+  mode: DigitalMode;
+  band: string | null;
+  freq: number;
+  db?: number;
+  msg: string;
+  symbol?: string;
+  comment?: string;
+  /** Nombre del barco (AIS: `callsign` es el MMSI). */
+  name?: string;
+  course?: number;
+  speed_kmh?: number;
+  /** Barcos: datos para describirlo en el idioma de la interfaz. */
+  ais?: { kind?: AisKind; ship_type?: number | null; status?: number | null; destination?: string | null };
+  time: number;
+  receiver: string;
+}
+
+export interface ReceiverState {
+  receiver: string;
+  profile: number;
+  center_hz: number;
+  sample_rate: number;
+  fft_size: number;
+  fft_fps: number;
+  db_min: number;
+  db_max: number;
+  waterfall_auto: boolean;
+  device: string;
+  notice: string | null;
+}
+
+export interface DemodState {
+  mode: ModeName;
+  offset_hz: number;
+  low_cut: number;
+  high_cut: number;
+  squelch_db: number | null;
+}
+
+export type ServerMessage =
+  | {
+      type: 'welcome';
+      protocol: number;
+      server: string;
+      version: string;
+      name: string;
+      receivers: ReceiverInfo[];
+      modes: ModeInfo[];
+    }
+  | ({ type: 'receiver_state' } & ReceiverState)
+  | ({ type: 'demod_state' } & DemodState)
+  | { type: 'audio_format'; codec: 'adpcm' | 'pcm16'; sample_rate: number }
+  | { type: 'smeter'; db: number }
+  | { type: 'pong'; t: number }
+  | { type: 'error'; message: string }
+  | ({ type: 'decoded' } & Decoded)
+  | { type: 'decoder_status'; mode: DigitalMode | null; problem: string | null };
+
+export const FRAME_HEADER_LEN = 8;
+export const FrameKind = {
+  Waterfall: 0x01,
+  Audio: 0x02,
+  SecondaryWaterfall: 0x03,
+} as const;
+export const AudioFlags = { Pcm16: 0, Adpcm: 1 } as const;

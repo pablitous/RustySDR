@@ -1,0 +1,139 @@
+# RustySDR
+
+Receptor SDR web escrito en Rust, inspirado en [OpenWebRX+](https://github.com/0xAF/openwebrxplus).
+La misma aplicación funciona como **servidor web en Docker** y como **app de escritorio** en Windows, macOS y Linux.
+
+> Estado: **Fase 2**. Receptor RTL-SDR (V4 incluido) o simulado, cascada en vivo, AM / SAM / NFM / WFM / USB / LSB / CW
+> con audio, squelch y S-meter, configuración web, y decodificación de **FT8, FT4, WSPR, APRS y AIS** con mapa de estaciones.
+> Arquitectura completa: [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md).
+
+## Estructura
+
+| Carpeta | Contenido |
+| --- | --- |
+| `crates/rsdr-core` | Configuración (`config.toml`), frecuencias legibles y protocolo v2 |
+| `crates/rsdr-dsp` | FFT de la cascada, filtros, demoduladores, AGC y códec ADPCM |
+| `crates/rsdr-device` | Drivers: RTL-SDR por USB (Rust puro), rtl_tcp y simulado |
+| `crates/rsdr-server` | Servidor HTTP/WebSocket con la web embebida y compatibilidad con OpenWebRX+ en `/ws/` |
+| `apps/rustysdr` | Binario del servidor |
+| `apps/desktop` | App de escritorio con Tauri 2 |
+| `web/` | Interfaz web en React + TypeScript + Vite (cascada en WebGL2) |
+| `docker/` | Dockerfile |
+
+## Requisitos para desarrollar
+
+- [Rust](https://rustup.rs) estable (1.88 o más nuevo).
+- [Node.js](https://nodejs.org) 22.
+- Para la app de escritorio, los requisitos de Tauri de tu sistema: <https://v2.tauri.app/start/prerequisites/>
+  (en Windows: Microsoft C++ Build Tools y WebView2, que ya viene con Windows 10/11).
+
+## Probarlo
+
+```bash
+# 1. Compilar la web (queda embebida en el binario)
+cd web
+npm install
+npm run build
+cd ..
+
+# 2. Servidor: abrir http://localhost:8073
+cargo run -p rustysdr
+
+# 3. App de escritorio (misma interfaz en una ventana propia)
+cd apps/desktop
+npx @tauri-apps/cli@2 dev
+```
+
+Para trabajar en la interfaz con recarga instantánea: dejar `cargo run -p rustysdr` corriendo y, en otra terminal, `cd web && npm run dev`
+(abre http://localhost:5173 y redirige la API al servidor).
+
+## Usar tu RTL-SDR
+
+RustySDR habla directo con el RTL-SDR por USB (no necesita librtlsdr ni SoapySDR) y reconoce el RTL-SDR Blog V4,
+incluido su upconverter para HF. Con `device = "auto"` usa el primero que encuentre.
+
+- **Windows:** instalá el driver WinUSB con [Zadig](https://zadig.akeo.ie): Options → List All Devices,
+  elegí "Bulk-In, Interface (Interface 0)", driver WinUSB, "Replace Driver". Se hace una sola vez.
+- **Linux:** bloqueá el driver de TV del kernel (`echo "blacklist dvb_usb_rtl28xxu" | sudo tee /etc/modprobe.d/rtlsdr.conf`)
+  y dale permisos USB a tu usuario (regla udev, ver `compose.yaml`).
+- **macOS:** funciona sin instalar nada.
+
+Si el RTL-SDR está en otra máquina, compartilo con `rtl_tcp` y usá `device = "rtl_tcp:IP:1234"`.
+
+## Configuración desde la web
+
+Botón **⚙ Configuración** arriba a la derecha (o `http://localhost:8073/settings`). Ahí se elige el hardware
+(RTL-SDR por USB, rtl_tcp o simulado), la ganancia (automática/AGC o fija), la corrección en ppm, el bias-T,
+y los perfiles de cada receptor (2 m, 40 m, FM…): frecuencia central, ancho de banda, modo inicial,
+frecuencia inicial y paso de sintonía. **Guardar y aplicar** reescribe `config.toml` y reinicia los receptores
+sin cortar el servidor; solo la dirección, el puerto y la compatibilidad con OpenWebRX piden reiniciar.
+
+La configuración está protegida con usuario y contraseña (`users.json`, junto a `config.toml`; mismo formato
+que OpenWebRX+, así que se puede copiar el de una instalación existente). El primer usuario se crea:
+
+- entrando a la pantalla de configuración **desde la misma computadora** (`http://127.0.0.1:8073/settings`), o
+- por consola: `rustysdr user add admin` (en Docker: `docker compose exec rustysdr rustysdr user add admin`).
+
+Otros comandos: `rustysdr user list`, `rustysdr user passwd <nombre>`, `rustysdr user remove <nombre>`.
+
+## Idiomas
+
+La interfaz está en castellano e inglés. Cada visitante elige el idioma con el selector de la barra superior
+(también en el mapa y en la configuración) y queda guardado en su navegador. Quien entra por primera vez ve el
+**idioma predeterminado** de Configuración → General (`language = "es"` o `"en"` en `[server]`); si no hay uno,
+el de su navegador. Los avisos y errores del servidor llegan en el idioma elegido; los registros (logs) quedan
+en castellano.
+
+Para sumar un idioma: copiar `web/src/i18n/en.ts`, traducirlo y agregarlo en `web/src/i18n/index.ts`
+(TypeScript avisa si falta algún texto), y agregar la variante en `crates/rsdr-core/src/i18n.rs`.
+
+## FT8, FT4, WSPR, APRS, AIS y mapa
+
+Elegí **FT8**, **FT4** o **WSPR** en los modos digitales (o un perfil como «FT8 20 m»): el audio USB de cada ciclo
+UTC (15 s, 7,5 s o 2 min) se decodifica con los programas de [WSJT-X](https://wsjt.sourceforge.io/wsjtx.html)
+(`jt9` y `wsprd`), igual que en OpenWebRX. Los mensajes aparecen en un panel junto a la cascada, y las estaciones
+con locator se ubican en el **🗺 Mapa** (`/map`), con filtros por modo, banda y período.
+
+- **Docker:** la imagen ya trae `jt9` y `wsprd`.
+- **Windows, macOS, Linux:** instalá WSJT-X; RustySDR lo busca en el PATH y en las carpetas habituales
+  (`C:\WSJT\wsjtx\bin`, `/Applications/wsjtx.app`, `/usr/bin`). Si está en otro lado, indicá la carpeta en
+  Configuración → General. Ahí también se ve si los encontró.
+- Las estaciones del mapa se guardan 24 h (configurable) en `spots.jsonl`, junto a `config.toml`.
+- Se decodifica mientras haya alguien en ese modo, aunque no tenga el audio prendido.
+
+**APRS** (modo «APRS», sobre NFM; perfil «APRS 2 m» en 144,930 MHz) se decodifica dentro de RustySDR, sin
+programas externos: demodulador AFSK 1200 baudios, tramas AX.25 y paquetes APRS (posiciones normales,
+comprimidas y Mic-E, objetos, ítems, estado, mensajes y clima). Las estaciones aparecen en el mapa en su
+posición exacta, con el dibujo de su símbolo (auto, casa, repetidora, estación meteorológica…).
+
+**AIS** (modo «AIS»; perfil «AIS (barcos)» centrado en 162 MHz) también se decodifica en Rust: los dos canales
+(161,975 y 162,025 MHz) a la vez, directo del IQ del receptor, sin importar dónde estés sintonizado dentro del
+perfil. Se interpretan posiciones de clase A y B, datos del barco (nombre, indicativo, tipo, destino), estaciones
+base y boyas. En el mapa cada barco es una flecha que apunta a su rumbo. Cada mensaje se muestra también como
+sentencia NMEA `!AIVDM`.
+
+El panel de mensajes de los modos digitales se oculta y se vuelve a abrir con la pestaña de su borde izquierdo
+(la decodificación sigue aunque esté cerrado).
+
+## Docker
+
+```bash
+docker compose up -d --build
+# abrir http://localhost:8073
+```
+
+La configuración vive en `./data/config.toml` (ver [config.example.toml](config.example.toml)).
+Cualquier valor se puede pisar con variables de entorno: `RSDR_SERVER__PORT=8080`, `RSDR_SERVER__NAME="Mi receptor"`.
+
+## Tests
+
+```bash
+cargo test
+cargo clippy --workspace
+cargo run --release -p rsdr-dsp --example bench   # CPU por oyente y por modo
+cd web && npm run typecheck
+```
+
+## Licencia
+
+AGPL-3.0-or-later, igual que OpenWebRX+.

@@ -1,0 +1,268 @@
+//! Protocolo v2 de RustySDR sobre WebSocket (`/api/v2/ws`).
+//!
+//! - Mensajes de texto: JSON con un campo `type` (ver [`ClientMessage`] y [`ServerMessage`]).
+//! - Mensajes binarios: cabecera de 8 bytes ([`FrameHeader`]) seguida del contenido.
+
+use serde::{Deserialize, Serialize};
+
+/// Versión del protocolo; el cliente la envía en `hello`.
+pub const PROTOCOL_VERSION: u32 = 2;
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum ClientMessage {
+    Hello {
+        protocol: u32,
+        client: String,
+        /// Idioma de los mensajes del servidor (`es`, `en`); sin él, castellano.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        lang: Option<String>,
+    },
+    /// Cambiar el idioma de los mensajes del servidor.
+    SetLang {
+        lang: String,
+    },
+    /// Elegir receptor y perfil (índice dentro del receptor).
+    SelectProfile {
+        receiver: String,
+        profile: usize,
+    },
+    /// Sintonizar dentro de la banda visible.
+    /// Sintonizar dentro de la banda visible. Sin `low_cut`/`high_cut` se usa el filtro por defecto del modo.
+    Tune {
+        offset_hz: i64,
+        mode: String,
+        #[serde(default)]
+        low_cut: Option<i32>,
+        #[serde(default)]
+        high_cut: Option<i32>,
+    },
+    /// Nivel de squelch en dBFS; `null` lo abre.
+    SetSquelch {
+        db: Option<f32>,
+    },
+    /// Encender o apagar el audio (y la demodulación) de este oyente.
+    Audio {
+        enabled: bool,
+    },
+    Ping {
+        t: f64,
+    },
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum ServerMessage {
+    Welcome {
+        protocol: u32,
+        server: String,
+        version: String,
+        name: String,
+        receivers: Vec<ReceiverInfo>,
+        modes: Vec<ModeInfo>,
+    },
+    /// Estado del receptor elegido; llega tras `hello` y tras cada cambio de perfil.
+    ReceiverState {
+        receiver: String,
+        profile: usize,
+        center_hz: u64,
+        sample_rate: u64,
+        fft_size: usize,
+        fft_fps: u32,
+        /// Rango en dB al que se cuantiza la cascada (0 = `db_min`, 255 = `db_max`).
+        db_min: f32,
+        db_max: f32,
+        /// El perfil pide ajustar el contraste de la cascada automáticamente.
+        #[serde(default)]
+        waterfall_auto: bool,
+        /// Nombre del dispositivo real (por ejemplo "RTL-SDR Blog V4").
+        device: String,
+        /// Aviso para mostrar al usuario (por ejemplo, que no se encontró el RTL-SDR).
+        notice: Option<String>,
+    },
+    /// Demodulación vigente del oyente.
+    DemodState {
+        mode: String,
+        offset_hz: i64,
+        low_cut: i32,
+        high_cut: i32,
+        squelch_db: Option<f32>,
+    },
+    /// Formato de los frames de audio que siguen. `codec`: `adpcm` o `pcm16`.
+    AudioFormat {
+        codec: String,
+        sample_rate: u32,
+    },
+    /// Nivel de la señal sintonizada, en dBFS.
+    Smeter {
+        db: f32,
+    },
+    Pong {
+        t: f64,
+    },
+    Error {
+        message: String,
+    },
+    /// Mensaje decodificado en el modo digital del oyente.
+    Decoded(Decoded),
+    /// Estado del decodificador: `None` si anda, o por qué no puede decodificar.
+    DecoderStatus {
+        mode: Option<String>,
+        problem: Option<String>,
+    },
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct ReceiverInfo {
+    pub id: String,
+    pub name: String,
+    pub profiles: Vec<ProfileInfo>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct ProfileInfo {
+    pub name: String,
+    pub center_hz: u64,
+    pub sample_rate: u64,
+    pub mode: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tuning_step: Option<u32>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct ModeInfo {
+    pub name: String,
+    pub low_cut: i32,
+    pub high_cut: i32,
+    /// `analog` o `digital` (los digitales se decodifican sobre un modo analógico de base).
+    #[serde(default = "analog")]
+    pub kind: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub underlying: Option<String>,
+}
+
+fn analog() -> String {
+    "analog".into()
+}
+
+/// Un mensaje decodificado (FT8, FT4, WSPR, APRS…).
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+pub struct Decoded {
+    pub mode: String,
+    /// Inicio del ciclo (o momento de recepción), en milisegundos desde 1970 (UTC).
+    pub time: i64,
+    /// Relación señal/ruido y desfase de tiempo (FT8, FT4, WSPR).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub db: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dt: Option<f32>,
+    /// Frecuencia absoluta en Hz.
+    pub freq: u64,
+    pub msg: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub callsign: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub locator: Option<String>,
+    /// A quién llama (en un QSO) o destinatario de un mensaje APRS.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub callee: Option<String>,
+    /// Posición exacta (APRS).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lat: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lon: Option<f64>,
+    /// Símbolo APRS: tabla y código (`/>` = auto).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub symbol: Option<String>,
+    /// Detalle del paquete APRS (tipo, comentario, velocidad, clima…).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aprs: Option<serde_json::Value>,
+    /// Detalle del mensaje AIS (nombre del barco, tipo, velocidad, rumbo…).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ais: Option<serde_json::Value>,
+}
+
+/// Valores del byte `flags` en los frames de audio.
+pub mod audio_flags {
+    pub const PCM16: u8 = 0;
+    pub const ADPCM: u8 = 1;
+}
+
+/// Tipo de frame binario (primer byte).
+#[repr(u8)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FrameKind {
+    /// Fila de cascada: `u8` por bin.
+    Waterfall = 0x01,
+    /// Audio; el códec va en `flags` (ver [`audio_flags`]).
+    Audio = 0x02,
+    SecondaryWaterfall = 0x03,
+}
+
+/// Cabecera de 8 bytes: tipo, flags, secuencia (u16 LE), marca de tiempo en ms (u32 LE).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FrameHeader {
+    pub kind: FrameKind,
+    pub flags: u8,
+    pub seq: u16,
+    pub timestamp_ms: u32,
+}
+
+impl FrameHeader {
+    pub const LEN: usize = 8;
+
+    pub fn encode(&self, payload: &[u8]) -> Vec<u8> {
+        let mut out = Vec::with_capacity(Self::LEN + payload.len());
+        out.push(self.kind as u8);
+        out.push(self.flags);
+        out.extend_from_slice(&self.seq.to_le_bytes());
+        out.extend_from_slice(&self.timestamp_ms.to_le_bytes());
+        out.extend_from_slice(payload);
+        out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn client_message_json() {
+        let m: ClientMessage =
+            serde_json::from_str(r#"{"type":"select_profile","receiver":"rtl","profile":1}"#)
+                .unwrap();
+        assert_eq!(
+            m,
+            ClientMessage::SelectProfile {
+                receiver: "rtl".into(),
+                profile: 1
+            }
+        );
+    }
+
+    #[test]
+    fn tune_without_cuts() {
+        let m: ClientMessage =
+            serde_json::from_str(r#"{"type":"tune","offset_hz":-1500,"mode":"usb"}"#).unwrap();
+        assert_eq!(
+            m,
+            ClientMessage::Tune {
+                offset_hz: -1500,
+                mode: "usb".into(),
+                low_cut: None,
+                high_cut: None
+            }
+        );
+    }
+
+    #[test]
+    fn header_layout() {
+        let h = FrameHeader {
+            kind: FrameKind::Waterfall,
+            flags: 0,
+            seq: 0x0102,
+            timestamp_ms: 7,
+        };
+        assert_eq!(h.encode(&[9]), vec![1, 0, 2, 1, 7, 0, 0, 0, 9]);
+    }
+}

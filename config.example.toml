@@ -1,0 +1,54 @@
+# Configuración de RustySDR. Todo es opcional: sin este archivo arranca un receptor simulado.
+# Cualquier valor se puede pisar con variables de entorno, por ejemplo:
+#   RSDR_SERVER__PORT=8080
+
+[server]
+port = 8073
+name = "Mi receptor"
+location = { lat = -34.6, lon = -58.4 }
+# fft_size = 4096       # puntos de la cascada
+# fft_fps = 25          # filas por segundo
+# legacy_protocol = true  # compatibilidad con clientes de OpenWebRX+ en /ws/
+# language = "es"        # idioma para quien entra por primera vez ("es" o "en"); sin valor, el del navegador
+
+# Modos digitales y mapa. FT8, FT4 y WSPR usan los programas de WSJT-X (jt9 y wsprd):
+# la imagen de Docker los trae; en una PC, instalá WSJT-X y RustySDR los encuentra solo.
+# [decoders]
+# wsjt_path = 'C:\WSJT\wsjtx'  # solo si WSJT-X está en otra carpeta
+# decoding_depth = 3              # 1 rápida, 3 encuentra más señales débiles
+# map_hours = 24                  # horas que queda cada estación en el mapa (spots.jsonl)
+
+[[receiver]]
+id = "rtl"
+name = "RTL-SDR V4"
+# auto       = el primer RTL-SDR conectado; si no hay ninguno, un receptor simulado
+# rtlsdr     = el primer RTL-SDR (rtlsdr:1 = el segundo, rtlsdr:00000001 = por número de serie)
+# rtl_tcp:192.168.1.50:1234 = un RTL-SDR compartido con rtl_tcp en otra máquina
+# simulated  = señales de prueba, sin hardware
+device = "auto"
+# gain = 30.0             # dB; sin esta línea la ganancia es automática
+# ppm = 0                 # corrección del cristal
+# bias_tee = false        # alimentar un LNA o antena activa por el coaxial
+
+  [[receiver.profile]]
+  name = "FM comercial"
+  center = "98.0 MHz"
+  sample_rate = "2.4 MHz"
+  mode = "wfm"
+
+  [[receiver.profile]]
+  name = "2 m"
+  center = "145.0 MHz"
+  mode = "nfm"
+
+  [[receiver.profile]]
+  name = "Banda aérea"
+  center = "123.0 MHz"
+  mode = "am"
+
+  # El V4 recibe HF directo (upconverter incluido): por ejemplo 40 m.
+  [[receiver.profile]]
+  name = "40 m"
+  center = "7.1 MHz"
+  sample_rate = "1.024 MHz"
+  mode = "lsb"

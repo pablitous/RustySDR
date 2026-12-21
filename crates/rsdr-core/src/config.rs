@@ -1,0 +1,695 @@
+//! Configuración de rsdr: un `config.toml` con valores por defecto sensatos,
+//! que las variables de entorno `RSDR_*` pueden pisar (útil en Docker).
+
+use crate::i18n::{Lang, Text};
+use crate::{Hz, text};
+use figment::Figment;
+use figment::providers::{Env, Format, Serialized, Toml};
+use serde::{Deserialize, Serialize};
+use std::path::Path;
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Config {
+    pub server: ServerConfig,
+    /// Receptores; en el TOML cada uno es una tabla `[[receiver]]`.
+    #[serde(rename = "receiver")]
+    pub receivers: Vec<ReceiverConfig>,
+    /// Decodificadores de modos digitales y mapa.
+    pub decoders: DecodersConfig,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct DecodersConfig {
+    /// Carpeta donde están `jt9` y `wsprd` (WSJT-X). Vacío = buscar en el PATH y en las
+    /// carpetas habituales de instalación de WSJT-X.
+    pub wsjt_path: Option<String>,
+    /// Profundidad de decodificación de WSJT-X (1 = rápida, 3 = la que más decodifica).
+    pub decoding_depth: u8,
+    /// Horas que el mapa recuerda las estaciones.
+    pub map_hours: u32,
+}
+
+impl Default for DecodersConfig {
+    fn default() -> Self {
+        Self {
+            wsjt_path: None,
+            decoding_depth: 3,
+            map_hours: 24,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct ServerConfig {
+    /// Dirección de escucha. En escritorio se usa 127.0.0.1.
+    pub bind: String,
+    pub port: u16,
+    /// Nombre público del receptor.
+    pub name: String,
+    pub location: Option<Location>,
+    /// Puntos de la FFT de la cascada (potencia de dos).
+    pub fft_size: usize,
+    /// Filas de cascada por segundo.
+    pub fft_fps: u32,
+    /// Mantener el protocolo WebSocket de OpenWebRX+ en `/ws/`.
+    pub legacy_protocol: bool,
+    /// Idioma de la interfaz para quien entra por primera vez (`es`, `en`); sin valor, el del
+    /// navegador. Cada visitante lo puede cambiar.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub language: Option<Lang>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Location {
+    pub lat: f64,
+    pub lon: f64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct ReceiverConfig {
+    pub id: String,
+    #[serde(default)]
+    pub name: Option<String>,
+    /// Un receptor deshabilitado queda en la configuración pero no se abre.
+    #[serde(default = "yes")]
+    pub enabled: bool,
+    /// `auto`, `simulated`, `rtlsdr`, `soapy:<args>`, `rtl_tcp:<host:port>`.
+    #[serde(default = "default_device")]
+    pub device: String,
+    /// Ganancia en dB; sin valor = automática.
+    #[serde(default)]
+    pub gain: Option<f32>,
+    /// Corrección del oscilador en partes por millón.
+    #[serde(default)]
+    pub ppm: i32,
+    /// Alimentar el LNA o la antena activa por el coaxial (RTL-SDR Blog V3/V4).
+    #[serde(default)]
+    pub bias_tee: bool,
+    #[serde(default, rename = "profile")]
+    pub profiles: Vec<Profile>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Profile {
+    pub name: String,
+    pub center: Hz,
+    #[serde(default = "default_sample_rate")]
+    pub sample_rate: Hz,
+    /// Modo inicial al elegir el perfil.
+    #[serde(default = "default_mode")]
+    pub mode: String,
+    /// Frecuencia que se sintoniza al elegir el perfil (por defecto, el centro).
+    #[serde(default)]
+    pub start_freq: Option<Hz>,
+    /// Paso de sintonía en Hz (por defecto depende del modo).
+    #[serde(default)]
+    pub tuning_step: Option<u32>,
+    /// Ganancia propia del perfil (`"auto"` o dB); sin valor, la del receptor.
+    #[serde(default)]
+    pub gain: Option<Gain>,
+    /// Niveles de la cascada en dBFS (sin valor: -105 y -15).
+    #[serde(default)]
+    pub waterfall_min: Option<f32>,
+    #[serde(default)]
+    pub waterfall_max: Option<f32>,
+    /// Ajustar el contraste de la cascada solo al abrir el perfil.
+    #[serde(default)]
+    pub waterfall_auto: bool,
+    /// Squelch al elegir el perfil, en dBFS (sin valor: abierto).
+    #[serde(default)]
+    pub squelch: Option<f32>,
+}
+
+/// Ganancia de un perfil: automática (AGC del sintonizador) o fija en dB.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Gain {
+    Auto,
+    Db(f32),
+}
+
+impl Gain {
+    /// En dB; `None` = automática.
+    pub fn db(self) -> Option<f32> {
+        match self {
+            Gain::Auto => None,
+            Gain::Db(d) => Some(d),
+        }
+    }
+}
+
+impl Serialize for Gain {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Gain::Auto => s.serialize_str("auto"),
+            Gain::Db(d) => s.serialize_f32(*d),
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for Gain {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        enum Raw {
+            Num(f64),
+            Text(String),
+        }
+        match Raw::deserialize(d)? {
+            Raw::Num(n) => Ok(Gain::Db(n as f32)),
+            Raw::Text(t) if t.eq_ignore_ascii_case("auto") => Ok(Gain::Auto),
+            Raw::Text(t) => Err(serde::de::Error::custom(format!(
+                "ganancia inválida: {t:?} (usá \"auto\" o un número en dB)"
+            ))),
+        }
+    }
+}
+
+/// Niveles por defecto de la cascada (dBFS).
+pub const WATERFALL_MIN: f32 = -105.0;
+pub const WATERFALL_MAX: f32 = -15.0;
+
+impl Profile {
+    /// Ganancia efectiva: la del perfil o, si no tiene, la del receptor.
+    pub fn effective_gain(&self, receiver: &ReceiverConfig) -> Option<f32> {
+        match self.gain {
+            Some(g) => g.db(),
+            None => receiver.gain,
+        }
+    }
+
+    pub fn waterfall_levels(&self) -> (f32, f32) {
+        (
+            self.waterfall_min.unwrap_or(WATERFALL_MIN),
+            self.waterfall_max.unwrap_or(WATERFALL_MAX),
+        )
+    }
+}
+
+fn yes() -> bool {
+    true
+}
+fn default_device() -> String {
+    "auto".into()
+}
+fn default_sample_rate() -> Hz {
+    Hz(2_400_000)
+}
+fn default_mode() -> String {
+    "nfm".into()
+}
+
+impl Default for ServerConfig {
+    fn default() -> Self {
+        Self {
+            bind: "0.0.0.0".into(),
+            port: 8073,
+            name: "Receptor RustySDR".into(),
+            location: None,
+            fft_size: 4096,
+            fft_fps: 25,
+            legacy_protocol: true,
+            language: None,
+        }
+    }
+}
+
+/// Perfiles por defecto: bandas de radioaficionados de la Región 2 (América), radiodifusión,
+/// aviación y servicios con modos digitales. Pensados para un RTL-SDR (V4 incluido, que recibe HF
+/// directo). FT8, FT4, WSPR (con WSJT-X), APRS y AIS se decodifican.
+pub fn default_profiles() -> Vec<Profile> {
+    default_profiles_in(Lang::Es)
+}
+
+/// Los perfiles por defecto con los nombres en `lang` (las bandas en metros no cambian).
+pub fn default_profiles_in(lang: Lang) -> Vec<Profile> {
+    let mut list = spanish_profiles();
+    if lang == Lang::En {
+        for p in &mut list {
+            let en = match p.name.as_str() {
+                "FM comercial" => "FM broadcast",
+                "Onda media (AM)" => "Medium wave (AM)",
+                "Banda aérea" => "Airband",
+                "11 m (Banda Ciudadana)" => "11 m (Citizens Band)",
+                "AIS (barcos)" => "AIS (ships)",
+                _ => continue,
+            };
+            p.name = en.into();
+        }
+    }
+    list
+}
+
+fn spanish_profiles() -> Vec<Profile> {
+    const K: u64 = 1_000;
+    const M: u64 = 1_000_000;
+    let p =
+        |name: &str, center: u64, rate: u64, mode: &str, start: Option<u64>, step: Option<u32>| {
+            Profile {
+                name: name.into(),
+                center: Hz(center),
+                sample_rate: Hz(rate),
+                mode: mode.into(),
+                start_freq: start.map(Hz),
+                tuning_step: step,
+                gain: None,
+                waterfall_min: None,
+                waterfall_max: None,
+                waterfall_auto: true,
+                squelch: None,
+            }
+        };
+    let narrow = 1_024 * K;
+    let wide = 2_400 * K;
+    vec![
+        // Radiodifusión y VHF
+        p("FM comercial", 98 * M, wide, "wfm", None, None),
+        p(
+            "Onda media (AM)",
+            1_100 * K,
+            narrow,
+            "am",
+            None,
+            Some(10_000),
+        ),
+        p("Banda aérea", 123 * M, wide, "am", None, Some(25_000)),
+        // HF: bandas de radioaficionados
+        p("80 m", 3_750 * K, narrow, "lsb", None, None),
+        p("60 m", 5_360 * K, narrow, "usb", None, None),
+        p("40 m", 7_150 * K, narrow, "lsb", None, None),
+        p("30 m", 10_125 * K, narrow, "cw", None, None),
+        p("20 m", 14_175 * K, narrow, "usb", None, None),
+        p("17 m", 18_118 * K, narrow, "usb", None, None),
+        p("15 m", 21_225 * K, narrow, "usb", None, None),
+        p("12 m", 24_940 * K, narrow, "usb", None, None),
+        p(
+            "11 m (Banda Ciudadana)",
+            27_185 * K,
+            narrow,
+            "am",
+            Some(27_185 * K),
+            Some(5_000),
+        ),
+        p("10 m", 28_500 * K, narrow, "usb", None, None),
+        // HF: modos digitales (frecuencias del plan de banda de la Región 2)
+        p("FT8 80 m", 3_750 * K, narrow, "ft8", Some(3_573 * K), None),
+        p("FT8 40 m", 7_150 * K, narrow, "ft8", Some(7_074 * K), None),
+        p(
+            "FT8 20 m",
+            14_175 * K,
+            narrow,
+            "ft8",
+            Some(14_074 * K),
+            None,
+        ),
+        p(
+            "FT8 15 m",
+            21_225 * K,
+            narrow,
+            "ft8",
+            Some(21_074 * K),
+            None,
+        ),
+        p(
+            "FT8 10 m",
+            28_500 * K,
+            narrow,
+            "ft8",
+            Some(28_074 * K),
+            None,
+        ),
+        p("FT4 40 m", 7_150 * K, narrow, "ft4", Some(7_047_500), None),
+        p(
+            "FT4 20 m",
+            14_175 * K,
+            narrow,
+            "ft4",
+            Some(14_080 * K),
+            None,
+        ),
+        p(
+            "WSPR 20 m",
+            14_175 * K,
+            narrow,
+            "wspr",
+            Some(14_095_600),
+            None,
+        ),
+        // VHF / UHF
+        p("2 m", 145 * M, wide, "nfm", None, Some(12_500)),
+        p(
+            "APRS 2 m",
+            145 * M,
+            wide,
+            "packet",
+            Some(144_930 * K),
+            Some(5_000),
+        ),
+        p(
+            "AIS (barcos)",
+            162 * M,
+            wide,
+            "ais",
+            Some(161_975 * K),
+            Some(25_000),
+        ),
+        p("70 cm", 435 * M, wide, "nfm", None, Some(12_500)),
+        p(
+            "LoRa APRS 70 cm",
+            434 * M,
+            wide,
+            "nfm",
+            Some(433_775 * K),
+            None,
+        ),
+    ]
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum ConfigError {
+    #[error("error en la configuración: {0}")]
+    Parse(#[from] Box<figment::Error>),
+    #[error("configuración inválida: {0}")]
+    Invalid(Text),
+}
+
+impl ConfigError {
+    /// El error en todos los idiomas, para mostrarlo en la interfaz.
+    pub fn text(&self) -> Text {
+        match self {
+            ConfigError::Parse(e) => Text {
+                es: format!("error en la configuración: {e}"),
+                en: format!("configuration error: {e}"),
+            },
+            ConfigError::Invalid(t) => Text {
+                es: format!("configuración inválida: {}", t.es),
+                en: format!("invalid configuration: {}", t.en),
+            },
+        }
+    }
+}
+
+impl Config {
+    /// Carga `path` si existe, aplica `RSDR_SECCION__CAMPO` y valida.
+    pub fn load(path: Option<&Path>) -> Result<Self, ConfigError> {
+        let mut fig = Figment::from(Serialized::defaults(Config::default()));
+        if let Some(p) = path {
+            fig = fig.merge(Toml::file(p));
+        }
+        fig = fig.merge(Self::env());
+        let cfg: Config = fig.extract().map_err(Box::new)?;
+        cfg.finish()
+    }
+
+    /// Variables `RSDR_SECCION__CAMPO`. Las que no tienen `__` (como `RSDR_CONFIG`
+    /// o `RSDR_LOG`) son opciones del binario, no de este archivo.
+    fn env() -> Env {
+        Env::prefixed("RSDR_")
+            .filter(|k| k.as_str().contains("__"))
+            .split("__")
+    }
+
+    /// Lee un TOML desde texto (sin variables de entorno). Útil en tests y en el asistente.
+    pub fn from_toml_str(s: &str) -> Result<Self, ConfigError> {
+        let cfg: Config = Figment::from(Serialized::defaults(Config::default()))
+            .merge(Toml::string(s))
+            .extract()
+            .map_err(Box::new)?;
+        cfg.finish()
+    }
+
+    /// Completa los valores que faltan y valida. Lo usa también la pantalla de configuración.
+    pub fn finish(mut self) -> Result<Self, ConfigError> {
+        self.apply_defaults();
+        self.validate()?;
+        Ok(self)
+    }
+
+    /// El archivo `config.toml` correspondiente a esta configuración.
+    pub fn to_toml(&self) -> String {
+        let body =
+            toml::to_string_pretty(self).expect("la configuración siempre se puede serializar");
+        format!(
+            "# Configuración de RustySDR. La pantalla de configuración de la web reescribe este archivo.\n\
+             # Ejemplo comentado: config.example.toml\n\n{body}"
+        )
+    }
+
+    /// Sin receptores configurados, arranca uno automático (el primer RTL-SDR, o uno simulado
+    /// si no hay hardware). Un receptor sin perfiles recibe los perfiles por defecto.
+    fn apply_defaults(&mut self) {
+        if self.receivers.is_empty() {
+            self.receivers.push(ReceiverConfig {
+                id: "rtl".into(),
+                name: Some("RTL-SDR".into()),
+                enabled: true,
+                device: "auto".into(),
+                gain: None,
+                ppm: 0,
+                bias_tee: false,
+                profiles: Vec::new(),
+            });
+        }
+        for r in &mut self.receivers {
+            if r.profiles.is_empty() {
+                r.profiles = default_profiles_in(self.server.language.unwrap_or_default());
+            }
+        }
+    }
+
+    fn validate(&self) -> Result<(), ConfigError> {
+        let bad = |t: Text| Err(ConfigError::Invalid(t));
+        let fft = self.server.fft_size;
+        if !(256..=65536).contains(&fft) || !fft.is_power_of_two() {
+            return bad(text!(
+                "server.fft_size = {fft}: debe ser potencia de dos entre 256 y 65536",
+                "server.fft_size = {fft}: must be a power of two between 256 and 65536"
+            ));
+        }
+        if !(1..=60).contains(&self.server.fft_fps) {
+            return bad(text!(
+                "server.fft_fps debe estar entre 1 y 60",
+                "server.fft_fps must be between 1 and 60"
+            ));
+        }
+        if self.server.name.trim().is_empty() {
+            return bad(text!(
+                "server.name no puede estar vacío",
+                "server.name cannot be empty"
+            ));
+        }
+        let mut ids = std::collections::HashSet::new();
+        for r in &self.receivers {
+            let id = &r.id;
+            if id.is_empty()
+                || !id
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+            {
+                return bad(text!(
+                    "id de receptor {id:?}: usá solo letras, números, - y _",
+                    "receiver id {id:?}: use only letters, digits, - and _"
+                ));
+            }
+            if let Some(g) = r.gain
+                && !(0.0..=60.0).contains(&g)
+            {
+                return bad(text!(
+                    "receptor {id:?}: la ganancia debe estar entre 0 y 60 dB",
+                    "receiver {id:?}: the gain must be between 0 and 60 dB"
+                ));
+            }
+            if !ids.insert(id) {
+                return bad(text!(
+                    "receptor repetido: {id:?}",
+                    "duplicate receiver: {id:?}"
+                ));
+            }
+            for p in &r.profiles {
+                let name = &p.name;
+                if name.trim().is_empty() {
+                    return bad(text!(
+                        "receptor {id:?}: hay un perfil sin nombre",
+                        "receiver {id:?}: a profile has no name"
+                    ));
+                }
+                if p.center.0 == 0 {
+                    return bad(text!(
+                        "perfil {name:?} de {id:?}: falta la frecuencia central",
+                        "profile {name:?} of {id:?}: the center frequency is missing"
+                    ));
+                }
+                if p.sample_rate.0 == 0 {
+                    return bad(text!(
+                        "perfil {name:?} de {id:?}: sample_rate no puede ser 0",
+                        "profile {name:?} of {id:?}: sample_rate cannot be 0"
+                    ));
+                }
+                if let Some(f) = p.start_freq
+                    && f.0.abs_diff(p.center.0) > p.sample_rate.0 / 2
+                {
+                    let center = p.center;
+                    let half = Hz(p.sample_rate.0 / 2);
+                    return bad(text!(
+                        "perfil {name:?} de {id:?}: la frecuencia inicial {f} queda fuera de la banda ({center} ± {half})",
+                        "profile {name:?} of {id:?}: the start frequency {f} is outside the band ({center} ± {half})"
+                    ));
+                }
+                if let Some(Gain::Db(g)) = p.gain
+                    && !(0.0..=60.0).contains(&g)
+                {
+                    return bad(text!(
+                        "perfil {name:?} de {id:?}: la ganancia debe estar entre 0 y 60 dB",
+                        "profile {name:?} of {id:?}: the gain must be between 0 and 60 dB"
+                    ));
+                }
+                let (lo, hi) = p.waterfall_levels();
+                if lo >= hi || !(-200.0..=20.0).contains(&lo) || !(-200.0..=20.0).contains(&hi) {
+                    return bad(text!(
+                        "perfil {name:?} de {id:?}: los niveles de la cascada tienen que ir de menor a mayor, entre -200 y 20 dBFS",
+                        "profile {name:?} of {id:?}: the waterfall levels must go from low to high, between -200 and 20 dBFS"
+                    ));
+                }
+                if let Some(sq) = p.squelch
+                    && !(-150.0..=0.0).contains(&sq)
+                {
+                    return bad(text!(
+                        "perfil {name:?} de {id:?}: el squelch debe estar entre -150 y 0 dBFS",
+                        "profile {name:?} of {id:?}: the squelch must be between -150 and 0 dBFS"
+                    ));
+                }
+                if p.tuning_step == Some(0) {
+                    return bad(text!(
+                        "perfil {name:?} de {id:?}: el paso de sintonía no puede ser 0",
+                        "profile {name:?} of {id:?}: the tuning step cannot be 0"
+                    ));
+                }
+            }
+        }
+        if !(1..=3).contains(&self.decoders.decoding_depth) {
+            return bad(text!(
+                "decoders.decoding_depth debe ser 1, 2 o 3",
+                "decoders.decoding_depth must be 1, 2 or 3"
+            ));
+        }
+        if !(1..=24 * 30).contains(&self.decoders.map_hours) {
+            return bad(text!(
+                "decoders.map_hours debe estar entre 1 y 720",
+                "decoders.map_hours must be between 1 and 720"
+            ));
+        }
+        if !self.receivers.iter().any(|r| r.enabled) {
+            return bad(text!(
+                "tiene que haber al menos un receptor habilitado",
+                "at least one receiver must be enabled"
+            ));
+        }
+        Ok(())
+    }
+
+    /// Los receptores habilitados, en orden.
+    pub fn enabled_receivers(&self) -> impl Iterator<Item = &ReceiverConfig> {
+        self.receivers.iter().filter(|r| r.enabled)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn empty_config_gets_demo_receiver() {
+        let c = Config::from_toml_str("").unwrap();
+        assert_eq!(c.server.port, 8073);
+        assert_eq!(c.receivers.len(), 1);
+        assert_eq!(c.receivers[0].device, "auto");
+        assert_eq!(c.receivers[0].profiles, default_profiles());
+    }
+
+    #[test]
+    fn example_config_parses() {
+        let c = Config::from_toml_str(include_str!("../../../config.example.toml")).unwrap();
+        assert_eq!(c.server.name, "Mi receptor");
+        let rtl = &c.receivers[0];
+        assert_eq!(rtl.profiles[0].center, Hz(98_000_000));
+        assert_eq!(rtl.profiles[0].mode, "wfm");
+        assert_eq!(rtl.profiles[1].sample_rate, Hz(2_400_000));
+    }
+
+    #[test]
+    fn default_profiles_are_valid() {
+        let mut c = Config::default();
+        c.receivers.push(ReceiverConfig {
+            id: "x".into(),
+            name: None,
+            enabled: true,
+            device: "simulated".into(),
+            gain: None,
+            ppm: 0,
+            bias_tee: false,
+            profiles: default_profiles(),
+        });
+        c.finish().expect("los perfiles por defecto validan");
+        let en = default_profiles_in(Lang::En);
+        assert!(en.iter().any(|p| p.name == "AIS (ships)"));
+        assert_eq!(en.len(), default_profiles().len());
+    }
+
+    #[test]
+    fn profile_gain_auto_or_db() {
+        let c = Config::from_toml_str(
+            "[[receiver]]\nid = \"a\"\ngain = 20.0\n[[receiver.profile]]\nname = \"x\"\ncenter = \"7.1 MHz\"\ngain = \"auto\"\n[[receiver.profile]]\nname = \"y\"\ncenter = \"14.1 MHz\"\ngain = 33.8\nwaterfall_min = -90\nwaterfall_max = -30\n[[receiver.profile]]\nname = \"z\"\ncenter = \"21.1 MHz\"",
+        )
+        .unwrap();
+        let r = &c.receivers[0];
+        assert_eq!(r.profiles[0].effective_gain(r), None);
+        assert_eq!(r.profiles[1].effective_gain(r), Some(33.8));
+        assert_eq!(r.profiles[2].effective_gain(r), Some(20.0));
+        assert_eq!(r.profiles[1].waterfall_levels(), (-90.0, -30.0));
+        let again = Config::from_toml_str(&c.to_toml()).unwrap();
+        assert_eq!(c, again);
+        assert!(Config::from_toml_str("[[receiver]]\nid = \"a\"\n[[receiver.profile]]\nname = \"x\"\ncenter = 1\ngain = \"max\"").is_err());
+    }
+
+    #[test]
+    fn rejects_bad_fft_size() {
+        let e = Config::from_toml_str("[server]\nfft_size = 1000").unwrap_err();
+        assert!(e.to_string().contains("fft_size"));
+    }
+
+    #[test]
+    #[allow(clippy::result_large_err)] // la firma la impone figment::Jail
+    fn env_overrides_and_ignores_binary_options() {
+        figment::Jail::expect_with(|jail| {
+            jail.set_env("RSDR_SERVER__PORT", "9000");
+            jail.set_env("RSDR_CONFIG", "/data/config.toml");
+            jail.set_env("RSDR_LOG_JSON", "true");
+            let c = Config::load(None).expect("carga");
+            assert_eq!(c.server.port, 9000);
+            Ok(())
+        });
+    }
+
+    #[test]
+    fn toml_roundtrip() {
+        let c = Config::from_toml_str(include_str!("../../../config.example.toml")).unwrap();
+        let again = Config::from_toml_str(&c.to_toml()).unwrap();
+        assert_eq!(c, again);
+    }
+
+    #[test]
+    fn rejects_bad_receiver_id() {
+        let e = Config::from_toml_str("[[receiver]]\nid = \"a|b\"").unwrap_err();
+        assert!(e.to_string().contains("id de receptor"));
+    }
+
+    #[test]
+    fn rejects_unknown_fields() {
+        assert!(Config::from_toml_str("[server]\nprot = 80").is_err());
+    }
+}

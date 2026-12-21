@@ -1,0 +1,230 @@
+//! Compatibilidad con el protocolo WebSocket de OpenWebRX+ (`/ws/`), para clientes existentes.
+//!
+//! Handshake de texto `SERVER DE CLIENT ... type=receiver`, mensajes JSON `{type, value}`
+//! y frames binarios cuyo primer byte es el tipo: 0x01 = FFT en `f32`, 0x02 = audio PCM de 16 bits
+//! a 12 kHz y 0x04 = audio "HD" a 48 kHz (WFM). Todo sin comprimir (`*_compression: none`).
+
+use crate::decode::ListenMode;
+use crate::dsp::DspOutput;
+use crate::listener::Listener;
+use crate::{AppState, ReceiverHandle};
+use axum::Json;
+use axum::extract::State;
+use axum::extract::ws::{Message, Utf8Bytes, WebSocket, WebSocketUpgrade};
+use axum::response::Response;
+use rsdr_core::VERSION;
+use rsdr_dsp::Mode;
+use serde_json::{Value, json};
+use std::sync::Arc;
+use std::time::Duration;
+use tokio::sync::broadcast::error::RecvError;
+
+pub async fn handler(ws: WebSocketUpgrade, State(state): State<Arc<AppState>>) -> Response {
+    ws.on_upgrade(move |socket| async move {
+        if let Err(e) = session(socket, state).await {
+            tracing::debug!("cliente OpenWebRX desconectado: {e:#}");
+        }
+    })
+}
+
+/// Resumen compatible con el `/status.json` de OpenWebRX, usado por listados públicos de receptores.
+pub async fn status_json(State(app): State<Arc<AppState>>) -> Json<Value> {
+    let app = app.live();
+    let s = &app.config.server;
+    let mut receiver = json!({ "name": s.name });
+    if let Some(loc) = &s.location {
+        receiver["gps"] = json!({ "lat": loc.lat, "lon": loc.lon });
+    }
+    let sdrs: Vec<Value> = app
+        .receivers
+        .iter()
+        .map(|r| {
+            json!({
+                "name": r.name,
+                "type": "RustySDR",
+                "profiles": r.profiles.iter().map(|p| json!({
+                    "name": p.name,
+                    "center_freq": p.center.0,
+                    "sample_rate": p.sample_rate.0,
+                })).collect::<Vec<_>>(),
+            })
+        })
+        .collect();
+    Json(json!({
+        "receiver": receiver,
+        "max_clients": 0,
+        "version": format!("rsdr-{VERSION}"),
+        "sdrs": sdrs,
+    }))
+}
+
+fn send_json(kind: &str, value: Value) -> Message {
+    Message::Text(Utf8Bytes::from(
+        json!({ "type": kind, "value": value }).to_string(),
+    ))
+}
+
+fn config_message(rx: &ReceiverHandle) -> Message {
+    let s = rx.state().borrow().clone();
+    let p = &rx.profiles[s.profile];
+    send_json(
+        "config",
+        json!({
+            "waterfall_levels": { "min": s.db_min, "max": s.db_max },
+            "samp_rate": s.sample_rate,
+            "center_freq": s.center_hz,
+            "start_freq": s.center_hz,
+            "start_offset_freq": 0,
+            "start_mod": p.mode,
+            "fft_size": rx.fft_size,
+            "fft_compression": "none",
+            "audio_compression": "none",
+            "sdr_id": rx.id,
+            "profile_id": s.profile.to_string(),
+            "tuning_step": 1000,
+        }),
+    )
+}
+
+async fn session(mut socket: WebSocket, app: Arc<AppState>) -> anyhow::Result<()> {
+    // Configuración vigente al conectar; si se cambia desde la web, la sesión se cierra y el cliente se reconecta.
+    let app = app.live();
+    let first = tokio::time::timeout(Duration::from_secs(10), socket.recv()).await?;
+    let Some(Ok(Message::Text(hs))) = first else {
+        anyhow::bail!("sin handshake")
+    };
+    let Some(rest) = hs.strip_prefix("SERVER DE CLIENT") else {
+        anyhow::bail!("handshake inválido")
+    };
+    if !rest.split_whitespace().any(|kv| kv == "type=receiver") {
+        // type=map y otros llegan en fases posteriores.
+        anyhow::bail!("tipo de conexión no soportado todavía: {rest}");
+    }
+    socket
+        .send(Message::Text(Utf8Bytes::from(format!(
+            "CLIENT DE SERVER server=RustySDR version={VERSION}"
+        ))))
+        .await?;
+
+    let profiles: Vec<Value> = app
+        .receivers
+        .iter()
+        .flat_map(|r| {
+            r.profiles
+                .iter()
+                .enumerate()
+                .map(move |(i, p)| json!({ "id": format!("{}|{}", r.id, i), "name": format!("{} {}", r.name, p.name) }))
+        })
+        .collect();
+    socket
+        .send(send_json("profiles", Value::Array(profiles)))
+        .await?;
+    socket
+        .send(send_json(
+            "receiver_details",
+            json!({ "receiver_name": app.config.server.name }),
+        ))
+        .await?;
+
+    let modes: Vec<Value> = Mode::ALL
+        .iter()
+        .map(|m| {
+            let (lo, hi) = m.default_passband();
+            json!({
+                "modulation": m.name(),
+                "name": m.name().to_uppercase(),
+                "type": "analog",
+                "requirements": [],
+                "squelch": true,
+                "bandpass": { "low_cut": lo, "high_cut": hi },
+            })
+        })
+        .collect();
+    socket.send(send_json("modes", Value::Array(modes))).await?;
+
+    let (mut l, mut dsp_out) = Listener::new(app.receivers[0].clone(), app.tools.clone());
+    let mut rows = l.rx.subscribe();
+    let mut state = l.rx.state();
+    state.mark_changed();
+
+    loop {
+        tokio::select! {
+            changed = state.changed() => {
+                changed?;
+                let profile = state.borrow_and_update().profile;
+                l.on_receiver_state(profile);
+                socket.send(config_message(&l.rx)).await?;
+            }
+            out = dsp_out.recv() => {
+                match out {
+                    Some(DspOutput::Audio { rate, pcm }) => {
+                        if !l.audio_enabled() {
+                            continue;
+                        }
+                        let kind = if rate == 48_000 { 0x04 } else { 0x02 };
+                        let mut msg = Vec::with_capacity(1 + pcm.len() * 2);
+                        msg.push(kind);
+                        for s in pcm {
+                            msg.extend_from_slice(&s.to_le_bytes());
+                        }
+                        socket.send(Message::Binary(msg.into())).await?;
+                    }
+                    // OpenWebRX envía el nivel en potencia lineal.
+                    Some(DspOutput::Level(db)) => socket.send(send_json("smeter", json!(10f32.powf(db / 10.0)))).await?,
+                    // El protocolo de OpenWebRX tiene su propio formato para estos mensajes: por ahora solo v2.
+                    Some(DspOutput::Decoded(_)) | None => {}
+                }
+            }
+            row = rows.recv() => {
+                let row = match row {
+                    Ok(r) => r,
+                    Err(RecvError::Lagged(_)) => continue,
+                    Err(RecvError::Closed) => return Ok(()),
+                };
+                let mut out = Vec::with_capacity(1 + row.db.len() * 4);
+                out.push(0x01);
+                for v in &row.db {
+                    out.extend_from_slice(&v.to_le_bytes());
+                }
+                socket.send(Message::Binary(out.into())).await?;
+            }
+            msg = socket.recv() => {
+                let Some(msg) = msg else { return Ok(()) };
+                let Message::Text(t) = msg? else { continue };
+                let Ok(v) = serde_json::from_str::<Value>(&t) else { continue };
+                match v["type"].as_str() {
+                    Some("selectprofile") => {
+                        let Some(id) = v["params"]["profile"].as_str() else { continue };
+                        let Some((sdr, prof)) = id.split_once('|') else { continue };
+                        let (Some(r), Ok(i)) = (app.receiver(sdr), prof.parse::<usize>()) else { continue };
+                        if r.select_profile(i) && r.id != l.rx.id {
+                            l.switch_receiver(r.clone());
+                            rows = l.rx.subscribe();
+                            state = l.rx.state();
+                            state.mark_changed();
+                        }
+                    }
+                    Some("dspcontrol") => {
+                        let p = &v["params"];
+                        let mode = p["mod"].as_str().and_then(|m| m.parse::<Mode>().ok()).map(ListenMode::analog).unwrap_or(l.mode);
+                        let offset = p["offset_freq"].as_f64().unwrap_or(l.params.offset_hz);
+                        let low = p["low_cut"].as_f64().map(|x| x as i32);
+                        let high = p["high_cut"].as_f64().map(|x| x as i32);
+                        if p.is_object() && (p.get("mod").is_some() || p.get("offset_freq").is_some() || low.is_some() || high.is_some()) {
+                            l.tune(offset, mode, low, high);
+                        }
+                        if let Some(sq) = p["squelch_level"].as_f64() {
+                            // OpenWebRX usa -150 para "squelch abierto".
+                            l.set_squelch((sq > -150.0).then_some(sq as f32));
+                        }
+                        if v["action"] == "start" {
+                            l.set_audio(true);
+                        }
+                    }
+                    // connectionproperties (tasas de audio), chat, etc.: el audio va siempre a 12/48 kHz.
+                    _ => {}
+                }
+            }
+        }
+    }
+}

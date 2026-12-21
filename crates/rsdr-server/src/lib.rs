@@ -1,0 +1,222 @@
+//! Servidor HTTP/WebSocket de RustySDR. Lo usan el binario `rustysdr` (servidor y Docker) y la app de escritorio.
+
+mod admin;
+mod assets;
+pub mod auth;
+pub mod decode;
+mod dsp;
+mod legacy;
+mod listener;
+pub mod persist;
+mod receiver;
+mod ws;
+
+use axum::{Json, Router, extract::State, routing::get};
+use rsdr_core::config::ServerConfig;
+use rsdr_core::{Config, VERSION};
+use std::collections::BTreeMap;
+use std::net::SocketAddr;
+use std::path::PathBuf;
+use std::sync::{Arc, RwLock};
+use tokio::net::TcpListener;
+
+pub use receiver::{IqBlock, ReceiverHandle, Row};
+
+/// La configuración en uso y sus receptores. Se reemplaza entera al guardar desde la web.
+pub struct Live {
+    pub config: Config,
+    /// Receptores habilitados, en el orden de la configuración.
+    pub receivers: Vec<Arc<ReceiverHandle>>,
+    /// Programas de WSJT-X encontrados.
+    pub tools: Arc<decode::wsjt::Tools>,
+    pub spots: Arc<decode::spots::SpotStore>,
+}
+
+impl Live {
+    fn start(
+        config: Config,
+        saved: &Arc<persist::StateFile>,
+        spots: &Arc<decode::spots::SpotStore>,
+    ) -> anyhow::Result<Self> {
+        let receivers = config
+            .enabled_receivers()
+            .map(|r| ReceiverHandle::start(r.clone(), &config.server, saved.clone()))
+            .collect::<anyhow::Result<Vec<_>>>()?;
+        let d = &config.decoders;
+        let tools = decode::wsjt::Tools::find(d.wsjt_path.as_deref(), d.decoding_depth);
+        match (&tools.jt9, &tools.wsprd) {
+            (Some(j), Some(w)) => tracing::info!("WSJT-X: {} y {}", j.display(), w.display()),
+            _ => tracing::info!("WSJT-X no encontrado: FT8, FT4 y WSPR no se decodifican"),
+        }
+        spots.set_hours(d.map_hours);
+        Ok(Self {
+            config,
+            receivers,
+            tools: Arc::new(tools),
+            spots: spots.clone(),
+        })
+    }
+
+    pub fn receiver(&self, id: &str) -> Option<&Arc<ReceiverHandle>> {
+        self.receivers.iter().find(|r| r.id == id)
+    }
+}
+
+pub struct AppState {
+    live: RwLock<Arc<Live>>,
+    /// Dónde se guarda la configuración (y, en la misma carpeta, `users.json`).
+    pub config_path: PathBuf,
+    /// Valores con los que arrancó el servidor: cambiarlos requiere reiniciar.
+    started: ServerConfig,
+    pub users: auth::UserStore,
+    pub sessions: auth::Sessions,
+    pub saved: Arc<persist::StateFile>,
+    pub spots: Arc<decode::spots::SpotStore>,
+    reload: tokio::sync::Mutex<()>,
+}
+
+impl AppState {
+    pub fn live(&self) -> Arc<Live> {
+        self.live.read().unwrap().clone()
+    }
+
+    /// Aplica una configuración nueva: detiene los receptores, libera el hardware y arranca
+    /// los nuevos. Devuelve `true` si algún cambio necesita reiniciar RustySDR.
+    pub async fn apply(&self, config: Config) -> anyhow::Result<bool> {
+        let _guard = self.reload.lock().await;
+        let old = self.live();
+        let restart = needs_restart(&self.started, &config.server);
+        let olds = old.receivers.clone();
+        tokio::task::spawn_blocking(move || olds.iter().for_each(|r| r.shutdown())).await?;
+        let live = Live::start(config, &self.saved, &self.spots)?;
+        *self.live.write().unwrap() = Arc::new(live);
+        tracing::info!("configuración aplicada");
+        Ok(restart)
+    }
+}
+
+fn needs_restart(a: &ServerConfig, b: &ServerConfig) -> bool {
+    a.bind != b.bind || a.port != b.port || a.legacy_protocol != b.legacy_protocol
+}
+
+/// Abre el puerto configurado (`server.bind`:`server.port`; puerto 0 = cualquiera libre).
+pub async fn bind(config: &Config) -> anyhow::Result<TcpListener> {
+    let addr = format!("{}:{}", config.server.bind, config.server.port);
+    TcpListener::bind(&addr)
+        .await
+        .map_err(|e| anyhow::anyhow!("no se pudo escuchar en {addr}: {e}"))
+}
+
+/// Arranca los receptores y atiende conexiones hasta que el proceso termina.
+///
+/// `config_path` es el archivo que reescribe la pantalla de configuración; junto a él
+/// se guardan los usuarios (`users.json`).
+pub async fn serve(
+    config: Config,
+    config_path: PathBuf,
+    listener: TcpListener,
+) -> anyhow::Result<()> {
+    let state = Arc::new(state(config, config_path)?);
+    tracing::info!(
+        "RustySDR {VERSION} escuchando en http://{}",
+        listener.local_addr()?
+    );
+    if state.users.is_empty() {
+        tracing::warn!(
+            "no hay usuarios administradores: creá uno desde http://127.0.0.1:{}/settings en esta máquina, o con `rustysdr user add <nombre>`",
+            listener.local_addr()?.port()
+        );
+    }
+    // El último estado de los receptores se escribe cada 2 s si cambió, y al cerrar.
+    let saver = state.saved.clone();
+    tokio::spawn(async move {
+        let mut tick = tokio::time::interval(std::time::Duration::from_secs(2));
+        loop {
+            tick.tick().await;
+            let s = saver.clone();
+            let _ = tokio::task::spawn_blocking(move || s.save_if_dirty()).await;
+        }
+    });
+    let saved = state.saved.clone();
+    axum::serve(
+        listener,
+        router(state).into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .with_graceful_shutdown(shutdown_signal())
+    .await?;
+    saved.save_if_dirty();
+    Ok(())
+}
+
+pub fn state(config: Config, config_path: PathBuf) -> anyhow::Result<AppState> {
+    let users = auth::UserStore::open(auth::UserStore::path_for(&config_path))?;
+    let saved = Arc::new(persist::StateFile::open(persist::StateFile::path_for(
+        &config_path,
+    )));
+    let sessions = auth::Sessions::open(auth::Sessions::path_for(&config_path));
+    let spots = Arc::new(decode::spots::SpotStore::open(
+        Some(decode::spots::SpotStore::path_for(&config_path)),
+        config.decoders.map_hours,
+    ));
+    Ok(AppState {
+        started: config.server.clone(),
+        live: RwLock::new(Arc::new(Live::start(config, &saved, &spots)?)),
+        spots,
+        config_path,
+        users,
+        sessions,
+        saved,
+        reload: tokio::sync::Mutex::new(()),
+    })
+}
+
+pub fn router(state: Arc<AppState>) -> Router {
+    let mut app = Router::new()
+        .route("/api/v2/health", get(health))
+        .route("/api/v2/status", get(status))
+        .route("/status.json", get(legacy::status_json))
+        .route("/api/v2/ws", get(ws::handler))
+        .route("/api/v2/map/ws", get(ws::map_handler))
+        .merge(admin::routes());
+    if state.started.legacy_protocol {
+        app = app.route("/ws/", get(legacy::handler));
+    }
+    app.fallback(assets::serve).with_state(state)
+}
+
+async fn health() -> &'static str {
+    "ok"
+}
+
+async fn status(State(state): State<Arc<AppState>>) -> Json<serde_json::Value> {
+    let live = state.live();
+    let receivers: BTreeMap<_, _> = live
+        .receivers
+        .iter()
+        .map(|r| (r.id.clone(), r.listeners()))
+        .collect();
+    Json(serde_json::json!({
+        "name": live.config.server.name,
+        "version": VERSION,
+        // Idioma predeterminado de la interfaz (`null` = el del navegador).
+        "language": live.config.server.language,
+        "listeners": receivers,
+    }))
+}
+
+async fn shutdown_signal() {
+    let ctrl_c = async {
+        let _ = tokio::signal::ctrl_c().await;
+    };
+    #[cfg(unix)]
+    let term = async {
+        if let Ok(mut s) = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+        {
+            s.recv().await;
+        }
+    };
+    #[cfg(not(unix))]
+    let term = std::future::pending::<()>();
+    tokio::select! { _ = ctrl_c => {}, _ = term => {} }
+    tracing::info!("cerrando RustySDR");
+}

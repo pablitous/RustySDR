@@ -1,0 +1,462 @@
+// Mapa de estaciones decodificadas, como el de OpenWebRX: FT8, FT4 y WSPR por el cuadro de su
+// locator, APRS en su posición exacta con su símbolo.
+import { useEffect, useMemo, useRef, useState } from 'react';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+import './map.css';
+import type { DigitalMode, Spot } from '../protocol';
+import { MODE_LABELS } from '../tuning';
+import { aprsSymbol } from '../aprsSymbols';
+import { type Dict, useT } from '../i18n';
+import { aisKind, aisShipType, aisStatus } from '../aisText';
+import { LangSelect } from '../components/LangSelect';
+
+interface Init {
+  type: 'map_init';
+  name: string;
+  location: { lat: number; lon: number } | null;
+  hours: number;
+  spots: Spot[];
+}
+
+const MODES: DigitalMode[] = ['ft8', 'ft4', 'wspr', 'packet', 'ais'];
+const MODE_COLORS: Record<DigitalMode, string> = {
+  ft8: '#38bdf8',
+  ft4: '#a78bfa',
+  wspr: '#f472b6',
+  packet: '#34d399',
+  ais: '#f59e0b',
+};
+const BAND_ORDER = [
+  '2200 m',
+  '630 m',
+  '160 m',
+  '80 m',
+  '60 m',
+  '40 m',
+  '30 m',
+  '20 m',
+  '17 m',
+  '15 m',
+  '12 m',
+  '10 m',
+  '6 m',
+  '2 m',
+  'VHF marina',
+  '70 cm',
+];
+const BAND_COLORS = [
+  '#94a3b8',
+  '#64748b',
+  '#ef4444',
+  '#f97316',
+  '#f59e0b',
+  '#eab308',
+  '#84cc16',
+  '#22c55e',
+  '#14b8a6',
+  '#06b6d4',
+  '#3b82f6',
+  '#6366f1',
+  '#a855f7',
+  '#d946ef',
+  '#0ea5e9',
+  '#ec4899',
+];
+const PERIODS = [1, 3, 6, 12, 24, 72, 168];
+
+const bandColor = (band: string | null) => {
+  const i = band ? BAND_ORDER.indexOf(band) : -1;
+  return i >= 0 ? BAND_COLORS[i] : '#94a3b8';
+};
+
+/** Cuadro del locator: 2°×1° para 4 caracteres, 5'×2,5' para 6. */
+function squareBounds(loc: string): L.LatLngBoundsExpression | null {
+  const u = loc.toUpperCase();
+  if (!/^[A-R]{2}[0-9]{2}([A-X]{2})?$/.test(u)) return null;
+  let lon = (u.charCodeAt(0) - 65) * 20 - 180 + Number(u[2]) * 2;
+  let lat = (u.charCodeAt(1) - 65) * 10 - 90 + Number(u[3]);
+  let w = 2;
+  let h = 1;
+  if (u.length === 6) {
+    w = 2 / 24;
+    h = 1 / 24;
+    lon += (u.charCodeAt(4) - 65) * w;
+    lat += (u.charCodeAt(5) - 65) * h;
+  }
+  return [
+    [lat, lon],
+    [lat + h, lon + w],
+  ];
+}
+
+function distanceKm(a: { lat: number; lon: number }, b: { lat: number; lon: number }) {
+  const r = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * r;
+  const dLon = (b.lon - a.lon) * r;
+  const x = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLon / 2) ** 2;
+  return 6371 * 2 * Math.asin(Math.sqrt(x));
+}
+
+function ago(ms: number, now: number, t: Dict) {
+  const m = Math.round((now - ms) / 60_000);
+  if (m < 1) return t.map.justNow;
+  if (m < 60) return t.common.ago(`${m} min`);
+  const h = Math.floor(m / 60);
+  return t.common.ago(`${h} h ${m % 60 ? `${m % 60} min` : ''}`.trim());
+}
+
+/** Nombre de la banda (las de radioaficionados van en metros; la marina, traducida). */
+const bandLabel = (band: string | null | undefined, t: Dict) =>
+  band === 'VHF marina' ? t.map.marineVhf : (band ?? '');
+
+/** Descripción de un barco en el idioma elegido (los spots viejos traen el texto armado). */
+function shipText(s: Spot, t: Dict): string {
+  if (!s.ais) return s.comment ?? '';
+  return [
+    aisShipType(s.ais.ship_type, t) ?? aisKind(s.ais.kind, t),
+    aisStatus(s.ais.status, t),
+    s.ais.destination && t.map.destination(s.ais.destination),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+export function MapPage() {
+  const el = useRef<HTMLDivElement>(null);
+  const map = useRef<L.Map | null>(null);
+  const layer = useRef<L.LayerGroup | null>(null);
+  const home = useRef<L.Layer | null>(null);
+  const focused = useRef(false);
+  const [info, setInfo] = useState<Omit<Init, 'spots' | 'type'> | null>(null);
+  const [spots, setSpots] = useState<Spot[]>([]);
+  const [status, setStatus] = useState<'connecting' | 'open' | 'closed'>('connecting');
+  const [modes, setModes] = useState<Set<DigitalMode>>(new Set(MODES));
+  const [band, setBand] = useState('');
+  const [hours, setHours] = useState(24);
+  const [colorBy, setColorBy] = useState<'mode' | 'band'>('band');
+  const [now, setNow] = useState(() => Date.now());
+  const t = useT();
+
+  useEffect(() => {
+    document.title = `${t.common.map} · RustySDR`;
+  }, [t]);
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(id);
+  }, []);
+
+  // Conexión con reconexión automática.
+  useEffect(() => {
+    let ws: WebSocket | null = null;
+    let retry = 0;
+    let stopped = false;
+    const connect = () => {
+      const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+      ws = new WebSocket(`${proto}://${location.host}/api/v2/map/ws`);
+      setStatus('connecting');
+      ws.onopen = () => {
+        retry = 0;
+        setStatus('open');
+      };
+      ws.onmessage = (ev) => {
+        const m = JSON.parse(ev.data as string);
+        if (m.type === 'map_init') {
+          const { spots: list, type: _t, ...rest } = m as Init;
+          setInfo(rest);
+          setHours((h) => Math.min(h, rest.hours) || rest.hours);
+          setSpots(list);
+        } else if (m.type === 'spot') {
+          const s = m.spot as Spot;
+          setSpots((prev) => [
+            ...prev.filter((p) => !(p.callsign === s.callsign && p.mode === s.mode && p.band === s.band)),
+            s,
+          ]);
+        }
+      };
+      ws.onclose = () => {
+        setStatus('closed');
+        if (!stopped) setTimeout(connect, Math.min(10_000, 500 * 2 ** retry++));
+      };
+    };
+    connect();
+    return () => {
+      stopped = true;
+      ws?.close();
+    };
+  }, []);
+
+  // Mapa de Leaflet (una sola vez).
+  useEffect(() => {
+    if (!el.current || map.current) return;
+    const m = L.map(el.current, { worldCopyJump: true, zoomControl: true }).setView([-20, -60], 3);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 18,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    }).addTo(m);
+    layer.current = L.layerGroup().addTo(m);
+    map.current = m;
+    return () => {
+      m.remove();
+      map.current = null;
+    };
+  }, []);
+
+  // Marcador del receptor.
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !info?.location) return;
+    home.current?.remove();
+    const { lat, lon } = info.location;
+    home.current = L.circleMarker([lat, lon], {
+      radius: 7,
+      color: '#facc15',
+      weight: 3,
+      fillColor: '#0b0f14',
+      fillOpacity: 1,
+    })
+      .bindTooltip(esc(t.map.receiver(info.name)))
+      .addTo(m);
+    const q = new URLSearchParams(location.search);
+    if (!q.get('locator') && !q.get('call')) m.setView([lat, lon], 4);
+  }, [info, t]);
+
+  const bands = useMemo(
+    () =>
+      [...new Set(spots.map((s) => s.band).filter((b): b is string => !!b))].sort(
+        (a, b) => BAND_ORDER.indexOf(a) - BAND_ORDER.indexOf(b),
+      ),
+    [spots],
+  );
+
+  const visible = useMemo(() => {
+    const cutoff = now - hours * 3_600_000;
+    return spots.filter((s) => s.time >= cutoff && modes.has(s.mode) && (!band || s.band === band));
+  }, [spots, now, hours, modes, band]);
+
+  // Cuadros por locator.
+  useEffect(() => {
+    const g = layer.current;
+    if (!g) return;
+    g.clearLayers();
+    const params = new URLSearchParams(location.search);
+    const wantCall = params.get('call')?.toUpperCase();
+    // APRS: marcador en la posición exacta, con su símbolo.
+    // AIS: barco con flecha según el rumbo (o círculo si está quieto).
+    for (const s of visible.filter((s) => s.mode === 'ais')) {
+      const moving = (s.speed_kmh ?? 0) >= 1 && s.course != null;
+      const label = s.name ?? s.callsign;
+      const shape = moving
+        ? `<svg viewBox="-10 -10 20 20" width="22" height="22" style="transform: rotate(${s.course}deg)"><path d="M0,-9 L6,8 L0,4 L-6,8 Z" fill="#f59e0b" stroke="#0b0f14" stroke-width="1.5"/></svg>`
+        : `<svg viewBox="-10 -10 20 20" width="16" height="16"><circle r="6" fill="#f59e0b" stroke="#0b0f14" stroke-width="2"/></svg>`;
+      const marker = L.marker([s.lat, s.lon], {
+        icon: L.divIcon({
+          className: 'ship-marker',
+          html: `<span class="ship-shape">${shape}</span><span class="aprs-call">${esc(label)}</span>`,
+          iconSize: [0, 0],
+        }),
+        opacity: Math.max(0.45, 1 - (now - s.time) / (hours * 3_600_000)),
+      });
+      const dist = info?.location ? ` · ${Math.round(distanceKm(info.location, s))} km` : '';
+      const speed = s.speed_kmh != null ? t.ais.knots((s.speed_kmh / 1.852).toFixed(1)) : '';
+      const course = moving ? ` · ${t.ais.course(Math.round(s.course!))}` : '';
+      marker.bindPopup(
+        `<div class="spot-popup"><strong>🚢 ${esc(label)}</strong><span class="muted"> MMSI ${esc(s.callsign)}${dist}</span>` +
+          `<div>${esc(shipText(s, t))}</div><div>${esc(speed + course)}</div>` +
+          `<div class="muted">AIS · ${esc(ago(s.time, now, t))}</div></div>`,
+      );
+      marker.addTo(g);
+      if (wantCall && s.callsign === wantCall && !focused.current && map.current) {
+        focused.current = true;
+        map.current.setView([s.lat, s.lon], 12);
+        marker.openPopup();
+      }
+    }
+    for (const s of visible.filter((s) => s.symbol)) {
+      const sym = aprsSymbol(s.symbol, t);
+      const age = (now - s.time) / (hours * 3_600_000);
+      const marker = L.marker([s.lat, s.lon], {
+        icon: L.divIcon({
+          className: 'aprs-marker',
+          html: `<span class="aprs-emoji">${sym.icon}</span><span class="aprs-call">${esc(s.callsign)}</span>`,
+          iconSize: [0, 0],
+        }),
+        opacity: Math.max(0.45, 1 - age),
+      });
+      const dist = info?.location ? ` · ${Math.round(distanceKm(info.location, s))} km` : '';
+      marker.bindPopup(
+        `<div class="spot-popup"><strong>${sym.icon} ${esc(s.callsign)}</strong><span class="muted"> ${esc(sym.label)}${dist}</span>` +
+          `<div>${esc(s.comment ?? '')}</div>` +
+          `<div class="muted">APRS · ${(s.freq / 1e6).toFixed(3)} MHz · ${esc(ago(s.time, now, t))} · ${esc(s.locator)}</div>` +
+          `<div class="raw">${esc(s.msg)}</div></div>`,
+      );
+      marker.addTo(g);
+      if (wantCall && s.callsign.toUpperCase() === wantCall && !focused.current && map.current) {
+        focused.current = true;
+        map.current.setView([s.lat, s.lon], 12);
+        marker.openPopup();
+      }
+    }
+    const bySquare = new Map<string, Spot[]>();
+    for (const s of visible.filter((s) => !s.symbol && s.mode !== 'ais')) {
+      const k = s.locator.toUpperCase();
+      bySquare.set(k, [...(bySquare.get(k) ?? []), s]);
+    }
+    const want = params.get('locator')?.toUpperCase();
+    for (const [loc, list] of bySquare) {
+      const bounds = squareBounds(loc);
+      if (!bounds) continue;
+      list.sort((a, b) => b.time - a.time);
+      const newest = list[0];
+      const age = (now - newest.time) / (hours * 3_600_000);
+      const color = colorBy === 'mode' ? MODE_COLORS[newest.mode] : bandColor(newest.band);
+      const rect = L.rectangle(bounds, {
+        color,
+        weight: 1,
+        fillColor: color,
+        fillOpacity: Math.max(0.15, 0.6 * (1 - age)),
+      });
+      const dist = info?.location ? ` · ${Math.round(distanceKm(info.location, newest))} km` : '';
+      rect.bindTooltip(`${esc(loc)}: ${list.map((s) => esc(s.callsign)).join(', ')}`);
+      rect.bindPopup(
+        `<div class="spot-popup"><strong>${esc(loc)}</strong><span class="muted">${dist}</span><table>` +
+          list
+            .map(
+              (s) =>
+                `<tr><td><b>${esc(s.callsign)}</b></td><td>${MODE_LABELS[s.mode]}</td><td>${esc(bandLabel(s.band, t))}</td><td>${s.db != null ? `${s.db} dB` : ''}</td><td class="muted">${esc(ago(s.time, now, t))}</td></tr>` +
+                `<tr class="msg"><td colspan="5">${esc(s.msg)} · ${(s.freq / 1e6).toFixed(6)} MHz</td></tr>`,
+            )
+            .join('') +
+          '</table></div>',
+      );
+      rect.addTo(g);
+      if (want && loc.startsWith(want) && !focused.current && map.current) {
+        focused.current = true;
+        map.current.fitBounds(bounds, { maxZoom: 7 });
+        rect.openPopup();
+      }
+    }
+  }, [visible, colorBy, now, hours, info, t]);
+
+  const recent = useMemo(
+    () =>
+      visible
+        .slice()
+        .sort((a, b) => b.time - a.time)
+        .slice(0, 30),
+    [visible],
+  );
+  const toggleMode = (m: DigitalMode) =>
+    setModes((prev) => {
+      const next = new Set(prev);
+      if (next.has(m)) next.delete(m);
+      else next.add(m);
+      return next;
+    });
+
+  return (
+    <div className="map-page">
+      <header className="map-head">
+        <a className="chip" href="/" title={t.settings.back}>
+          ← {t.map.receiverLink}
+        </a>
+        <strong>
+          {t.common.map}
+          {info ? ` · ${info.name}` : ''}
+        </strong>
+        <span className={`status status-${status}`}>
+          {status === 'open'
+            ? t.map.stations(visible.length)
+            : status === 'connecting'
+              ? t.top.connecting
+              : t.top.disconnected}
+        </span>
+        <LangSelect />
+      </header>
+      <div className="map-body">
+        <aside className="map-side">
+          <section>
+            <h3>{t.map.modes}</h3>
+            {MODES.map((m) => (
+              <label key={m} className="check">
+                <input type="checkbox" checked={modes.has(m)} onChange={() => toggleMode(m)} />
+                <span className="swatch" style={{ background: MODE_COLORS[m] }} /> {MODE_LABELS[m]}
+              </label>
+            ))}
+          </section>
+          <section>
+            <h3>{t.map.band}</h3>
+            <select value={band} onChange={(e) => setBand(e.target.value)}>
+              <option value="">{t.map.allBands}</option>
+              {bands.map((b) => (
+                <option key={b} value={b}>
+                  {bandLabel(b, t)}
+                </option>
+              ))}
+            </select>
+          </section>
+          <section>
+            <h3>{t.map.period}</h3>
+            <select value={hours} onChange={(e) => setHours(Number(e.target.value))}>
+              {PERIODS.filter((h) => h <= (info?.hours ?? 24)).map((h) => (
+                <option key={h} value={h}>
+                  {t.map.lastHours(h)}
+                </option>
+              ))}
+            </select>
+          </section>
+          <section>
+            <h3>{t.map.colorBy}</h3>
+            <div className="seg">
+              <button className={`chip ${colorBy === 'band' ? 'active' : ''}`} onClick={() => setColorBy('band')}>
+                {t.map.band}
+              </button>
+              <button className={`chip ${colorBy === 'mode' ? 'active' : ''}`} onClick={() => setColorBy('mode')}>
+                {t.controls.mode}
+              </button>
+            </div>
+            {colorBy === 'band' && (
+              <div className="legend">
+                {bands.map((b) => (
+                  <span key={b}>
+                    <span className="swatch" style={{ background: bandColor(b) }} /> {bandLabel(b, t)}
+                  </span>
+                ))}
+              </div>
+            )}
+          </section>
+          <section className="recent">
+            <h3>{t.map.recent}</h3>
+            {recent.length === 0 && <p className="muted">{t.map.empty}</p>}
+            <ul>
+              {recent.map((s) => (
+                <li key={`${s.callsign}-${s.mode}-${s.band}`}>
+                  <button
+                    onClick={() => {
+                      if (s.symbol || s.mode === 'ais') {
+                        map.current?.setView([s.lat, s.lon], 12);
+                        return;
+                      }
+                      const b = squareBounds(s.locator);
+                      if (b) map.current?.fitBounds(b, { maxZoom: 7 });
+                    }}
+                  >
+                    {s.symbol && <span>{aprsSymbol(s.symbol, t).icon}</span>}
+                    {s.mode === 'ais' && <span>🚢</span>}
+                    <b>{s.name ?? s.callsign}</b> <span className="muted">{s.locator}</span>
+                    <span className="right muted">
+                      {MODE_LABELS[s.mode]} {bandLabel(s.band, t)} · {ago(s.time, now, t)}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </aside>
+        <div className="map-canvas" ref={el} />
+      </div>
+    </div>
+  );
+}

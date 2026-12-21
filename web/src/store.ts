@@ -1,0 +1,81 @@
+import { create } from 'zustand';
+import { tuningStep } from './tuning';
+import type { Decoded, DigitalMode, ModeInfo, ModeName, ReceiverInfo, ReceiverState } from './protocol';
+
+/** Mensajes decodificados que se guardan en pantalla. */
+export const MAX_DECODED = 500;
+
+export type ConnectionStatus = 'connecting' | 'open' | 'closed';
+
+export interface AppStore {
+  status: ConnectionStatus;
+  serverName: string;
+  version: string;
+  receivers: ReceiverInfo[];
+  modes: ModeInfo[];
+  rx: ReceiverState | null;
+  // Demodulación (lo que confirmó el servidor)
+  mode: ModeName;
+  tunedOffset: number;
+  lowCut: number;
+  highCut: number;
+  squelchDb: number | null;
+  // Zoom de la cascada (1 = toda la banda) y centro de la vista (Hz respecto del centro)
+  zoom: number;
+  viewCenter: number;
+  /** Contraste automático de la cascada. */
+  wfAuto: boolean;
+  // Audio
+  audioOn: boolean;
+  volume: number;
+  muted: boolean;
+  smeterDb: number | null;
+  // Modos digitales
+  decoded: Decoded[];
+  decoder: { mode: DigitalMode | null; problem: string | null };
+  /** Panel de mensajes abierto (se recuerda en este navegador). */
+  panelOpen: boolean;
+  /** Paso de sintonía elegido a mano (Hz); `null` = el del perfil o del modo. */
+  stepOverride: number | null;
+  error: string | null;
+  set: (patch: Partial<AppStore>) => void;
+}
+
+export const useApp = create<AppStore>((set) => ({
+  status: 'connecting',
+  serverName: '',
+  version: '',
+  receivers: [],
+  modes: [],
+  rx: null,
+  mode: 'nfm',
+  tunedOffset: 0,
+  lowCut: -6000,
+  highCut: 6000,
+  squelchDb: null,
+  zoom: 1,
+  viewCenter: 0,
+  wfAuto: false,
+  audioOn: false,
+  volume: 0.8,
+  muted: false,
+  smeterDb: null,
+  decoded: [],
+  decoder: { mode: null, problem: null },
+  panelOpen: localStorage.getItem('rustysdr.panel') !== 'closed',
+  stepOverride: Number(localStorage.getItem('rustysdr.step')) || null,
+  error: null,
+  set: (patch) => set(patch),
+}));
+
+/** Paso de sintonía actual: el elegido a mano, el del perfil o el del modo. */
+export function currentStep(s: Pick<AppStore, 'mode' | 'rx' | 'receivers' | 'stepOverride'>): number {
+  if (s.stepOverride) return s.stepOverride;
+  return autoStep(s);
+}
+
+/** Paso automático: el del perfil elegido o el del modo. */
+export function autoStep(s: Pick<AppStore, 'mode' | 'rx' | 'receivers'>): number {
+  const profile = s.rx ? s.receivers.find((r) => r.id === s.rx!.receiver)?.profiles[s.rx.profile] : undefined;
+  return tuningStep(s.mode, profile?.tuning_step);
+}
