@@ -3,6 +3,7 @@ import { connection } from '../connection';
 import { formatMHz } from '../format';
 import { setVisible, useApp } from '../store';
 import { MODE_LABELS } from '../tuning';
+import { Bookmarks } from './Bookmarks';
 import { ViewOptions } from './ViewOptions';
 import { SMeter } from './SMeter';
 import { LangSelect } from './LangSelect';
@@ -81,6 +82,7 @@ export function TopBar() {
         <small>MHz</small>
         <span className="mode">{MODE_LABELS[mode]}</span>
       </div>
+      <Bookmarks />
 
       <SMeter />
 

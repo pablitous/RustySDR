@@ -7,5 +7,6 @@ license.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+nnnoiseless.workspace = true
 num-complex.workspace = true
 rustfft.workspace = true

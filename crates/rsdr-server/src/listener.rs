@@ -34,6 +34,8 @@ pub struct Listener {
     /// Modo pedido (los digitales usan `params.mode` como modo de base).
     pub mode: ListenMode,
     auto_squelch: Option<AutoSquelch>,
+    /// Reducción de ruido en dB. Es de cada oyente: no depende del perfil ni del modo.
+    noise_reduction_db: Option<f32>,
     dsp: Option<ClientDsp>,
     /// El oyente pidió escuchar el audio.
     want_audio: bool,
@@ -63,6 +65,7 @@ impl Listener {
                 params,
                 mode,
                 auto_squelch: None,
+                noise_reduction_db: None,
                 dsp: None,
                 want_audio: false,
                 tx,
@@ -236,6 +239,11 @@ impl Listener {
         self.remember();
     }
 
+    pub fn set_noise_reduction(&mut self, db: Option<f32>) {
+        self.noise_reduction_db = db.filter(|d| d.is_finite()).map(|d| d.clamp(3.0, 40.0));
+        self.push();
+    }
+
     pub fn squelch_auto(&self) -> bool {
         self.auto_squelch.is_some()
     }
@@ -328,12 +336,15 @@ impl Listener {
         }
     }
 
-    /// Los modos digitales no usan squelch: el decodificador necesita el ruido de fondo.
+    /// Los modos digitales no usan squelch ni reducción de ruido: el decodificador necesita el
+    /// audio como llega.
     fn dsp_params(&self) -> DemodParams {
         let mut p = self.params.clone();
         if let Some(d) = self.mode.digital {
             p.squelch_db = None;
             p.slow_agc = d.gives_text();
+        } else {
+            p.noise_reduction_db = self.noise_reduction_db;
         }
         p
     }

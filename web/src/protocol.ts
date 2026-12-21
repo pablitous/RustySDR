@@ -88,6 +88,7 @@ export type ClientMessage =
   | { type: 'select_profile'; receiver: string; profile: number }
   | { type: 'tune'; offset_hz: number; mode: ModeName; low_cut?: number; high_cut?: number }
   | { type: 'set_squelch'; db: number | null; auto: boolean }
+  | { type: 'set_noise_reduction'; db: number | null }
   | { type: 'audio'; enabled: boolean }
   | { type: 'voice_slot'; slot: number | null }
   | { type: 'waterfall'; width: number | null; lo?: number; span?: number }
@@ -140,6 +141,26 @@ export interface BandplanMark {
   description?: string;
   /** Frecuencia de trabajo de un modo digital en el plan de bandas. */
   dial: boolean;
+}
+
+/** Un bookmark de un usuario. */
+export interface Bookmark {
+  /** 0 = nuevo. */
+  id: number;
+  name: string;
+  freq_hz: number;
+  mode: ModeName;
+  description?: string;
+  /** Lo ven todos, también sin iniciar sesión. */
+  public: boolean;
+  mine: boolean;
+}
+
+/** Respuesta de `/api/v2/bookmarks`: los propios y los públicos de los demás, por frecuencia. */
+export interface BookmarksResponse {
+  /** Quién inició sesión; `null` = nadie. */
+  user: string | null;
+  marks: Bookmark[];
 }
 
 /** Un mensaje decodificado (FT8, FT4, WSPR). */

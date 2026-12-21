@@ -269,6 +269,7 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>) -> anyhow::Result<()
                         l.set_squelch(db, auto);
                         socket.send(text(&demod_state(&l))).await?;
                     }
+                    Ok(ClientMessage::SetNoiseReduction { db }) => l.set_noise_reduction(db),
                     Ok(ClientMessage::Audio { enabled }) => {
                         l.set_audio(enabled);
                         if enabled {

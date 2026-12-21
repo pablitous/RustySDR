@@ -74,6 +74,13 @@ Las casillas **Bandas** y **Bookmarks** muestran u ocultan el plan de bandas y l
 bookmarks; verde: modos digitales); un clic en una la sintoniza. Son los que trae OpenWebRX+
 ([origen](crates/rsdr-server/data/openwebrxplus/README.md)), según la región ITU de la ubicación configurada.
 
+### Bookmarks propios
+
+El botón **★**, al lado de la frecuencia, guarda lo que estás escuchando con un nombre y una nota. Los tuyos se ven en rosa
+sobre el espectro y en la lista del botón; si uno queda fuera de la banda visible, al elegirlo se pasa solo a un perfil que lo
+incluya. Hay que iniciar sesión: se guardan en el servidor (`bookmarks.json`), así están también en el celular. Los ve solo su
+dueño, salvo los marcados con «Que lo vean todos».
+
 ## En el celular
 
 La misma página se acomoda sola a la pantalla:
@@ -81,11 +88,19 @@ La misma página se acomoda sola a la pantalla:
 - **Tocar** la cascada sintoniza; **◀ ▶** mueven la frecuencia de a un paso (mantenerlos apretados repite).
 - **Pellizcar** con dos dedos hace zoom, y con zoom, arrastrar mueve la vista.
 - El filtro se corre arrastrando la curva amarilla.
-- El botón de los controles deslizantes, abajo a la derecha, abre filtro, paso, squelch y volumen. El botón **SQ** pone el squelch
+- El botón de los controles deslizantes, abajo a la derecha, abre filtro, paso, squelch, reducción de ruido y volumen. El botón **SQ** pone el squelch
   en automático (sigue solo al ruido de fondo); con el control deslizante queda fijo.
 - El menú **☰** tiene el perfil, el mapa, la configuración, el idioma y qué partes se muestran.
 - **Ahorro de datos** (en el menú) viene prendido: la cascada llega con el detalle justo para la pantalla y se pausa con
   la página oculta, mientras el audio sigue. Vale también para el ancho de banda de tu servidor.
+
+## Reducción de ruido
+
+El botón **NR** baja el ruido de fondo en SSB, AM, FM angosta y CW; el control deslizante elige cuánto (15 dB es un buen
+punto de partida). En la voz se mezclan un filtro que sigue el ruido de cada frecuencia y una red neuronal
+([RNNoise](https://github.com/xiph/rnnoise), en su [versión para Rust](https://github.com/jneem/nnnoiseless)); en CW se usa
+solo el filtro. Se procesa en el servidor, agrega 32 ms de retraso y cada oyente lo prende por su cuenta. Los
+decodificadores reciben siempre el audio original. No es para música: los tonos largos se van apagando.
 
 ## FM comercial: RDS
 

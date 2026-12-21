@@ -40,18 +40,27 @@ impl Agc {
 
     pub fn process_in_place(&mut self, data: &mut [f32]) {
         for x in data.iter_mut() {
-            let a = x.abs();
-            if a > self.peak {
-                self.peak += (a - self.peak) * self.attack.max(0.5);
-                self.hang_count = self.hang;
-            } else if self.hang_count > 0 {
-                self.hang_count -= 1;
-            } else {
-                self.peak += (a - self.peak) * self.decay;
-            }
-            let wanted = (self.target / self.peak.max(1e-9)).min(self.max_gain);
-            self.gain += (wanted - self.gain) * if wanted < self.gain { 0.5 } else { self.attack };
-            *x = (*x * self.gain).clamp(-1.0, 1.0);
+            *x = (*x * self.next_gain(*x)).clamp(-1.0, 1.0);
         }
+    }
+
+    /// La ganancia que le toca a cada muestra, sin aplicarla.
+    pub fn gains(&mut self, data: &[f32], out: &mut Vec<f32>) {
+        out.extend(data.iter().map(|&x| self.next_gain(x)));
+    }
+
+    fn next_gain(&mut self, x: f32) -> f32 {
+        let a = x.abs();
+        if a > self.peak {
+            self.peak += (a - self.peak) * self.attack.max(0.5);
+            self.hang_count = self.hang;
+        } else if self.hang_count > 0 {
+            self.hang_count -= 1;
+        } else {
+            self.peak += (a - self.peak) * self.decay;
+        }
+        let wanted = (self.target / self.peak.max(1e-9)).min(self.max_gain);
+        self.gain += (wanted - self.gain) * if wanted < self.gain { 0.5 } else { self.attack };
+        self.gain
     }
 }

@@ -23,6 +23,8 @@ export function ControlPanel() {
   const volume = useApp((s) => s.volume);
   const muted = useApp((s) => s.muted);
   const squelchAuto = useApp((s) => s.squelchAuto);
+  const nrOn = useApp((s) => s.nrOn);
+  const nrDb = useApp((s) => s.nrDb);
   const status = useApp((s) => s.status);
   const set = useApp((s) => s.set);
   const stepOverride = useApp((s) => s.stepOverride);
@@ -37,6 +39,7 @@ export function ControlPanel() {
   const [more, setMore] = useState(false);
   const width = highCut - lowCut;
   const digital = isDigital(mode);
+  const noNr = digital || mode === 'wfm';
   const changeWidth = (factor: number) => connection.setFilter(...scaleFilter(mode, lowCut, highCut, factor));
 
   const describe = (m: ModeInfo) =>
@@ -171,6 +174,30 @@ export function ControlPanel() {
             }}
           />
           <span className="value">{squelchDb === null ? t.controls.squelchOpen : `${squelchDb} dB`}</span>
+        </div>
+
+        <div className={`group slider ${noNr ? 'disabled' : ''}`} title={noNr ? t.controls.nrUnused : t.controls.nrTitle}>
+          <button
+            className={`chip ${nrOn && !noNr ? 'active' : ''}`}
+            disabled={noNr}
+            aria-pressed={nrOn}
+            aria-label={t.controls.nr}
+            title={noNr ? undefined : nrOn ? t.controls.nrOn : t.controls.nrOff}
+            onClick={() => connection.setNoiseReduction(!nrOn, nrDb)}
+          >
+            NR
+          </button>
+          <input
+            type="range"
+            min={5}
+            max={30}
+            step={1}
+            disabled={noNr}
+            value={nrDb}
+            aria-label={t.controls.nrTitle}
+            onChange={(e) => connection.setNoiseReduction(true, Number(e.target.value))}
+          />
+          <span className="value">{nrOn && !noNr ? `${nrDb} dB` : t.controls.nrIdle}</span>
         </div>
 
         <div className="group slider">

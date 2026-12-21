@@ -145,7 +145,37 @@ html, body, #root { height: 100%; margin: 0; background: var(--bg); color: var(-
   cursor: pointer;
 }
 .mark.dial { background: #4ade80; border-color: #14532d; }
+.mark.personal { background: #f472b6; border-color: #831843; }
 .mark:hover, .mark:focus-visible { z-index: 2; max-width: none !important; outline: 2px solid #fff; }
+/* --- Bookmarks propios --- */
+.bookmarks { position: relative; margin-left: -12px; }
+.chip.star { font-size: 16px; line-height: 1; color: #f472b6; }
+.popover-backdrop { position: fixed; inset: 0; z-index: 29; }
+.popover {
+  position: absolute; top: calc(100% + 8px); left: 0; z-index: 30; width: 340px; max-height: min(520px, calc(100dvh - 120px));
+  overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 12px; background: var(--panel); font-size: 13px;
+  border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+}
+.popover .hint { margin: 0; color: var(--muted); }
+.popover a { color: var(--accent); }
+.popover .error { margin: 0; color: var(--bad); }
+.popover ul { list-style: none; margin: 0; padding: 0; }
+.popover li { display: flex; align-items: center; gap: 6px; border-top: 1px solid var(--line); }
+.popover .go {
+  all: unset; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 8px 6px; cursor: pointer; border-radius: 6px;
+}
+.popover .go:hover, .popover .go:focus-visible { background: rgba(148, 163, 184, 0.12); }
+.popover .go strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.popover .go small { color: var(--muted); font-variant-numeric: tabular-nums; }
+.popover form { display: flex; flex-direction: column; gap: 10px; }
+.popover label { display: flex; flex-direction: column; gap: 4px; color: var(--muted); min-width: 0; }
+.popover .check { flex-direction: row; align-items: center; gap: 8px; }
+.popover input:not([type='checkbox']), .popover select {
+  font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; width: 100%;
+}
+.popover .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.popover .actions { display: flex; gap: 8px; }
+.popover .delete { margin-left: auto; color: var(--bad); }
 .filter-strip { height: 20px; overflow: hidden; touch-action: none; }
 .filter-strip svg { display: block; }
 .filter-strip .curve { fill: rgba(250, 204, 21, 0.2); stroke: var(--warn); stroke-width: 2; }
@@ -162,6 +192,12 @@ html, body, #root { height: 100%; margin: 0; background: var(--bg); color: var(-
 .controls .group { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
 .controls .value { color: var(--text); font-variant-numeric: tabular-nums; min-width: 64px; }
 .controls input[type='range'] { width: 140px; accent-color: var(--accent); }
+/* Que todo entre en una fila en una pantalla común. */
+@media (min-width: 641px) and (max-width: 1720px) {
+  .controls, .controls .more { column-gap: 12px; }
+  .controls input[type='range'] { width: 84px; }
+  .controls .slider .value { min-width: 50px; }
+}
 
 .chip, .play {
   font: inherit; font-size: 13px; color: var(--text); background: var(--bg);
@@ -416,6 +452,10 @@ select.chip { padding: 5px 8px; }
   .topbar { position: relative; z-index: 20; gap: 6px 12px; padding: 6px 10px; }
   .freq { font-size: 24px; }
   .smeter { min-width: 0; flex: 1 1 100%; order: 5; }
+  .bookmarks { position: static; margin: 0; }
+  .star { min-width: 44px; min-height: 40px; }
+  .popover { left: 0; right: 0; top: 100%; width: auto; max-height: calc(100dvh - 110px); border-radius: 0 0 12px 12px; }
+  .popover .chip, .popover .play { min-width: 44px; min-height: 42px; }
   .menu-button { display: flex; align-items: center; gap: 8px; margin-left: auto; min-height: 40px; padding: 6px 14px; font-size: 18px; }
   .menu-button::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--warn); }
   .menu-button.status-open::before { background: var(--ok); }
@@ -446,7 +486,7 @@ select.chip { padding: 5px 8px; }
   .controls { gap: 8px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); }
   .controls .chip, .play { min-height: 44px; }
   .play { min-width: 52px; padding: 8px; }
-  .play span { display: none; }
+  .controls .play span { display: none; }
   .modes { flex: 1; min-width: 0; }
   .modes button { display: none; }
   .controls .modes select { flex: 1; min-width: 0; width: 100%; }

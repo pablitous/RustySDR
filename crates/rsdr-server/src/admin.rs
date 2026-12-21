@@ -39,7 +39,10 @@ tokio::task_local! {
 }
 
 /// Toma el idioma de `Accept-Language` (la interfaz manda el elegido).
-async fn with_lang(req: axum::extract::Request, next: axum::middleware::Next) -> Response {
+pub(crate) async fn with_lang(
+    req: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> Response {
     let lang = req
         .headers()
         .get(header::ACCEPT_LANGUAGE)
@@ -59,7 +62,7 @@ impl IntoResponse for ApiError {
 }
 
 /// Error interno (de otra biblioteca o del sistema): el mismo texto en todos los idiomas.
-fn internal(e: impl std::fmt::Display) -> ApiError {
+pub(crate) fn internal(e: impl std::fmt::Display) -> ApiError {
     ApiError(StatusCode::INTERNAL_SERVER_ERROR, Text::same(e.to_string()))
 }
 
@@ -76,11 +79,11 @@ impl From<UserError> for ApiError {
     }
 }
 
-fn bad(msg: Text) -> ApiError {
+pub(crate) fn bad(msg: Text) -> ApiError {
     ApiError(StatusCode::BAD_REQUEST, msg)
 }
 
-fn session_token(headers: &HeaderMap) -> Option<String> {
+pub(crate) fn session_token(headers: &HeaderMap) -> Option<String> {
     headers
         .get_all(header::COOKIE)
         .iter()
@@ -345,6 +348,7 @@ async fn remove_user(
     }
     app.users.remove(&name)?;
     app.sessions.remove_user(&name, None);
+    app.bookmarks.remove_user(&name).map_err(internal)?;
     tracing::info!("{} borró el usuario {name:?}", admin.user);
     Ok(Json(json!(app.users.list())))
 }
@@ -473,6 +477,7 @@ async fn download_backup(admin: Admin, State(app): State<Arc<AppState>>) -> Resp
         "config": config,
         "users": app.users.export(),
         "state": app.saved.snapshot(),
+        "bookmarks": app.bookmarks.export(),
     });
     tracing::info!("{} descargó una copia de seguridad", admin.user);
     (
@@ -501,6 +506,9 @@ struct Backup {
     users: Vec<crate::auth::User>,
     #[serde(default)]
     state: Option<Value>,
+    /// Falta en las copias viejas: quedan los que haya.
+    #[serde(default)]
+    bookmarks: Option<crate::bookmarks::ByUser>,
 }
 
 /// Restaura una copia de seguridad. Antes guarda en `backups/` lo que había.
@@ -540,6 +548,10 @@ async fn restore_backup(
     backup_file(app.users.path(), "users", "json");
     crate::auth::write_private(&app.config_path, b.config.as_bytes()).map_err(internal)?;
     app.users.replace_all(b.users)?;
+    if let Some(marks) = b.bookmarks {
+        backup_file(app.bookmarks.path(), "bookmarks", "json");
+        app.bookmarks.replace(marks).map_err(internal)?;
+    }
     if let Some(state) = b.state {
         app.saved.replace(state).map_err(|e| {
             bad(text!(

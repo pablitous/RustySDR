@@ -3,7 +3,7 @@ import { connection } from '../connection';
 import { dragFilter, nudgeFilter, resetFilter, type Grip } from '../filter';
 import { formatMHz, formatShort } from '../format';
 import { useT } from '../i18n';
-import type { BandplanMark } from '../protocol';
+import type { BandplanMark, Bookmark } from '../protocol';
 import { useApp } from '../store';
 import { MODE_LABELS, canShiftFilter, viewRange } from '../tuning';
 import { useWidth } from '../useWidth';
@@ -88,18 +88,22 @@ function Bands() {
   );
 }
 
+type Mark = BandplanMark | Bookmark;
 const MARK_ROWS = 2;
-const markWidth = (m: BandplanMark) => Math.min(76, 12 + 6.5 * m.name.length);
+const markWidth = (m: Mark) => Math.min(76, 12 + 6.5 * m.name.length);
 
 function Marks({ width }: { width: number }) {
   const t = useT();
   const plan = useApp((s) => s.bandplan);
+  const personal = useApp((s) => s.bookmarks);
   const v = useVisible();
-  if (!plan || !v || !width) return <div className="marks" />;
+  if (!v || !width) return <div className="marks" />;
   // Cada etiqueta va en la primera fila con lugar; si no hay, se encima en la última (se ve al pasar el mouse).
   const ends = new Array<number>(MARK_ROWS).fill(-Infinity);
-  const placed = plan.marks
+  const all: Mark[] = [...personal, ...(plan?.marks ?? [])];
+  const placed = all
     .filter((m) => m.freq_hz >= v.lo && m.freq_hz <= v.lo + v.span)
+    .sort((a, b) => a.freq_hz - b.freq_hz)
     .map((m) => {
       const x = ((m.freq_hz - v.lo) / v.span) * width;
       const w = markWidth(m);
@@ -112,14 +116,14 @@ function Marks({ width }: { width: number }) {
     <div className="marks">
       {placed.map(({ m, x, row }, i) => (
         <button
-          key={`${m.freq_hz}${m.signal}${i}`}
-          className={`mark ${m.dial ? 'dial' : ''}`}
+          key={`${m.freq_hz}${m.name}${i}`}
+          className={`mark ${'id' in m ? 'personal' : m.dial ? 'dial' : ''}`}
           // La fila 0 es la de abajo, pegada a la escala.
           style={{ left: x, bottom: row * 18, maxWidth: markWidth(m) }}
           title={[
             m.name,
             `${formatMHz(m.freq_hz)} MHz · ${MODE_LABELS[m.mode]}`,
-            m.signal !== m.mode && t.ruler.notDecoded(m.signal.toUpperCase(), MODE_LABELS[m.mode]),
+            'signal' in m && m.signal !== m.mode && t.ruler.notDecoded(m.signal.toUpperCase(), MODE_LABELS[m.mode]),
             m.description,
           ]
             .filter(Boolean)

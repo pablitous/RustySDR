@@ -2,6 +2,7 @@
 //! demodular → remuestrear a la tasa de audio → AGC / squelch.
 
 use crate::agc::Agc;
+use crate::denoise::Denoiser;
 use crate::fir::{ComplexFir, Decimator, complex_bandpass, smooth_decimation};
 use crate::nco::Shifter;
 use crate::resample::Resampler;
@@ -111,6 +112,8 @@ pub struct DemodParams {
     pub wfm_deemphasis_us: f32,
     /// AGC de caída lenta, para decodificar texto.
     pub slow_agc: bool,
+    /// Reducción de ruido: cuántos dB bajarlo como mucho. En WFM no se usa.
+    pub noise_reduction_db: Option<f32>,
 }
 
 impl DemodParams {
@@ -124,6 +127,7 @@ impl DemodParams {
             squelch_db: None,
             wfm_deemphasis_us: 50.0,
             slow_agc: false,
+            noise_reduction_db: None,
         }
     }
 }
@@ -140,6 +144,8 @@ pub struct DemodChain {
     bfo: Shifter,
     resampler: Resampler,
     agc: Option<Agc>,
+    denoiser: Option<Denoiser>,
+    gains: Vec<f32>,
     prev: Complex32,
     dc: f32,
     deemph: f32,
@@ -202,6 +208,12 @@ fn channel_taps(p: &DemodParams, if_rate: f64) -> Vec<Complex32> {
     complex_bandpass(if_rate as f32, lo, hi, transition)
 }
 
+/// La red neuronal borra los tonos de CW, así que es solo para los modos de voz.
+fn denoiser(p: &DemodParams) -> Option<Denoiser> {
+    let db = p.noise_reduction_db.filter(|_| p.mode != Mode::Wfm)?;
+    Some(Denoiser::new(p.mode != Mode::Cw, db))
+}
+
 impl DemodChain {
     pub fn new(in_rate: f64, params: DemodParams) -> Self {
         let mode = params.mode;
@@ -231,6 +243,8 @@ impl DemodChain {
             bfo,
             resampler,
             agc,
+            denoiser: denoiser(&params),
+            gains: Vec::new(),
             if_rate,
             params,
             prev: Complex32::new(1.0, 0.0),
@@ -297,6 +311,17 @@ impl DemodChain {
             && (retuned || p.slow_agc != self.params.slow_agc)
         {
             agc.set_slow(p.slow_agc);
+        }
+        match (&mut self.denoiser, p.noise_reduction_db) {
+            (Some(d), Some(db)) => {
+                d.set_max(db);
+                // En un ajuste fino el ruido es el mismo.
+                if (p.offset_hz - self.params.offset_hz).abs() > 1_000.0 {
+                    d.retune();
+                }
+            }
+            (None, None) => {}
+            _ => self.denoiser = denoiser(&p),
         }
         self.shifter.set(self.in_rate, -p.offset_hz);
         self.params = p;
@@ -368,7 +393,14 @@ impl DemodChain {
         let start = out.len();
         self.resampler.process(&self.demod, out);
         let audio = &mut out[start..];
-        if let Some(agc) = &mut self.agc {
+        if let Some(d) = &mut self.denoiser {
+            self.gains.clear();
+            match &mut self.agc {
+                Some(agc) => agc.gains(audio, &mut self.gains),
+                None => self.gains.resize(audio.len(), 0.7),
+            }
+            d.process(audio, &self.gains);
+        } else if let Some(agc) = &mut self.agc {
             agc.process_in_place(audio);
         } else {
             audio

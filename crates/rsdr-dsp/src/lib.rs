@@ -4,6 +4,7 @@ pub mod adpcm;
 pub mod agc;
 pub mod channel;
 pub mod demod;
+pub mod denoise;
 pub mod fir;
 pub mod modes;
 pub mod nco;

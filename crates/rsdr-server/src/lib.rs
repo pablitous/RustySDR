@@ -4,6 +4,7 @@ mod admin;
 mod assets;
 pub mod auth;
 mod bandplan;
+mod bookmarks;
 pub mod decode;
 mod dsp;
 mod legacy;
@@ -89,6 +90,7 @@ pub struct AppState {
     pub saved: Arc<persist::StateFile>,
     pub spots: Arc<decode::spots::SpotStore>,
     pub images: Arc<decode::images::ImageStore>,
+    pub(crate) bookmarks: bookmarks::BookmarkStore,
     cpu: Arc<stats::CpuSampler>,
     reload: tokio::sync::Mutex<()>,
 }
@@ -179,7 +181,10 @@ pub fn state(config: Config, config_path: PathBuf) -> anyhow::Result<AppState> {
     let images = Arc::new(decode::images::ImageStore::open(
         decode::images::ImageStore::path_for(&config_path),
     ));
+    let bookmarks =
+        bookmarks::BookmarkStore::open(bookmarks::BookmarkStore::path_for(&config_path));
     Ok(AppState {
+        bookmarks,
         started: config.server.clone(),
         live: RwLock::new(Arc::new(Live::start(config, &saved, &spots, &images)?)),
         spots,
@@ -204,7 +209,8 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/status.json", get(legacy::status_json))
         .route("/api/v2/ws", get(ws::handler))
         .route("/api/v2/map/ws", get(ws::map_handler))
-        .merge(admin::routes());
+        .merge(admin::routes())
+        .merge(bookmarks::routes());
     if state.started.legacy_protocol {
         app = app.route("/ws/", get(legacy::handler));
     }

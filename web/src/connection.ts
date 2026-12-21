@@ -4,6 +4,7 @@
 import { MAX_CALLS, MAX_DECODED, MAX_TEXT, useApp } from './store';
 import { audioPlayer } from './audio';
 import { decodeAdpcm, decodePcm16 } from './adpcm';
+import { loadBookmarks } from './bookmarks';
 import { currentLang, useLang } from './i18n';
 import { expandRow } from './reducedRow';
 import { liveImage } from './liveImage';
@@ -26,6 +27,8 @@ class Connection {
   private ws: WebSocket | null = null;
   private rowListeners = new Set<RowListener>();
   private retry = 0;
+  /** Dónde sintonizar cuando termine el cambio de perfil. */
+  private pending: { receiver: string; profile: number; freq: number; mode: ModeName; until: number } | null = null;
   private audioRate = 12000;
   /** Bytes recibidos por el WebSocket: en total y solo de audio. */
   readonly received = { total: 0, audio: 0 };
@@ -44,7 +47,8 @@ class Connection {
     ws.onopen = () => {
       this.retry = 0;
       this.send({ type: 'hello', protocol: PROTOCOL_VERSION, client: 'rsdr-web', lang: currentLang() });
-      const { audioOn } = useApp.getState();
+      const { audioOn, nrOn, nrDb } = useApp.getState();
+      if (nrOn) this.send({ type: 'set_noise_reduction', db: nrDb });
       if (audioOn) this.send({ type: 'audio', enabled: true });
       useApp.getState().set({ status: 'open', error: null });
     };
@@ -86,6 +90,23 @@ class Connection {
   }
 
   // --- Acciones de la interfaz ---
+
+  /** Pasa a otro perfil y, cuando el servidor lo confirma, sintoniza ahí. */
+  tuneInProfile(receiver: string, profile: number, freq: number, mode: ModeName) {
+    this.pending = { receiver, profile, freq, mode, until: Date.now() + 10_000 };
+    this.send({ type: 'select_profile', receiver, profile });
+  }
+
+  private tunePending() {
+    const p = this.pending;
+    const { rx } = useApp.getState();
+    if (!p || !rx) return;
+    if (Date.now() > p.until) this.pending = null;
+    else if (rx.receiver === p.receiver && rx.profile === p.profile) {
+      this.pending = null;
+      this.tune(p.freq - rx.center_hz, p.mode);
+    }
+  }
 
   tune(offset: number, mode?: ModeName, lowCut?: number, highCut?: number) {
     const s = useApp.getState();
@@ -133,6 +154,13 @@ class Connection {
     this.send({ type: 'set_squelch', db: squelchDb, auto });
   }
 
+  setNoiseReduction(on: boolean, db: number) {
+    localStorage.setItem('rustysdr.nr', on ? 'on' : 'off');
+    localStorage.setItem('rustysdr.nrDb', String(db));
+    useApp.getState().set({ nrOn: on, nrDb: db });
+    this.send({ type: 'set_noise_reduction', db: on ? db : null });
+  }
+
   setVoiceSlot(slot: number | null) {
     useApp.getState().set({ voiceSlot: slot });
     this.send({ type: 'voice_slot', slot });
@@ -167,6 +195,7 @@ class Connection {
         app.set({ serverName: msg.name, version: msg.version, receivers: msg.receivers, modes: msg.modes });
         document.title = `${msg.name} · RustySDR`;
         void this.loadBandplan();
+        void loadBookmarks();
         break;
       case 'receiver_state': {
         const { type: _t, ...rx } = msg;
@@ -186,6 +215,7 @@ class Connection {
           squelchAuto: msg.squelch_auto,
           ...(this.filterHold ? {} : filter),
         });
+        this.tunePending();
         break;
       }
       case 'audio_format':

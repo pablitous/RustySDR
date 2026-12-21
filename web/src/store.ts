@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { tuningStep } from './tuning';
-import type { Bandplan, CallInfo, CallModeName, Decoded, DigitalMode, ImageInfo, ModeInfo, ModeName, RdsInfo, ReceiverInfo, ReceiverState } from './protocol';
+import type { Bandplan, Bookmark, CallInfo, CallModeName, Decoded, DigitalMode, ImageInfo, ModeInfo, ModeName, RdsInfo, ReceiverInfo, ReceiverState } from './protocol';
 
 /** Letras que se guardan de cada modo de texto. */
 export const MAX_TEXT = 20_000;
@@ -27,11 +27,17 @@ export interface AppStore {
   highCut: number;
   squelchDb: number | null;
   squelchAuto: boolean;
+  /** Reducción de ruido y cuántos dB baja (se recuerda en este navegador). */
+  nrOn: boolean;
+  nrDb: number;
   // Zoom de la cascada (1 = toda la banda) y centro de la vista (Hz respecto del centro)
   zoom: number;
   viewCenter: number;
   /** Bandas y bookmarks de la región; `null` hasta que llegan. */
   bandplan: Bandplan | null;
+  /** Bookmarks personales, y quién inició sesión (`null` = nadie). */
+  bookmarks: Bookmark[];
+  user: string | null;
   /** Qué partes se muestran (se recuerda en este navegador). */
   showSpectrum: boolean;
   showBands: boolean;
@@ -86,9 +92,13 @@ export const useApp = create<AppStore>((set) => ({
   highCut: 6000,
   squelchDb: null,
   squelchAuto: false,
+  nrOn: localStorage.getItem('rustysdr.nr') === 'on',
+  nrDb: Number(localStorage.getItem('rustysdr.nrDb')) || 15,
   zoom: 1,
   viewCenter: 0,
   bandplan: null,
+  bookmarks: [],
+  user: null,
   showSpectrum: localStorage.getItem('rustysdr.spectrum') !== 'off',
   showBands: localStorage.getItem('rustysdr.bands') !== 'off',
   showMarks: localStorage.getItem('rustysdr.marks') !== 'off',

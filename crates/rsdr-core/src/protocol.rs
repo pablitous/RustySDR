@@ -45,6 +45,10 @@ pub enum ClientMessage {
         #[serde(default)]
         auto: bool,
     },
+    /// Reducción de ruido: cuántos dB bajarlo como mucho; `null` la apaga.
+    SetNoiseReduction {
+        db: Option<f32>,
+    },
     /// Encender o apagar el audio (y la demodulación) de este oyente.
     Audio {
         enabled: bool,
