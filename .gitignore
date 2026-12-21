@@ -7,10 +7,10 @@ apps/desktop/src-tauri/icons/*.ico
 apps/desktop/src-tauri/icons/*.icns
 
 # Datos locales de RustySDR (configuración, usuarios, estado y copias)
-/config.toml
-/users.json
-/state.json
-/sessions.json
-/spots.jsonl
-/backups/
+config.toml
+users.json
+state.json
+sessions.json
+spots.jsonl
+backups/
 /data/
