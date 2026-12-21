@@ -104,6 +104,17 @@ export const es = {
             : 'Para oír la voz, tocá «Escuchar».'
       }`,
   },
+  rds: {
+    label: 'Datos de la radio (RDS)',
+    traffic: 'tránsito',
+    trafficNow: 'tránsito ahora',
+    programs: [
+      '', 'Noticias', 'Actualidad', 'Información', 'Deportes', 'Educación', 'Teatro', 'Cultura', 'Ciencia', 'Variedades',
+      'Pop', 'Rock', 'Melódica', 'Clásica ligera', 'Clásica', 'Otra música', 'Clima', 'Economía', 'Infantil', 'Sociedad',
+      'Religión', 'Llamadas', 'Viajes', 'Ocio', 'Jazz', 'Country', 'Música nacional', 'Retro', 'Folklore', 'Documental',
+      'Prueba de alarma', 'Alarma',
+    ],
+  },
   pager: {
     label: 'Mensajes de pagers',
     counts: (messages: number, pagers: number) => `Mensajes: ${messages} · pagers: ${pagers}`,

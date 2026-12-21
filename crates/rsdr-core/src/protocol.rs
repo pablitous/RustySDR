@@ -116,6 +116,10 @@ pub enum ServerMessage {
     },
     /// Una llamada de radio digital empezó, cambió o terminó (se reconoce por su `id`).
     Call(CallInfo),
+    /// Datos de la FM comercial que se escucha (RDS); `None` si todavía no hay.
+    Rds {
+        station: Option<RdsInfo>,
+    },
     /// Apareció o se perdió una señal de radio digital, con su código de color si tiene.
     Signal {
         mode: String,
@@ -259,6 +263,20 @@ pub struct CallInfo {
     pub message: Option<String>,
     pub encrypted: bool,
     pub emergency: bool,
+}
+
+/// Lo que dice de sí misma una FM comercial (RDS).
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+pub struct RdsInfo {
+    /// Código de la radio, en hexadecimal.
+    pub pi: String,
+    pub name: Option<String>,
+    pub text: Option<String>,
+    /// Tipo de programa (0 a 31; 0 = no informa).
+    pub program: u8,
+    /// La radio da información del tránsito, y la está dando ahora.
+    pub traffic: bool,
+    pub announcement: bool,
 }
 
 /// Valores del byte `flags` en los frames de audio.

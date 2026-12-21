@@ -43,6 +43,19 @@ export interface CallInfo {
   emergency: boolean;
 }
 
+/** Lo que dice de sí misma una FM comercial (RDS). */
+export interface RdsInfo {
+  /** Código de la radio, en hexadecimal. */
+  pi: string;
+  name: string | null;
+  text: string | null;
+  /** Tipo de programa (0 a 31; 0 = no informa). */
+  program: number;
+  /** La radio da información del tránsito, y la está dando ahora. */
+  traffic: boolean;
+  announcement: boolean;
+}
+
 /** Una imagen guardada en el servidor. */
 export interface ImageInfo {
   file: string;
@@ -239,6 +252,7 @@ export type ServerMessage =
   | ({ type: 'decoded' } & Decoded)
   | { type: 'decoded_text'; mode: DigitalMode; text: string }
   | ({ type: 'call' } & CallInfo)
+  | { type: 'rds'; station: RdsInfo | null }
   | { type: 'signal'; mode: CallModeName; on: boolean; color: number | null }
   | { type: 'image_start'; mode: DigitalMode; id: number; format: string; width: number; height: number }
   | { type: 'image_end'; mode: DigitalMode; id: number; image: ImageInfo | null }

@@ -106,6 +106,17 @@ export const en: Dict = {
             : 'To hear the voice, press “Listen”.'
       }`,
   },
+  rds: {
+    label: 'Station data (RDS)',
+    traffic: 'traffic',
+    trafficNow: 'traffic now',
+    programs: [
+      '', 'News', 'Current affairs', 'Information', 'Sport', 'Education', 'Drama', 'Culture', 'Science', 'Varied',
+      'Pop', 'Rock', 'Easy listening', 'Light classical', 'Serious classical', 'Other music', 'Weather', 'Finance',
+      "Children's", 'Social affairs', 'Religion', 'Phone-in', 'Travel', 'Leisure', 'Jazz', 'Country', 'National music',
+      'Oldies', 'Folk music', 'Documentary', 'Alarm test', 'Alarm',
+    ],
+  },
   pager: {
     label: 'Pager messages',
     counts: (messages: number, pagers: number) => `Messages: ${messages} · pagers: ${pagers}`,

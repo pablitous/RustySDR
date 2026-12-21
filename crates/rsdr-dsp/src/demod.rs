@@ -148,6 +148,8 @@ pub struct DemodChain {
     squelch_open: bool,
     work: Vec<Complex32>,
     demod: Vec<f32>,
+    /// FM ancha demodulada sin de-énfasis: además del audio trae el RDS.
+    mpx: Vec<f32>,
     pll: Pll,
 }
 
@@ -239,6 +241,7 @@ impl DemodChain {
             squelch_open: true,
             work: Vec::new(),
             demod: Vec::new(),
+            mpx: Vec::new(),
             pll: Pll::new(if_rate),
         }
     }
@@ -258,6 +261,11 @@ impl DemodChain {
     /// Nivel de la señal en el canal (dBFS), para el S-meter.
     pub fn level_db(&self) -> f32 {
         self.level
+    }
+
+    /// La señal completa del último bloque de WFM, a la tasa `if_rate` (vacía en otros modos).
+    pub fn mpx(&self) -> &[f32] {
+        &self.mpx
     }
 
     /// Aplica nuevos parámetros. Cambiar la frecuencia, el squelch o el filtro no corta el audio
@@ -296,6 +304,7 @@ impl DemodChain {
 
     /// Procesa IQ a la tasa del receptor y agrega audio (−1..1) a `out`.
     pub fn process(&mut self, iq: &[Complex32], out: &mut Vec<f32>) {
+        self.mpx.clear();
         let mut shifted = iq.to_vec();
         self.shifter.process_in_place(&mut shifted);
         self.work.clear();
@@ -343,6 +352,7 @@ impl DemodChain {
                     let d = (c * self.prev.conj()).arg() * scale;
                     self.prev = c;
                     if wfm {
+                        self.mpx.push(d);
                         self.deemph += (d - self.deemph) * self.deemph_alpha;
                         self.demod.push(self.deemph);
                     } else {

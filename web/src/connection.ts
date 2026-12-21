@@ -63,6 +63,7 @@ class Connection {
       set({
         status: 'closed',
         smeterDb: null,
+        rds: null,
         image: image?.done ? image : null,
         signal: null,
         voiceSlot: null,
@@ -136,7 +137,7 @@ class Connection {
     } else {
       this.send({ type: 'audio', enabled: false });
       await audioPlayer.stop();
-      useApp.getState().set({ smeterDb: null });
+      useApp.getState().set({ smeterDb: null, rds: null });
     }
   }
 
@@ -209,6 +210,10 @@ class Connection {
         });
         break;
       }
+      case 'rds':
+        // Uno que venía en camino cuando se apagó el audio ya no vale.
+        app.set({ rds: app.audioOn ? msg.station : null });
+        break;
       case 'signal':
         app.set({ signal: { mode: msg.mode, on: msg.on, color: msg.color } });
         break;

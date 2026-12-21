@@ -42,6 +42,12 @@ toml = "1"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 
+# Sin optimizar, el cálculo de señal no llega a tiempo real y la FM se corta.
+[profile.dev.package.rsdr-dsp]
+opt-level = 3
+[profile.dev.package.rustfft]
+opt-level = 3
+
 [profile.release]
 lto = "thin"
 codegen-units = 1

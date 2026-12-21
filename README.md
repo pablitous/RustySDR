@@ -74,6 +74,12 @@ Las casillas **Bandas** y **Bookmarks** muestran u ocultan el plan de bandas y l
 bookmarks; verde: modos digitales); un clic en una la sintoniza. Son los que trae OpenWebRX+
 ([origen](crates/rsdr-server/data/openwebrxplus/README.md)), según la región ITU de la ubicación configurada.
 
+## FM comercial: RDS
+
+Al escuchar una FM en **WFM**, sobre el espectro aparecen el nombre de la radio, el tipo de programa y el texto que manda, que suele
+ser la canción. No hay que elegir nada: si la radio transmite RDS y llega bien, sale en unos segundos (el texto puede
+tardar un poco más). Los tipos de programa son los de la norma europea; en Estados Unidos y Canadá usan otra lista.
+
 ## Modos de texto: CW, RTTY, PSK31 y NAVTEX
 
 Se decodifican dentro de RustySDR, sin programas aparte, y el texto aparece en el panel de la derecha. Hay que

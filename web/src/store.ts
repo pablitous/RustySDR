@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { tuningStep } from './tuning';
-import type { Bandplan, CallInfo, CallModeName, Decoded, DigitalMode, ImageInfo, ModeInfo, ModeName, ReceiverInfo, ReceiverState } from './protocol';
+import type { Bandplan, CallInfo, CallModeName, Decoded, DigitalMode, ImageInfo, ModeInfo, ModeName, RdsInfo, ReceiverInfo, ReceiverState } from './protocol';
 
 /** Letras que se guardan de cada modo de texto. */
 export const MAX_TEXT = 20_000;
@@ -44,6 +44,8 @@ export interface AppStore {
   volume: number;
   muted: boolean;
   smeterDb: number | null;
+  /** Datos de la FM comercial que se escucha; `null` si no manda o todavía no llegaron. */
+  rds: RdsInfo | null;
   // Modos digitales
   decoded: Decoded[];
   /** Texto corrido recibido en cada modo que lo da (RTTY). */
@@ -91,6 +93,7 @@ export const useApp = create<AppStore>((set) => ({
   volume: 0.8,
   muted: false,
   smeterDb: null,
+  rds: null,
   decoded: [],
   texts: {},
   calls: [],

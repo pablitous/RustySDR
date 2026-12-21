@@ -2,7 +2,9 @@
 //! devuelve audio en tramas de 20 ms, más el nivel de señal para el S-meter.
 
 use crate::receiver::ReceiverHandle;
-use rsdr_dsp::{DemodChain, DemodParams};
+use rsdr_core::protocol::RdsInfo;
+use rsdr_dsp::rds::Station;
+use rsdr_dsp::{DemodChain, DemodParams, Mode, Rds};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use tokio::sync::broadcast::error::RecvError;
@@ -13,6 +15,8 @@ pub enum DspOutput {
     Audio { rate: u32, pcm: Vec<i16> },
     /// Nivel en dBFS.
     Level(f32),
+    /// Cambiaron los datos de la FM comercial; `None` si dejó de haber.
+    Rds(Option<RdsInfo>),
     /// Mensaje del decodificador digital.
     Decoded(Box<rsdr_core::protocol::Decoded>),
     /// Texto corrido de un modo como RTTY.
@@ -89,6 +93,50 @@ impl Drop for ClientDsp {
     }
 }
 
+/// RDS de la FM que se escucha: arranca solo en WFM, y de cero al cambiar de radio.
+#[derive(Default)]
+struct RdsTap {
+    decoder: Option<Rds>,
+    offset_hz: f64,
+    /// Lo último que le llegó al oyente.
+    sent: Option<Station>,
+}
+
+impl RdsTap {
+    /// Más que esto es otra radio; menos, un ajuste fino.
+    const RETUNE_HZ: f64 = 40_000.0;
+
+    fn process(&mut self, chain: &DemodChain, out: &mpsc::Sender<DspOutput>) {
+        let p = chain.params();
+        if p.mode != Mode::Wfm || (p.offset_hz - self.offset_hz).abs() > Self::RETUNE_HZ {
+            self.decoder = None;
+        }
+        if p.mode == Mode::Wfm {
+            let decoder = self.decoder.get_or_insert_with(|| {
+                self.offset_hz = p.offset_hz;
+                Rds::new(chain.if_rate())
+            });
+            decoder.process(chain.mpx());
+        }
+        let now = self.decoder.as_ref().and_then(Rds::station);
+        // Si no hay lugar en la cola, se prueba de nuevo en el próximo bloque.
+        if now != self.sent.as_ref() && out.try_send(DspOutput::Rds(now.map(info))).is_ok() {
+            self.sent = now.cloned();
+        }
+    }
+}
+
+fn info(s: &Station) -> RdsInfo {
+    RdsInfo {
+        pi: format!("{:04X}", s.pi),
+        name: s.name.clone(),
+        text: s.text.clone(),
+        program: s.program,
+        traffic: s.traffic,
+        announcement: s.announcement,
+    }
+}
+
 fn run(
     shared: Arc<Shared>,
     mut iq: tokio::sync::broadcast::Receiver<Arc<crate::receiver::IqBlock>>,
@@ -99,6 +147,7 @@ fn run(
     let mut chain = DemodChain::new(rate as f64, shared.params.lock().expect("lock").clone());
     let mut audio: Vec<f32> = Vec::new();
     let mut blocks = 0u32;
+    let mut rds = RdsTap::default();
 
     while !shared.stop.load(Ordering::Acquire) {
         let block = match iq.blocking_recv() {
@@ -116,6 +165,7 @@ fn run(
             chain = DemodChain::new(rate as f64, shared.params.lock().expect("lock").clone());
             seen = generation;
             audio.clear();
+            rds.decoder = None;
         } else if generation != seen {
             let before = chain.audio_rate();
             chain.update(shared.params.lock().expect("lock").clone());
@@ -126,6 +176,7 @@ fn run(
         }
 
         chain.process(&block.samples, &mut audio);
+        rds.process(&chain, &out);
         let audio_rate = chain.audio_rate();
         let frame = (audio_rate / 50) as usize;
         let mut start = 0;

@@ -165,6 +165,9 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>) -> anyhow::Result<()
                     Some(DspOutput::Level(db)) => {
                         socket.send(text(&ServerMessage::Smeter { db: (db * 10.0).round() / 10.0 })).await?;
                     }
+                    Some(DspOutput::Rds(station)) => {
+                        socket.send(text(&ServerMessage::Rds { station })).await?;
+                    }
                     Some(DspOutput::Decoded(d)) => {
                         app.spots.add(&d, &l.rx.id);
                         socket.send(text(&ServerMessage::Decoded(*d))).await?;

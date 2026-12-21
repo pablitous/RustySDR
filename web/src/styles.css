@@ -32,6 +32,18 @@ html, body, #root { height: 100%; margin: 0; background: var(--bg); color: var(-
   font-size: 12px; padding: 2px 8px; border-radius: 999px;
   background: rgba(56, 189, 248, 0.15); color: var(--accent); align-self: center;
 }
+.rds {
+  position: absolute; top: 8px; left: 8px; max-width: min(420px, calc(100% - 16px)); display: flex; flex-direction: column;
+  padding: 6px 12px; border-radius: 10px; background: rgba(11, 15, 20, 0.75); border: 1px solid var(--line);
+  backdrop-filter: blur(4px); font-size: 13px; line-height: 1.35; pointer-events: none;
+}
+/* Que no tape los controles del zoom. */
+@media (max-width: 1100px) { .rds { top: 52px; } }
+.rds-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; white-space: nowrap; }
+.rds-head strong { font-size: 15px; color: var(--accent); white-space: pre; }
+.rds-head small { color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+.rds-head small.on { background: var(--warn); border-radius: 4px; padding: 0 3px; }
+.rds-text { overflow-wrap: anywhere; }
 .profile { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
 .profile select {
   background: var(--bg); color: var(--text); border: 1px solid var(--line);

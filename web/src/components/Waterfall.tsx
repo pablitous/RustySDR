@@ -8,6 +8,7 @@ import { dragFilter, nudgeFilter, resetFilter, type Grip } from '../filter';
 import { useWidth } from '../useWidth';
 import { zoomAround, zoomAt } from '../zoom';
 import { useT } from '../i18n';
+import { RdsInfo } from './RdsInfo';
 
 /** Ancho mínimo en pantalla (px) para poder agarrar el filtro; con menos hay que acercar el zoom. */
 const MIN_GRIP_PX = 24;
@@ -203,6 +204,7 @@ export function Waterfall() {
         )}
       </div>
       <div className="tune-marker" style={{ left: `${pos(tunedOffset)}%` }} />
+      <RdsInfo />
       <div className="zoom-bar" role="group" aria-label={t.waterfall.zoom}>
         <button className="chip" onClick={() => zoomAround(0.5)} disabled={zoom <= 1} title={t.waterfall.zoomOut}>
           −
