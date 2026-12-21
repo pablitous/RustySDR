@@ -5,12 +5,14 @@ import { MAX_CALLS, MAX_DECODED, MAX_TEXT, useApp } from './store';
 import { audioPlayer } from './audio';
 import { decodeAdpcm, decodePcm16 } from './adpcm';
 import { currentLang, useLang } from './i18n';
+import { expandRow } from './reducedRow';
 import { liveImage } from './liveImage';
 import {
   AudioFlags,
   FRAME_HEADER_LEN,
   FrameKind,
   PROTOCOL_VERSION,
+  WaterfallFlags,
   type Bandplan,
   type CallInfo,
   type ClientMessage,
@@ -242,7 +244,8 @@ class Connection {
     if (data.length < FRAME_HEADER_LEN) return;
     const payload = data.subarray(FRAME_HEADER_LEN);
     if (data[0] === FrameKind.Waterfall) {
-      for (const fn of this.rowListeners) fn(payload);
+      const row = data[1] === WaterfallFlags.Reduced ? expandRow(payload) : payload;
+      for (const fn of this.rowListeners) fn(row);
     } else if (data[0] === FrameKind.Audio) {
       const samples = data[1] === AudioFlags.Adpcm ? decodeAdpcm(payload) : decodePcm16(payload);
       audioPlayer.push(samples);

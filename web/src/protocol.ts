@@ -74,6 +74,7 @@ export type ClientMessage =
   | { type: 'set_squelch'; db: number | null }
   | { type: 'audio'; enabled: boolean }
   | { type: 'voice_slot'; slot: number | null }
+  | { type: 'waterfall'; width: number | null; lo?: number; span?: number }
   | { type: 'ping'; t: number };
 
 export interface ProfileInfo {
@@ -265,4 +266,6 @@ export const FrameKind = {
   SecondaryWaterfall: 0x03,
   Image: 0x04,
 } as const;
+/** Fila de cascada completa, o reducida para ahorrar datos. */
+export const WaterfallFlags = { Full: 0, Reduced: 1 } as const;
 export const AudioFlags = { Pcm16: 0, Adpcm: 1 } as const;

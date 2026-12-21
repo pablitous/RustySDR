@@ -400,6 +400,7 @@ select.chip { padding: 5px 8px; }
 .menu, .more { display: contents; }
 .menu .view-options { display: none; }
 .zoom-bar .view-options { display: contents; }
+.zoom-bar .saver { display: none; }
 .menu-button, .more-button, .controls .tune-buttons { display: none; }
 .tune-buttons .chip { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 @media (pointer: coarse) { .controls .tune-buttons { display: flex; } }
@@ -431,6 +432,7 @@ select.chip { padding: 5px 8px; }
   .menu .status { margin: 0; order: 5; }
   .menu .chip { display: flex; align-items: center; justify-content: center; min-height: 42px; }
   .menu .view-options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
+  .menu .saver { grid-column: 1 / -1; }
   .menu .check { min-height: 42px; gap: 8px; font-size: 14px; color: var(--text); }
   .menu .check input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
 

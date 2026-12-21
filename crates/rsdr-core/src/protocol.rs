@@ -49,9 +49,23 @@ pub enum ClientMessage {
     VoiceSlot {
         slot: Option<u8>,
     },
+    /// Ahorro de datos: mandar la cascada solo con el detalle que entra en `width` puntos de
+    /// pantalla, que muestran la parte de la banda desde `lo` (0 a 1) y de ancho `span`.
+    /// `width` 0 = no mandarla (la página no está a la vista); `null` = completa.
+    Waterfall {
+        width: Option<u32>,
+        #[serde(default)]
+        lo: f32,
+        #[serde(default = "whole")]
+        span: f32,
+    },
     Ping {
         t: f64,
     },
+}
+
+fn whole() -> f32 {
+    1.0
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -289,7 +303,7 @@ pub mod audio_flags {
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FrameKind {
-    /// Fila de cascada: `u8` por bin.
+    /// Fila de cascada: `u8` por bin. Con `flags` 1 viene reducida (ver `reduce_row` en rsdr-dsp).
     Waterfall = 0x01,
     /// Audio; el códec va en `flags` (ver [`audio_flags`]).
     Audio = 0x02,

@@ -9,6 +9,7 @@ import { useWidth } from '../useWidth';
 import { tuneSteps } from '../steps';
 import { zoomAround, zoomAt, zoomTo } from '../zoom';
 import { useT } from '../i18n';
+import { useDataSaver } from '../useDataSaver';
 import { RdsInfo } from './RdsInfo';
 import { ViewOptions } from './ViewOptions';
 
@@ -51,6 +52,8 @@ export function Waterfall() {
 
   const view = rx ? viewRange(rx.sample_rate, zoom, viewCenter) : { lo: 0, span: 1, center: 0 };
   if (rx) viewRef.current = { start: view.lo / rx.sample_rate + 0.5, span: view.span / rx.sample_rate };
+
+  useDataSaver(boxWidth, viewRef.current.start, viewRef.current.span);
 
   useEffect(() => {
     let wf: WaterfallGl;

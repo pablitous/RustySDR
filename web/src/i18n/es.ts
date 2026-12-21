@@ -455,6 +455,8 @@ export const es = {
       ] ?? '',
   },
   waterfall: {
+    saver: 'Ahorro de datos',
+    saverTitle: 'La cascada llega con el detalle justo para esta pantalla, y se pausa con la página oculta',
     label: 'Cascada: hacé clic para sintonizar',
     zoom: 'Zoom de la cascada',
     zoomOut: 'Alejar (Ctrl+rueda)',

@@ -1,5 +1,5 @@
 import { useT } from '../i18n';
-import { setVisible, useApp } from '../store';
+import { setDataSaver, setVisible, useApp } from '../store';
 
 /** Contraste automático y qué partes se muestran. En el celular van en el menú. */
 export function ViewOptions() {
@@ -7,6 +7,7 @@ export function ViewOptions() {
   const showSpectrum = useApp((s) => s.showSpectrum);
   const showBands = useApp((s) => s.showBands);
   const showMarks = useApp((s) => s.showMarks);
+  const dataSaver = useApp((s) => s.dataSaver);
   const set = useApp((s) => s.set);
   const t = useT();
   return (
@@ -30,6 +31,10 @@ export function ViewOptions() {
       <label className="check" title={t.ruler.marksTitle}>
         <input type="checkbox" checked={showMarks} onChange={(e) => setVisible({ showMarks: e.target.checked })} />
         {t.ruler.marks}
+      </label>
+      <label className="check saver" title={t.waterfall.saverTitle}>
+        <input type="checkbox" checked={dataSaver} onChange={(e) => setDataSaver(e.target.checked)} />
+        {t.waterfall.saver}
       </label>
     </div>
   );

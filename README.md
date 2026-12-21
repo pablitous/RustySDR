@@ -83,6 +83,8 @@ La misma página se acomoda sola a la pantalla:
 - El filtro se corre arrastrando la curva amarilla.
 - El botón de los controles deslizantes, abajo a la derecha, abre filtro, paso, squelch y volumen.
 - El menú **☰** tiene el perfil, el mapa, la configuración, el idioma y qué partes se muestran.
+- **Ahorro de datos** (en el menú) viene prendido: la cascada llega con el detalle justo para la pantalla y se pausa con
+  la página oculta, mientras el audio sigue. Vale también para el ancho de banda de tu servidor.
 
 ## FM comercial: RDS
 

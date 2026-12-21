@@ -37,6 +37,8 @@ export interface AppStore {
   showMarks: boolean;
   /** Panel de estado (estadísticas de la conexión y del servidor). */
   showStatus: boolean;
+  /** Ahorro de datos: la cascada llega con el detalle justo para la pantalla. */
+  dataSaver: boolean;
   /** Contraste automático de la cascada. */
   wfAuto: boolean;
   // Audio
@@ -88,6 +90,10 @@ export const useApp = create<AppStore>((set) => ({
   showBands: localStorage.getItem('rustysdr.bands') !== 'off',
   showMarks: localStorage.getItem('rustysdr.marks') !== 'off',
   showStatus: localStorage.getItem('rustysdr.status') === 'on',
+  // En el celular viene prendido, porque suele estar con datos móviles.
+  dataSaver:
+    (localStorage.getItem('rustysdr.saver') ?? (matchMedia('(max-width: 640px), (max-height: 500px)').matches ? 'on' : 'off')) ===
+    'on',
   wfAuto: false,
   audioOn: false,
   volume: 0.8,
@@ -116,6 +122,11 @@ export function setVisible(patch: Partial<Pick<AppStore, 'showSpectrum' | 'showB
   localStorage.setItem('rustysdr.bands', s.showBands ? 'on' : 'off');
   localStorage.setItem('rustysdr.marks', s.showMarks ? 'on' : 'off');
   localStorage.setItem('rustysdr.status', s.showStatus ? 'on' : 'off');
+}
+
+export function setDataSaver(on: boolean) {
+  localStorage.setItem('rustysdr.saver', on ? 'on' : 'off');
+  useApp.getState().set({ dataSaver: on });
 }
 
 /** Paso de sintonía actual: el elegido a mano, el del perfil o el del modo. */

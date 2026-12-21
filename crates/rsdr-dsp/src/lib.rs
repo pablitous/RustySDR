@@ -12,4 +12,4 @@ pub mod waterfall;
 pub use demod::{DemodChain, DemodParams, Mode};
 pub use num_complex::Complex32;
 pub use rds::Rds;
-pub use waterfall::{WaterfallFft, quantize_db};
+pub use waterfall::{WaterfallFft, quantize_db, reduce_row};

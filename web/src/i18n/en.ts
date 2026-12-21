@@ -454,6 +454,8 @@ export const en: Dict = {
       '',
   },
   waterfall: {
+    saver: 'Data saver',
+    saverTitle: 'The waterfall arrives with just enough detail for this screen, and pauses while the page is hidden',
     label: 'Waterfall: click to tune',
     zoom: 'Waterfall zoom',
     zoomOut: 'Zoom out (Ctrl+wheel)',

@@ -103,9 +103,91 @@ pub fn quantize_db(row: &[f32], db_min: f32, db_max: f32) -> Vec<u8> {
         .collect()
 }
 
+/// Puntos de la vista general cuando hay zoom.
+const OVERVIEW: usize = 1024;
+
+/// Fila reducida a lo que se ve en una pantalla chica: toda la banda con poco detalle y, si hay
+/// zoom, la parte visible con el que hace falta. `width` es el ancho en puntos de la pantalla y
+/// `lo` y `span` la parte de la banda que muestra, en fracciones.
+///
+/// Empieza con 16 bytes (LE): largo de la fila original (u32), dónde empieza la parte con detalle
+/// (u32), cuántos puntos tiene (u32), y cuántos de la fila original junta cada punto de la vista
+/// general y de la parte con detalle (u16 y u16). Siguen los puntos de una y de otra.
+pub fn reduce_row(row: &[u8], width: usize, lo: f32, span: f32) -> Vec<u8> {
+    let n = row.len();
+    let span = span.clamp(1e-3, 1.0);
+    let lo = lo.clamp(0.0, 1.0 - span);
+    // La mayor reducción que deja al menos un valor por punto de la pantalla.
+    let wanted = (width.max(1) as f32 / span) as usize;
+    let mut detail = 1;
+    while n / (detail * 2) >= wanted && detail < 1 << 15 {
+        detail *= 2;
+    }
+    let coarse = (n / OVERVIEW).max(1);
+    let (overview, range) = if span > 0.99 || coarse <= detail {
+        (detail, 0..0)
+    } else {
+        // Un margen a cada lado, para que al arrastrar no se vea borroso enseguida.
+        let edge = |x: f32| (x.clamp(0.0, 1.0) * n as f32) as usize / detail * detail;
+        let margin = span / 8.0;
+        (coarse, edge(lo - margin)..edge(lo + span + margin))
+    };
+    let mut out = Vec::with_capacity(16 + n / overview + range.len() / detail + 1);
+    for x in [n, range.start, range.len() / detail] {
+        out.extend_from_slice(&(x as u32).to_le_bytes());
+    }
+    for x in [overview, detail] {
+        out.extend_from_slice(&(x as u16).to_le_bytes());
+    }
+    // El máximo de cada grupo, para no perder las señales angostas.
+    let peak = |c: &[u8]| c.iter().copied().max().unwrap_or(0);
+    out.extend(row.chunks(overview).map(peak));
+    out.extend(row[range].chunks(detail).map(peak));
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn header(b: &[u8]) -> [usize; 5] {
+        let long = |i: usize| u32::from_le_bytes(b[i..i + 4].try_into().unwrap()) as usize;
+        let short = |i: usize| u16::from_le_bytes([b[i], b[i + 1]]) as usize;
+        [long(0), long(4), long(8), short(12), short(14)]
+    }
+
+    #[test]
+    fn reduced_row_keeps_narrow_signals() {
+        let mut row = vec![10u8; 16_384];
+        row[5_000] = 200;
+        // Toda la banda en 780 puntos: 1024 valores.
+        let b = reduce_row(&row, 780, 0.0, 1.0);
+        assert_eq!(header(&b), [16_384, 0, 0, 16, 16]);
+        assert_eq!(b.len(), 16 + 1024);
+        assert_eq!(b[16 + 5_000 / 16], 200);
+        // Zoom 16 alrededor de la señal: el detalle está completo y todo pesa poco.
+        let lo = 5_000.0 / 16_384.0 - 1.0 / 32.0;
+        let b = reduce_row(&row, 780, lo, 1.0 / 16.0);
+        let [_, start, len, overview, detail] = header(&b);
+        assert_eq!((overview, detail), (16, 1));
+        assert!(b.len() == 16 + 1024 + len && b.len() < 2_500, "{}", b.len());
+        assert_eq!(b[16 + 1024 + 5_000 - start], 200);
+        assert_eq!(b[16 + 1024 + 5_000 - start + 1], 10);
+    }
+
+    #[test]
+    fn reduced_row_accepts_any_view() {
+        for n in [256, 65_536] {
+            for width in [0, 1, 500, 100_000] {
+                for (lo, span) in [(-1.0, 5.0), (0.9, 0.0), (1.0, 0.1), (0.3, 0.02)] {
+                    let b = reduce_row(&vec![1; n], width, lo, span);
+                    let [_, start, len, overview, detail] = header(&b);
+                    assert_eq!(b.len(), 16 + n / overview + len);
+                    assert!(start + len * detail <= n);
+                }
+            }
+        }
+    }
 
     #[test]
     fn tone_lands_in_right_bin_at_0dbfs() {

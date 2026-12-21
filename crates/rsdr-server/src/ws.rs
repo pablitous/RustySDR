@@ -94,6 +94,8 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>) -> anyhow::Result<()
     let mut state = l.rx.state();
     state.mark_changed();
     let started = Instant::now();
+    // Ahorro de datos: ancho de la pantalla y parte de la banda que muestra.
+    let mut screen: Option<(u32, f32, f32)> = None;
     let mut audio_seq = 0u16;
     let mut audio_rate = 0u32;
     let mut adpcm = AdpcmEncoder::default();
@@ -131,15 +133,21 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>) -> anyhow::Result<()
                     Err(RecvError::Lagged(_)) => continue,
                     Err(RecvError::Closed) => return Ok(()),
                 };
+                if matches!(screen, Some((0, ..))) {
+                    continue;
+                }
                 let (min, max) = { let s = state.borrow(); (s.db_min, s.db_max) };
                 let header = FrameHeader {
                     kind: FrameKind::Waterfall,
-                    flags: 0,
+                    flags: screen.is_some() as u8,
                     seq: row.seq as u16,
                     timestamp_ms: started.elapsed().as_millis() as u32,
                 };
-                let payload = header.encode(&rsdr_dsp::quantize_db(&row.db, min, max));
-                socket.send(Message::Binary(payload.into())).await?;
+                let mut bins = rsdr_dsp::quantize_db(&row.db, min, max);
+                if let Some((width, lo, span)) = screen {
+                    bins = rsdr_dsp::reduce_row(&bins, width as usize, lo, span);
+                }
+                socket.send(Message::Binary(header.encode(&bins).into())).await?;
             }
             out = dsp_out.recv() => {
                 match out {
@@ -262,6 +270,9 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>) -> anyhow::Result<()
                         if enabled {
                             audio_rate = 0; // fuerza reenviar el formato
                         }
+                    }
+                    Ok(ClientMessage::Waterfall { width, lo, span }) => {
+                        screen = width.map(|w| (w, lo, span));
                     }
                     Ok(ClientMessage::VoiceSlot { slot }) => l.set_voice_slot(slot),
                     Ok(ClientMessage::Ping { t }) => socket.send(text(&ServerMessage::Pong { t })).await?,
