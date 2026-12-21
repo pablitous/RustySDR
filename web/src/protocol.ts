@@ -6,7 +6,7 @@ export type AnalogMode = 'am' | 'sam' | 'nfm' | 'wfm' | 'usb' | 'lsb' | 'cw';
 /** Modos que dan mensajes con estación: van a la lista y al mapa. */
 export type SpotMode = 'ft8' | 'ft4' | 'wspr' | 'packet' | 'ais';
 /** Modos que dan texto corrido. */
-export type TextModeName = 'rtty170' | 'rtty450' | 'rtty85';
+export type TextModeName = 'rtty170' | 'rtty450' | 'rtty85' | 'bpsk31' | 'bpsk63' | 'navtex';
 export type DigitalMode = SpotMode | TextModeName;
 export type ModeName = AnalogMode | DigitalMode;
 

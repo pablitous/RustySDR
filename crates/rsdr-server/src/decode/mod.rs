@@ -5,19 +5,23 @@
 //! - APRS (sobre NFM) se decodifica acá mismo, en Rust: AFSK 1200, AX.25 y APRS.
 //! - AIS no usa el audio: decodifica sus dos canales directo del IQ del receptor (el audio que
 //!   se escucha es NFM de la frecuencia sintonizada).
-//! - RTTY (sobre CW: se sintoniza el centro de la señal y se oye en 700 Hz) entrega texto corrido.
+//! - RTTY, PSK31/63 y NAVTEX (sobre CW: se sintoniza el centro de la señal y se oye en 700 Hz)
+//!   entregan texto corrido.
 //!
 //! Para sumar un modo: una variante en [`DigitalMode`], su fila en [`SPECS`] y su decodificador
-//! en [`DigitalMode::start`]. En la web, su fila en `DIGITAL` (`web/src/tuning.ts`).
+//! en [`DigitalMode::start`], o en [`text::decoder`] si es de texto. En la web, su fila en `DIGITAL` (`web/src/tuning.ts`).
 
 pub mod afsk;
 pub mod ais;
 pub mod aprs;
 pub mod band;
 pub mod locator;
+pub mod navtex;
+pub mod psk;
 pub mod rtty;
 pub mod spots;
 pub mod text;
+pub mod tone;
 pub mod wsjt;
 
 use crate::ReceiverHandle;
@@ -44,6 +48,12 @@ pub enum DigitalMode {
     Rtty450,
     /// RTTY de 85 Hz, 50 baudios.
     Rtty85,
+    /// PSK31 (BPSK): 31,25 baudios.
+    Bpsk31,
+    /// PSK63 (BPSK): 62,5 baudios.
+    Bpsk63,
+    /// NAVTEX y demás SITOR-B: 170 Hz, 100 baudios, con corrección de errores.
+    Navtex,
 }
 
 /// Lo que distingue a un modo, aparte de su decodificador.
@@ -59,7 +69,7 @@ struct Spec {
     interval_ms: u64,
 }
 
-const SPECS: [Spec; 8] = {
+const SPECS: [Spec; 11] = {
     use DigitalMode::*;
     const fn spec(
         mode: DigitalMode,
@@ -87,6 +97,9 @@ const SPECS: [Spec; 8] = {
         spec(Rtty170, "rtty170", "RTTY 45/170", Mode::Cw, (-170, 170), 0),
         spec(Rtty450, "rtty450", "RTTY 50/450", Mode::Cw, (-320, 320), 0),
         spec(Rtty85, "rtty85", "RTTY 50/85", Mode::Cw, (-130, 130), 0),
+        spec(Bpsk31, "bpsk31", "PSK31", Mode::Cw, (-80, 80), 0),
+        spec(Bpsk63, "bpsk63", "PSK63", Mode::Cw, (-150, 150), 0),
+        spec(Navtex, "navtex", "NAVTEX", Mode::Cw, (-200, 200), 0),
     ]
 };
 
@@ -119,16 +132,6 @@ impl DigitalMode {
 
     /// Arranca el decodificador, o `None` si falta un programa externo.
     pub fn start(self, ctx: &Context) -> Option<Box<dyn Decoder>> {
-        let rtty = |shift_hz, baud, inverted| -> Option<Box<dyn Decoder>> {
-            let params = rtty::Params {
-                shift_hz,
-                baud,
-                inverted,
-                unshift_on_space: self == DigitalMode::Rtty170,
-            };
-            let decoder = rtty::Rtty::new(wsjt::RATE as f32, CW_TONE, params);
-            Some(Box::new(text::TextMode::new(self, decoder, ctx)))
-        };
         match self {
             DigitalMode::Ft8 | DigitalMode::Ft4 | DigitalMode::Wspr => {
                 ctx.tools.program(self)?;
@@ -136,9 +139,10 @@ impl DigitalMode {
             }
             DigitalMode::Packet => Some(Box::new(aprs::AprsDecoder::new(ctx))),
             DigitalMode::Ais => Some(Box::new(ais::AisDecoder::spawn(&ctx.rx, ctx.tx.clone()))),
-            DigitalMode::Rtty170 => rtty(170.0, 45.45, false),
-            DigitalMode::Rtty450 => rtty(450.0, 50.0, true),
-            DigitalMode::Rtty85 => rtty(85.0, 50.0, true),
+            _ => {
+                let decoder = text::decoder(self, CW_TONE)?;
+                Some(Box::new(text::TextMode::new(self, decoder, ctx)))
+            }
         }
     }
 
@@ -173,6 +177,10 @@ impl std::str::FromStr for DigitalMode {
     fn from_str(s: &str) -> Result<Self, ()> {
         if s.eq_ignore_ascii_case("aprs") {
             return Ok(DigitalMode::Packet);
+        }
+        // Es el mismo código; NAVTEX es su uso más común.
+        if s.eq_ignore_ascii_case("sitorb") {
+            return Ok(DigitalMode::Navtex);
         }
         SPECS
             .iter()
@@ -260,6 +268,14 @@ mod tests {
             let m: ListenMode = s.name.parse().unwrap();
             assert_eq!((m.digital, m.demod), (Some(s.mode), s.underlying));
             assert_eq!(s.mode.name(), s.name);
+        }
+    }
+
+    #[test]
+    fn modes_on_cw_give_text() {
+        for s in &SPECS {
+            let text = text::decoder(s.mode, CW_TONE).is_some();
+            assert_eq!(text, s.underlying == Mode::Cw, "{}", s.name);
         }
     }
 

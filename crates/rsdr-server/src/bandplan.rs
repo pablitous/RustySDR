@@ -103,8 +103,8 @@ pub struct Bandplan {
 
 /// Modo de RustySDR para escuchar una señal: el mismo si existe, o el analógico que corresponde.
 fn listen_mode(signal: &str, underlying: Option<&str>, freq: u64) -> String {
-    if signal.parse::<crate::decode::ListenMode>().is_ok() {
-        return signal.into();
+    if let Ok(m) = signal.parse::<crate::decode::ListenMode>() {
+        return m.name().into();
     }
     if let Some(u) = underlying {
         return u.into();
@@ -118,6 +118,15 @@ fn listen_mode(signal: &str, underlying: Option<&str>, freq: u64) -> String {
         _ => "nfm",
     }
     .into()
+}
+
+/// Dónde está la señal. OpenWebRX+ anota estos modos con la frecuencia de dial de USB, 1 kHz por
+/// debajo del centro de la señal, que es lo que sintoniza RustySDR.
+fn signal_freq(signal: &str, freq: u64) -> u64 {
+    match signal {
+        "rtty450" | "sitorb" => freq + 1000,
+        _ => freq,
+    }
 }
 
 /// Nombre corto de un modo digital para la etiqueta.
@@ -153,7 +162,7 @@ pub fn load(region: usize) -> Bandplan {
                 }
                 marks.push(Mark {
                     name: dial_label(&signal),
-                    freq_hz,
+                    freq_hz: signal_freq(&signal, freq_hz),
                     mode: listen_mode(&signal, underlying.as_deref(), freq_hz),
                     signal: signal.clone(),
                     description: String::new(),
@@ -177,7 +186,7 @@ pub fn load(region: usize) -> Bandplan {
     marks.extend(by_freq.into_values().map(|b| Mark {
         mode: listen_mode(&b.modulation, b.underlying.as_deref(), b.frequency),
         name: b.name,
-        freq_hz: b.frequency,
+        freq_hz: signal_freq(&b.modulation, b.frequency),
         signal: b.modulation,
         description: b.description,
         dial: false,
@@ -272,6 +281,22 @@ mod tests {
             for m in &p.marks {
                 assert!(m.mode.parse::<crate::decode::ListenMode>().is_ok(), "{m:?}");
             }
+        }
+    }
+
+    #[test]
+    fn text_modes_point_at_the_signal() {
+        let p = load(2);
+        for (name, freq, mode) in [
+            ("NAVTEX", 518_000, "navtex"),
+            ("MSI", 4_210_000, "navtex"),
+            ("DDK9", 10_100_800, "rtty450"),
+        ] {
+            let found = p
+                .marks
+                .iter()
+                .any(|m| m.name == name && m.freq_hz == freq && m.mode == mode);
+            assert!(found, "{name} en {freq}");
         }
     }
 

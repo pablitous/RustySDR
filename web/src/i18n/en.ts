@@ -71,7 +71,7 @@ export const en: Dict = {
     mapTitle: 'Map of the decoded stations, in another tab',
     cycleTitle: 'The audio of each cycle is decoded when it ends',
     next: (s: number) => `Next decode in ${s} s`,
-    textHint: 'Tune to the centre of the signal, between its two tones. The text shows up here as it arrives.',
+    textHint: 'Tune to the centre of the signal. The text shows up here as it arrives.',
     listening: (s: number) => `Listening… messages show up at the end of each ${s} s cycle.`,
     snr: 'Signal-to-noise ratio',
     dt: 'Time offset',

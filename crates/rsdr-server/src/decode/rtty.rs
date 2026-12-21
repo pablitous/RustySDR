@@ -5,8 +5,7 @@
 //! caracteres a partir del flanco del bit de arranque.
 
 use super::text::TextDecoder;
-use std::collections::VecDeque;
-use std::f32::consts::TAU;
+use super::tone::ToneFilter;
 
 /// Variante: separación de tonos, velocidad y sentido.
 #[derive(Clone, Copy, Debug)]
@@ -146,36 +145,6 @@ impl TextDecoder for Rtty {
     }
 }
 
-/// Amplitud de un tono sobre la última ventana de un bit.
-struct ToneFilter {
-    phase: f32,
-    step: f32,
-    window: VecDeque<(f32, f32)>,
-    sum: (f64, f64),
-}
-
-impl ToneFilter {
-    fn new(rate: f32, freq: f32, len: usize) -> Self {
-        Self {
-            phase: 0.0,
-            step: TAU * freq / rate,
-            window: vec![(0.0, 0.0); len].into(),
-            sum: (0.0, 0.0),
-        }
-    }
-
-    fn push(&mut self, x: f32) -> f32 {
-        let (sin, cos) = self.phase.sin_cos();
-        self.phase = (self.phase + self.step) % TAU;
-        let new = (x * cos, x * sin);
-        let old = self.window.pop_front().unwrap_or_default();
-        self.window.push_back(new);
-        self.sum.0 += (new.0 - old.0) as f64;
-        self.sum.1 += (new.1 - old.1) as f64;
-        self.sum.0.hypot(self.sum.1) as f32
-    }
-}
-
 /// ITA2; `\0` = no se muestra.
 const LETTERS: &[u8; 32] = b"\0E\nA SIU\0DRJNFCKTZLWHYPQOBG\0MXV\0";
 /// Cifras con los signos de ITA2 (los de EE. UU. difieren en unos pocos).
@@ -183,9 +152,10 @@ const FIGURES: &[u8; 32] = b"\x003\n- '87\0$4\0,!:(5+)2#6019?&\0./=\0";
 
 #[cfg(test)]
 mod tests {
+    use super::super::text::testing::{RATE, noise, run};
     use super::*;
+    use std::f32::consts::TAU;
 
-    const RATE: f32 = 12_000.0;
     const HAM: Params = Params {
         shift_hz: 170.0,
         baud: 45.45,
@@ -240,29 +210,8 @@ mod tests {
         out
     }
 
-    /// Ruido blanco repetible, de varianza `sigma²`.
-    fn noise(sigma: f32) -> impl FnMut() -> f32 {
-        let mut s = 0x1234_5678_9abc_def0u64;
-        move || {
-            let sum: f32 = (0..12)
-                .map(|_| {
-                    s ^= s << 13;
-                    s ^= s >> 7;
-                    s ^= s << 17;
-                    (s >> 40) as f32 / (1u64 << 24) as f32
-                })
-                .sum();
-            (sum - 6.0) * sigma
-        }
-    }
-
     fn decode(audio: &[f32], p: Params, center: f32) -> String {
-        let mut r = Rtty::new(RATE, center, p);
-        let mut out = String::new();
-        for b in audio.chunks(240) {
-            r.process(b, &mut out);
-        }
-        out
+        run(&mut Rtty::new(RATE, center, p), audio)
     }
 
     #[test]
@@ -295,25 +244,5 @@ mod tests {
             let s = decode(&audio, p, 700.0);
             assert!(s.len() <= 5, "{} caracteres de ruido: {s:?}", s.len());
         }
-    }
-
-    /// Grabaciones reales: `RTTY_RAW=archivo.raw` (16 bits, 12 kHz) `RTTY_ARGS=centro,separación,baudios,0|1`.
-    #[test]
-    #[ignore = "necesita una grabación"]
-    fn real_recording() {
-        let raw = std::fs::read(std::env::var("RTTY_RAW").unwrap()).unwrap();
-        let args = std::env::var("RTTY_ARGS").unwrap();
-        let a: Vec<f32> = args.split(',').map(|x| x.parse().unwrap()).collect();
-        let audio: Vec<f32> = raw
-            .chunks_exact(2)
-            .map(|b| i16::from_le_bytes([b[0], b[1]]) as f32 / 32768.0)
-            .collect();
-        let p = Params {
-            shift_hz: a[1],
-            baud: a[2],
-            inverted: a[3] != 0.0,
-            unshift_on_space: true,
-        };
-        println!("<<<{}>>>", decode(&audio, p, a[0]));
     }
 }

@@ -2955,6 +2955,7 @@ dependencies = [
  "rsdr-device",
  "rsdr-dsp",
  "rust-embed",
+ "rustfft",
  "serde",
  "serde_json",
  "sha2",

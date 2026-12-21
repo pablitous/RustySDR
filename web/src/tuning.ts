@@ -47,6 +47,9 @@ export const DIGITAL: Record<
   rtty170: { label: 'RTTY 45/170', panel: 'text', step: 10 },
   rtty450: { label: 'RTTY 50/450', panel: 'text', step: 10 },
   rtty85: { label: 'RTTY 50/85', panel: 'text', step: 10 },
+  bpsk31: { label: 'PSK31', panel: 'text', step: 10 },
+  bpsk63: { label: 'PSK63', panel: 'text', step: 10 },
+  navtex: { label: 'NAVTEX', panel: 'text', step: 10 },
 };
 
 const ANALOG_LABELS: Record<AnalogMode, string> = {
@@ -87,6 +90,9 @@ function filterLimits(mode: ModeName): [number, number] {
     case 'rtty170':
     case 'rtty450':
     case 'rtty85':
+    case 'bpsk31':
+    case 'bpsk63':
+    case 'navtex':
       return [-650, 3_000];
     case 'am':
     case 'sam':
