@@ -177,16 +177,19 @@ pub fn crc_ccitt(bytes: &[u8]) -> u16 {
     })
 }
 
-/// Los dos bits que manda el código convolucional al entrar `bit`; `state` son los cuatro
-/// anteriores, el más nuevo en el bit 0.
-fn convolve(state: usize, bit: bool) -> [bool; 2] {
+/// Código convolucional: los dos bits que manda al entrar uno. El primer dato son los bits
+/// anteriores, con el más nuevo en el bit 0.
+pub type Convolve = fn(usize, bool) -> [bool; 2];
+
+/// El de YSF, de largo 5.
+pub fn ysf_code(state: usize, bit: bool) -> [bool; 2] {
     let d = |i: usize| state >> (i - 1) & 1 == 1;
     [bit ^ d(3) ^ d(4), bit ^ d(1) ^ d(2) ^ d(4)]
 }
 
-/// Viterbi para el código convolucional de tasa 1/2 y largo 5 de YSF. Los últimos cuatro bits de
-/// datos son ceros. Devuelve los datos y cuántos bits recibidos no coinciden.
-pub fn viterbi(bits: &[bool]) -> (Vec<bool>, u32) {
+/// Viterbi para un código de tasa 1/2 con esa cantidad de estados (hasta 16). Los datos terminan
+/// en ceros, que lo dejan en el estado 0. Devuelve los datos y cuántos bits no coinciden.
+pub fn viterbi(bits: &[bool], states: usize, convolve: Convolve) -> (Vec<bool>, u32) {
     const BAD: u32 = u32::MAX / 2;
     let mut cost = [BAD; 16];
     cost[0] = 0;
@@ -194,8 +197,8 @@ pub fn viterbi(bits: &[bool]) -> (Vec<bool>, u32) {
     for pair in bits.chunks(2) {
         let mut next = [BAD; 16];
         let mut back = [0usize; 16];
-        for (to, (cost_to, back)) in next.iter_mut().zip(&mut back).enumerate() {
-            for old in [to >> 1, to >> 1 | 8] {
+        for (to, (cost_to, back)) in next.iter_mut().zip(&mut back).enumerate().take(states) {
+            for old in [to >> 1, (to >> 1) | (states / 2)] {
                 let sent = convolve(old, to & 1 == 1);
                 let c = cost[old] + u32::from(sent[0] != pair[0]) + u32::from(sent[1] != pair[1]);
                 if c < *cost_to {
@@ -245,12 +248,12 @@ pub mod testing {
         }
     }
 
-    pub fn convolutional(data: &[bool]) -> Vec<bool> {
+    pub fn convolutional(data: &[bool], states: usize, convolve: Convolve) -> Vec<bool> {
         let mut state = 0;
         data.iter()
             .flat_map(|&b| {
                 let out = convolve(state, b);
-                state = (state << 1 | usize::from(b)) & 15;
+                state = (state << 1 | usize::from(b)) & (states - 1);
                 out
             })
             .collect()
@@ -347,11 +350,11 @@ mod tests {
     fn viterbi_corrects_scattered_errors() {
         let mut data: Vec<bool> = (0..176).map(|i| i * i % 7 < 3).collect();
         data.extend([false; 4]);
-        let mut sent = convolutional(&data);
+        let mut sent = convolutional(&data, 16, ysf_code);
         for i in (5..360).step_by(29) {
             sent[i] ^= true;
         }
-        assert_eq!(viterbi(&sent), (data, 13));
+        assert_eq!(viterbi(&sent, 16, ysf_code), (data, 13));
     }
 
     #[test]

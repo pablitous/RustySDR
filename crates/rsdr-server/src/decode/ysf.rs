@@ -7,7 +7,7 @@
 use super::DigitalMode;
 use super::codec::{AMBE2_2450, AMBE2_3600, IMBE_7200};
 use super::fec::*;
-use super::fsk4::{Finder, Signal, Sync, symbols};
+use super::fsk::{Finder, Signal, Sync, symbols};
 use super::voice::{Event, Protocol, end_call, new_call};
 use rsdr_core::protocol::CallInfo;
 
@@ -34,7 +34,11 @@ struct Fich {
 
 impl Fich {
     fn parse(raw: &[bool]) -> Option<Self> {
-        let (coded, _) = viterbi(&deinterleave(raw, FICH, |i| (i % 5) * 20 + i / 5));
+        let (coded, _) = viterbi(
+            &deinterleave(raw, FICH, |i| (i % 5) * 20 + i / 5),
+            16,
+            ysf_code,
+        );
         let mut bits = Vec::with_capacity(48);
         for word in coded[..96].chunks(24) {
             let (value, errors) = nearest(to_u32(word), 12, golay_24_12);
@@ -61,7 +65,7 @@ fn deinterleave(raw: &[bool], count: usize, place: impl Fn(usize) -> usize) -> V
 
 /// Bytes de un canal de datos: código convolucional, CRC y blanqueo.
 fn data_channel(bits: &[bool]) -> Option<Vec<u8>> {
-    let (mut data, _) = viterbi(bits);
+    let (mut data, _) = viterbi(bits, 16, ysf_code);
     let len = data.len() - 4 - 16;
     let sent = to_u32(&data[len..len + 16]);
     data.truncate(len);
@@ -371,7 +375,7 @@ impl Protocol for Ysf {
 #[cfg(test)]
 mod tests {
     use super::super::fec::testing::*;
-    use super::super::fsk4::testing::*;
+    use super::super::fsk::testing::*;
     use super::super::voice::testing::{calls, receive, voice};
     use super::*;
 
@@ -395,7 +399,9 @@ mod tests {
             .collect();
         bits.extend([false; 4]);
         let mut out = vec![false; 200];
-        put(&mut out, &convolutional(&bits), |i| (i % 5) * 20 + i / 5);
+        put(&mut out, &convolutional(&bits, 16, ysf_code), |i| {
+            (i % 5) * 20 + i / 5
+        });
         out
     }
 
@@ -405,7 +411,7 @@ mod tests {
         let crc = crc_ccitt(&to_bytes(&bits));
         bits.extend(to_bits(crc as u32, 16));
         bits.extend([false; 4]);
-        convolutional(&bits)
+        convolutional(&bits, 16, ysf_code)
     }
 
     fn frame(fich: Vec<bool>, payload: &[bool]) -> Vec<f32> {

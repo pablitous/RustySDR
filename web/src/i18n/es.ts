@@ -234,7 +234,7 @@ export const es = {
     jt9Missing: 'jt9 no encontrado (FT8 y FT4)',
     wsprdMissing: 'wsprd no encontrado (WSPR)',
     codecserver: 'Voz digital: dirección de codecserver',
-    codecserverHint1: 'Para oír la voz de DMR y YSF hace falta',
+    codecserverHint1: 'Para oír la voz de DMR, YSF y D-Star hace falta',
     codecserverHint2:
       'con un chip AMBE o una biblioteca equivalente. Se instala aparte, en esta máquina o en otra de la red. Por ejemplo',
     codecserverHint3: 'Vacío = no se decodifica la voz.',

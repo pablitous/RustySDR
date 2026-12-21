@@ -8,7 +8,7 @@
 use super::DigitalMode;
 use super::codec::AMBE2_3600;
 use super::fec::*;
-use super::fsk4::{Finder, Signal, Sync, symbols};
+use super::fsk::{Finder, Signal, Sync, symbols};
 use super::voice::{Event, Protocol, end_call, new_call};
 use rsdr_core::protocol::CallInfo;
 
@@ -536,7 +536,7 @@ fn alias_text(blocks: &[Option<[u8; 7]>; 4]) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::super::fec::testing::*;
-    use super::super::fsk4::testing::*;
+    use super::super::fsk::testing::*;
     use super::super::voice::testing::{calls, voice as voice_of};
     use super::*;
 

@@ -56,6 +56,7 @@ export const DIGITAL: Record<
   sstvfm: { label: 'SSTV FM', panel: 'image', step: 5_000 },
   dmr: { label: 'DMR', panel: 'call', step: 2_500 },
   ysf: { label: 'YSF', panel: 'call', step: 2_500 },
+  dstar: { label: 'D-Star', panel: 'call', step: 2_500 },
 };
 
 const ANALOG_LABELS: Record<AnalogMode, string> = {

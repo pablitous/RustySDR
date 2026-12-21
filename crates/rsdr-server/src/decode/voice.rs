@@ -2,8 +2,8 @@
 //! IQ del receptor y se lo pasa al decodificador del protocolo, que entrega las llamadas; la voz
 //! comprimida va a codecserver (ver [`super::codec`]).
 
-use super::codec::{AMBE2_2450, AMBE2_3600, Codec, Rate};
-use super::fsk4::Discriminator;
+use super::codec::{AMBE_3600, AMBE2_2450, AMBE2_3600, Codec, Rate};
+use super::fsk::Discriminator;
 use super::{Context, DigitalMode};
 use crate::dsp::DspOutput;
 use crate::receiver::IqBlock;
@@ -93,6 +93,7 @@ impl VoiceDecoder {
         // El modo de voz más común de cada protocolo.
         let usual = match mode {
             DigitalMode::Ysf => AMBE2_2450,
+            DigitalMode::Dstar => AMBE_3600,
             _ => AMBE2_3600,
         };
         let voice = VoiceOut::new(ctx.codecserver.clone(), usual, ctx.tx.clone());
@@ -229,7 +230,13 @@ struct Channel {
 }
 
 impl Channel {
-    fn new(setup: (u64, u64, f64), make: Make) -> Self {
+    fn new(setup: (u64, u64, f64), mode: DigitalMode, make: Make) -> Self {
+        // D-Star ocupa la mitad.
+        let width = if mode == DigitalMode::Dstar {
+            4_000.0
+        } else {
+            6_000.0
+        };
         let (center, rate, offset) = setup;
         let rate = rate as f64;
         let total = smooth_decimation((rate / 48_000.0).floor() as usize);
@@ -238,7 +245,7 @@ impl Channel {
             setup,
             shifter: Shifter::new(rate, -offset),
             decim: Decimator::new(rate, total, 9_000.0),
-            disc: Discriminator::new(low),
+            disc: Discriminator::new(low, width),
             protocol: make(low, (center as f64 + offset).max(0.0) as u64),
         }
     }
@@ -274,7 +281,7 @@ fn run(
             if let Some(mut c) = channel.take() {
                 c.protocol.finish(&mut events);
             }
-            channel = setup.map(|s| Channel::new(s, make));
+            channel = setup.map(|s| Channel::new(s, mode, make));
         }
         if let (Some(c), Some(block)) = (&mut channel, &block) {
             work.clear();

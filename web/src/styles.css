@@ -389,5 +389,5 @@ select.chip { padding: 5px 8px; }
 .call-slot-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .call-slot.on { border-color: var(--ok); background: rgba(74, 222, 128, 0.08); }
 .call-slot b { font-size: 16px; }
-.aprs-detail.call { padding-left: 62px; }
+.aprs-detail.call, .aprs-text.call { padding-left: 62px; }
 .badge.bad { background: rgba(248, 113, 113, 0.16); color: var(--bad); }

@@ -10,7 +10,7 @@ export type TextModeName = 'cwdecoder' | 'rtty170' | 'rtty450' | 'rtty85' | 'bps
 /** Modos que dan imágenes. */
 export type ImageModeName = 'sstv' | 'sstvlsb' | 'sstvfm';
 /** Radio digital: da llamadas (quién habla y a quién). */
-export type CallModeName = 'dmr' | 'ysf';
+export type CallModeName = 'dmr' | 'ysf' | 'dstar';
 export type DigitalMode = SpotMode | TextModeName | ImageModeName | CallModeName;
 
 /** Una llamada de radio digital. */
@@ -35,6 +35,8 @@ export interface CallInfo {
   alias: string | null;
   /** Repetidor por el que pasa. */
   via: string | null;
+  /** Mensaje corto que manda la radio (D-Star). */
+  message: string | null;
   encrypted: boolean;
   emergency: boolean;
 }

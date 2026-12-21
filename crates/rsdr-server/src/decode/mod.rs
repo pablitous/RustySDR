@@ -7,7 +7,7 @@
 //!   se escucha es NFM de la frecuencia sintonizada).
 //! - CW, RTTY, PSK31/63 y NAVTEX (sobre CW: se sintoniza el centro de la señal y se oye en 700 Hz)
 //!   entregan texto corrido.
-//! - DMR y YSF tampoco usan el audio: del IQ sacan quién habla y a quién. La voz la decodifica un
+//! - DMR, YSF y D-Star tampoco usan el audio: del IQ sacan quién habla y a quién. La voz la decodifica un
 //!   programa aparte, codecserver (ver [`codec`]).
 //! - SSTV (sobre USB, LSB o FM) recibe imágenes, que se guardan en `images/`.
 //!
@@ -21,8 +21,9 @@ pub mod band;
 pub mod codec;
 pub mod cw;
 pub mod dmr;
+pub mod dstar;
 pub mod fec;
-pub mod fsk4;
+pub mod fsk;
 pub mod images;
 pub mod locator;
 pub mod navtex;
@@ -76,6 +77,8 @@ pub enum DigitalMode {
     Dmr,
     /// YSF (C4FM de Yaesu).
     Ysf,
+    /// D-Star (GMSK de Icom).
+    Dstar,
 }
 
 /// Lo que distingue a un modo, aparte de su decodificador.
@@ -91,7 +94,7 @@ struct Spec {
     interval_ms: u64,
 }
 
-const SPECS: [Spec; 17] = {
+const SPECS: [Spec; 18] = {
     use DigitalMode::*;
     const fn spec(
         mode: DigitalMode,
@@ -135,6 +138,7 @@ const SPECS: [Spec; 17] = {
         spec(SstvFm, "sstvfm", "SSTV FM", Mode::Nfm, (-6000, 6000), 0),
         spec(Dmr, "dmr", "DMR", Mode::Nfm, (-6000, 6000), 0),
         spec(Ysf, "ysf", "YSF", Mode::Nfm, (-6000, 6000), 0),
+        spec(Dstar, "dstar", "D-Star", Mode::Nfm, (-4000, 4000), 0),
     ]
 };
 
@@ -194,6 +198,11 @@ impl DigitalMode {
                 ctx,
                 self,
                 |rate, freq| Box::new(ysf::Ysf::new(rate, freq)),
+            ))),
+            DigitalMode::Dstar => Some(Box::new(voice::VoiceDecoder::spawn(
+                ctx,
+                self,
+                |rate, freq| Box::new(dstar::Dstar::new(rate, freq)),
             ))),
             DigitalMode::SstvUsb | DigitalMode::SstvLsb | DigitalMode::SstvFm => {
                 Some(Box::new(sstv::SstvDecoder::new(self, ctx)))

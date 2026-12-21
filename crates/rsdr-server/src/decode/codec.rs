@@ -41,6 +41,12 @@ pub const AMBE2_2450: Rate = Rate {
     value: "34",
     bytes: 7,
 };
+/// AMBE de 2400 bits por segundo más 1200 de corrección de errores: D-Star.
+pub const AMBE_3600: Rate = Rate {
+    name: "ratep",
+    value: "0130:0763:4000:0000:0000:0048",
+    bytes: 9,
+};
 /// IMBE de 7200 bits por segundo: YSF en el modo de voz ancho.
 pub const IMBE_7200: Rate = Rate {
     name: "ratep",

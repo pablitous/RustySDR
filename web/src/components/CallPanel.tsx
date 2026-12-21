@@ -16,7 +16,7 @@ const length = (ms: number) => {
 const who = (c: CallInfo, t: Dict) => c.alias ?? c.from ?? t.calls.unknown;
 
 const target = (c: CallInfo, t: Dict) =>
-  c.to === null ? (c.mode === 'ysf' ? t.calls.everyone : '') : c.group ? t.calls.group(c.to) : t.calls.direct(c.to);
+  c.to === null ? (c.mode !== 'dmr' && c.from ? t.calls.everyone : '') : c.group ? t.calls.group(c.to) : t.calls.direct(c.to);
 
 /** Radio digital: quién habla (en DMR, en cada canal de tiempo) y, abajo, las llamadas anteriores. */
 export function CallPanel() {
@@ -101,6 +101,7 @@ export function CallPanel() {
                   <Badges c={c} t={t} />
                   <span className="right muted small">{length((c.end ?? now) - c.start)}</span>
                 </div>
+                {c.message && <div className="aprs-text call">{c.message}</div>}
                 <div className="aprs-detail call">
                   {[
                     c.alias && c.from,
@@ -145,6 +146,7 @@ function Slot(p: {
         <>
           <b>{who(call, t)}</b>
           <span>{target(call, t)}</span>
+          {call.message && <span>{call.message}</span>}
           <span className="muted small">
             {length(now - call.start)}
             <Badges c={call} t={t} />

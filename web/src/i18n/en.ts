@@ -236,7 +236,7 @@ export const en: Dict = {
     jt9Missing: 'jt9 not found (FT8 and FT4)',
     wsprdMissing: 'wsprd not found (WSPR)',
     codecserver: 'Digital voice: codecserver address',
-    codecserverHint1: 'Hearing DMR and YSF voice needs',
+    codecserverHint1: 'Hearing DMR, YSF and D-Star voice needs',
     codecserverHint2:
       'with an AMBE chip or an equivalent library. It is installed separately, on this machine or another one on the network. For example',
     codecserverHint3: 'Empty = voice is not decoded.',

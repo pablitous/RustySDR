@@ -227,7 +227,7 @@ pub struct Decoded {
     pub ais: Option<serde_json::Value>,
 }
 
-/// Una llamada de radio digital (DMR, YSF).
+/// Una llamada de radio digital (DMR, YSF, D-Star).
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 pub struct CallInfo {
     pub id: u64,
@@ -252,6 +252,8 @@ pub struct CallInfo {
     pub alias: Option<String>,
     /// Repetidor por el que pasa.
     pub via: Option<String>,
+    /// Mensaje corto que manda la radio (D-Star).
+    pub message: Option<String>,
     pub encrypted: bool,
     pub emergency: bool,
 }

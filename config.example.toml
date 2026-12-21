@@ -16,7 +16,7 @@ legacy_protocol = true    # compatibilidad con clientes de OpenWebRX+ en /ws/
 # la imagen de Docker los trae; en una PC, instalá WSJT-X y RustySDR los encuentra solo.
 [decoders]
 # wsjt_path = 'C:\WSJT\wsjtx'  # solo si WSJT-X está en otra carpeta
-# codecserver = "localhost:1073"  # voz de DMR y YSF: programa aparte, https://github.com/jketterl/codecserver
+# codecserver = "localhost:1073"  # voz de DMR, YSF y D-Star: programa aparte, https://github.com/jketterl/codecserver
 decoding_depth = 3              # 1 rápida, 3 encuentra más señales débiles
 map_hours = 24                  # horas que queda cada estación en el mapa (spots.jsonl)
 

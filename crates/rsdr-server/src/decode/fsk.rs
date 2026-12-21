@@ -1,5 +1,5 @@
-//! Base de las radios digitales de 4 tonos a 4800 símbolos por segundo (DMR, YSF): del IQ a los
-//! símbolos, y búsqueda de los sincronismos por correlación.
+//! Base de las radios digitales a 4800 símbolos por segundo, de 4 tonos (DMR, YSF) o de 2 (D-Star):
+//! del IQ a los símbolos, y búsqueda de los sincronismos por correlación.
 
 use rsdr_dsp::Complex32;
 use rsdr_dsp::fir::{ComplexFir, complex_bandpass};
@@ -13,6 +13,25 @@ pub fn symbols(word: u64, count: usize) -> Vec<f32> {
         .rev()
         .map(|i| [1.0, 3.0, -1.0, -3.0][(word >> (2 * i) & 3) as usize])
         .collect()
+}
+
+/// Símbolos (−1 o +1) de `count` bits.
+pub fn two_level(word: u64, count: usize) -> Vec<f32> {
+    (0..count)
+        .rev()
+        .map(|i| if word >> i & 1 == 1 { 1.0 } else { -1.0 })
+        .collect()
+}
+
+/// Filtro gaussiano, cuyo ancho a −3 dB es `bt` veces los símbolos por segundo.
+fn gaussian(sps: f64, bt: f64) -> Vec<f32> {
+    let sigma = 2f64.ln().sqrt() / (std::f64::consts::TAU * bt) * sps;
+    let half = (3.0 * sigma).ceil() as i64;
+    let h: Vec<f64> = (-half..=half)
+        .map(|n| (-(n as f64 / sigma).powi(2) / 2.0).exp())
+        .collect();
+    let sum: f64 = h.iter().sum();
+    h.iter().map(|x| (x / sum) as f32).collect()
 }
 
 /// Filtro de raíz de coseno realzado (α = 0,2), igual al del transmisor.
@@ -64,9 +83,18 @@ pub struct Signal {
 }
 
 impl Signal {
+    /// Para 4 tonos.
     pub fn new(rate: f64) -> Self {
+        Self::with(rate, rrc(rate / BAUD))
+    }
+
+    /// Para GMSK, que no tiene un filtro del receptor establecido: este es el que mejor anduvo.
+    pub fn gmsk(rate: f64) -> Self {
+        Self::with(rate, gaussian(rate / BAUD, 0.5))
+    }
+
+    fn with(rate: f64, taps: Vec<f32>) -> Self {
         let sps = rate / BAUD;
-        let taps = rrc(sps);
         Self {
             sps,
             raw: vec![0.0; taps.len() - 1],
@@ -151,6 +179,16 @@ impl Signal {
             })
             .collect()
     }
+
+    /// Lo mismo para dos tonos: un bit por símbolo.
+    pub fn binary(&self, s: &Sync, at: f64, from: i32, count: usize) -> Vec<bool> {
+        (0..count)
+            .map(|k| {
+                let t = at + (from as f64 + k as f64) * self.sps;
+                (self.value(t) > s.center) != s.inverted
+            })
+            .collect()
+    }
 }
 
 /// Buscador de sincronismos.
@@ -217,9 +255,10 @@ pub struct Discriminator {
 }
 
 impl Discriminator {
-    pub fn new(rate: f64) -> Self {
+    /// `width`: cuánto deja pasar a cada lado del centro (Hz).
+    pub fn new(rate: f64, width: f32) -> Self {
         Self {
-            filter: ComplexFir::new(complex_bandpass(rate as f32, -6_000.0, 6_000.0, 2_500.0)),
+            filter: ComplexFir::new(complex_bandpass(rate as f32, -width, width, 2_500.0)),
             prev: Complex32::new(1.0, 0.0),
             scale: (rate / std::f64::consts::TAU) as f32,
         }
@@ -266,6 +305,22 @@ pub mod testing {
         x.iter().zip(n).map(|(a, b)| a + b + center).collect()
     }
 
+    /// Bits → frecuencia en GMSK (BT = 0,5, desviación de 1200 Hz).
+    pub fn gmsk(bits: &[bool], center: f32, noise_hz: f32) -> Vec<f32> {
+        let sps = (RATE / BAUD) as usize;
+        let taps = gaussian(sps as f64, 0.5);
+        let mut x = vec![0.0f32; bits.len() * sps + taps.len()];
+        for (i, &b) in bits.iter().enumerate() {
+            for n in i * sps..(i + 1) * sps {
+                for (k, t) in taps.iter().enumerate() {
+                    x[n + k] += if b { 1_200.0 * t } else { -1_200.0 * t };
+                }
+            }
+        }
+        let n = noise(x.len(), noise_hz);
+        x.iter().zip(n).map(|(a, b)| a + b + center).collect()
+    }
+
     /// Frecuencia de una grabación a 48 kHz: IQ de 16 bits (`.wav`), o ya demodulada (`.dis`).
     pub fn recording(path: &str, scale: f32) -> Vec<f32> {
         let v: Vec<f32> = std::fs::read(path)
@@ -282,7 +337,7 @@ pub mod testing {
             .map(|c| Complex32::new(c[1], c[0]))
             .collect();
         let mut hz = Vec::new();
-        Discriminator::new(RATE).process(&mut iq, &mut hz);
+        Discriminator::new(RATE, 6_000.0).process(&mut iq, &mut hz);
         hz
     }
 }
