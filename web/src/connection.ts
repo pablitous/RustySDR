@@ -1,7 +1,7 @@
 // Conexión WebSocket con el servidor RustySDR (protocolo v2), con reconexión automática.
 // Las filas de cascada y el audio NO pasan por React: van directo a WebGL y al AudioWorklet.
 
-import { MAX_DECODED, MAX_TEXT, useApp } from './store';
+import { MAX_CALLS, MAX_DECODED, MAX_TEXT, useApp } from './store';
 import { audioPlayer } from './audio';
 import { decodeAdpcm, decodePcm16 } from './adpcm';
 import { currentLang, useLang } from './i18n';
@@ -12,6 +12,7 @@ import {
   FrameKind,
   PROTOCOL_VERSION,
   type Bandplan,
+  type CallInfo,
   type ClientMessage,
   type ModeName,
   type ServerMessage,
@@ -57,9 +58,15 @@ class Connection {
       }
     };
     ws.onclose = () => {
-      const { image, set } = useApp.getState();
+      const { image, calls, set } = useApp.getState();
       // La imagen a medio recibir ya no va a terminar; si se guardó, está en la lista al reabrir.
-      set({ status: 'closed', smeterDb: null, image: image?.done ? image : null });
+      set({
+        status: 'closed',
+        smeterDb: null,
+        image: image?.done ? image : null,
+        signal: null,
+        calls: calls.map((c) => (c.end === null ? { ...c, end: Date.now() } : c)),
+      });
       const delay = Math.min(10_000, 500 * 2 ** this.retry++);
       setTimeout(() => this.connect(), delay);
     };
@@ -185,6 +192,20 @@ class Connection {
         app.set({ texts: { ...app.texts, [msg.mode]: all.slice(-MAX_TEXT) } });
         break;
       }
+      case 'call': {
+        const { type: _t, ...call } = msg;
+        // El número vuelve a empezar si se reinicia el servidor: por eso también el comienzo.
+        const same = (c: CallInfo) => c.id === call.id && c.start === call.start;
+        app.set({
+          calls: app.calls.some(same)
+            ? app.calls.map((c) => (same(c) ? call : c))
+            : [call, ...app.calls].slice(0, MAX_CALLS),
+        });
+        break;
+      }
+      case 'signal':
+        app.set({ signal: { mode: msg.mode, color: msg.color } });
+        break;
       case 'image_start':
         liveImage.start(msg.id, msg.width, msg.height);
         app.set({ image: { format: msg.format, height: msg.height, rows: 0, done: false, saved: false } });

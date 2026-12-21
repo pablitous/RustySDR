@@ -79,6 +79,9 @@ impl Listener {
             };
             self.decoder = self.mode.digital.and_then(|d| d.start(&ctx));
         }
+        if let Some(d) = &mut self.decoder {
+            d.tuned(self.params.offset_hz);
+        }
         let need = self.want_audio || self.decoder.as_ref().is_some_and(|d| d.needs_audio());
         match (need, self.dsp.is_some()) {
             (true, false) => {

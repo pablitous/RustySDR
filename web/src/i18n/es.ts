@@ -76,6 +76,22 @@ export const es = {
     audioHz: 'Frecuencia de audio sobre la de dial',
     message: 'Mensaje',
   },
+  calls: {
+    label: 'Llamadas de radio digital',
+    noSignal: 'sin señal',
+    color: (code: number) => `código de color ${code}`,
+    slot: (slot: number) => `Canal ${slot}`,
+    simplex: 'En directo',
+    free: 'libre',
+    unknown: 'sin identificar',
+    group: (id: string) => `→ grupo ${id}`,
+    direct: (id: string) => `→ ${id}`,
+    data: 'datos',
+    encrypted: 'cifrada',
+    emergency: 'emergencia',
+    listening:
+      'Esperando llamadas. Acá aparece quién habla y a qué grupo; la voz no se decodifica, así que en el audio solo se oye un zumbido.',
+  },
   images: {
     label: 'Imágenes recibidas',
     hint: 'Esperando una imagen. Se detecta sola cuando empieza una transmisión, y tarda entre 30 segundos y 5 minutos.',

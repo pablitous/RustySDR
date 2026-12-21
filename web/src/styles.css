@@ -382,3 +382,11 @@ select.chip { padding: 5px 8px; }
 .image-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
 .image-list li { display: flex; flex-direction: column; gap: 2px; font-size: 12px; font-variant-numeric: tabular-nums; }
 .image-list img { display: block; width: 100%; aspect-ratio: 5 / 4; object-fit: contain; border-radius: 4px; background: #000; }
+
+/* --- Llamadas de radio digital --- */
+.call-slots { display: flex; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.call-slot { flex: 1; min-width: 0; min-height: 84px; display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; overflow-wrap: anywhere; }
+.call-slot.on { border-color: var(--ok); background: rgba(74, 222, 128, 0.08); }
+.call-slot b { font-size: 16px; }
+.aprs-detail.call { padding-left: 62px; }
+.badge.bad { background: rgba(248, 113, 113, 0.16); color: var(--bad); }

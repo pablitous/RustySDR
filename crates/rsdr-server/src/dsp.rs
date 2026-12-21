@@ -20,6 +20,13 @@ pub enum DspOutput {
         mode: crate::decode::DigitalMode,
         text: String,
     },
+    /// Una llamada de radio digital empezó, cambió o terminó.
+    Call(Box<rsdr_core::protocol::CallInfo>),
+    /// Se recibe una señal de radio digital con este código de color, o se perdió.
+    Signal {
+        mode: crate::decode::DigitalMode,
+        color: Option<u8>,
+    },
     /// Empieza una imagen (SSTV).
     ImageStart {
         mode: crate::decode::DigitalMode,

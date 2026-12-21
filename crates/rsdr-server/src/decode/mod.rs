@@ -7,6 +7,7 @@
 //!   se escucha es NFM de la frecuencia sintonizada).
 //! - CW, RTTY, PSK31/63 y NAVTEX (sobre CW: se sintoniza el centro de la señal y se oye en 700 Hz)
 //!   entregan texto corrido.
+//! - DMR tampoco usa el audio: del IQ saca quién habla y a quién (la voz no se decodifica).
 //! - SSTV (sobre USB, LSB o FM) recibe imágenes, que se guardan en `images/`.
 //!
 //! Para sumar un modo: una variante en [`DigitalMode`], su fila en [`SPECS`] y su decodificador
@@ -17,6 +18,8 @@ pub mod ais;
 pub mod aprs;
 pub mod band;
 pub mod cw;
+pub mod dmr;
+pub mod fec;
 pub mod images;
 pub mod locator;
 pub mod navtex;
@@ -64,6 +67,8 @@ pub enum DigitalMode {
     SstvUsb,
     SstvLsb,
     SstvFm,
+    /// DMR: radio digital de dos canales de tiempo.
+    Dmr,
 }
 
 /// Lo que distingue a un modo, aparte de su decodificador.
@@ -79,7 +84,7 @@ struct Spec {
     interval_ms: u64,
 }
 
-const SPECS: [Spec; 15] = {
+const SPECS: [Spec; 16] = {
     use DigitalMode::*;
     const fn spec(
         mode: DigitalMode,
@@ -121,6 +126,7 @@ const SPECS: [Spec; 15] = {
         spec(SstvUsb, "sstv", "SSTV USB", Mode::Usb, (700, 2800), 0),
         spec(SstvLsb, "sstvlsb", "SSTV LSB", Mode::Lsb, (-2800, -700), 0),
         spec(SstvFm, "sstvfm", "SSTV FM", Mode::Nfm, (-6000, 6000), 0),
+        spec(Dmr, "dmr", "DMR", Mode::Nfm, (-6000, 6000), 0),
     ]
 };
 
@@ -134,6 +140,8 @@ pub trait Decoder: Send + Sync {
     fn audio(&mut self, _pcm: &[i16], _dial: u64) {}
     /// Cambió la frecuencia: lo acumulado era de otra señal.
     fn retune(&mut self) {}
+    /// Dónde está sintonizado, respecto del centro del receptor (para los que leen el IQ).
+    fn tuned(&mut self, _offset_hz: f64) {}
 }
 
 /// Lo que un decodificador puede necesitar para arrancar.
@@ -161,6 +169,7 @@ impl DigitalMode {
             }
             DigitalMode::Packet => Some(Box::new(aprs::AprsDecoder::new(ctx))),
             DigitalMode::Ais => Some(Box::new(ais::AisDecoder::spawn(&ctx.rx, ctx.tx.clone()))),
+            DigitalMode::Dmr => Some(Box::new(dmr::DmrDecoder::spawn(&ctx.rx, ctx.tx.clone()))),
             DigitalMode::SstvUsb | DigitalMode::SstvLsb | DigitalMode::SstvFm => {
                 Some(Box::new(sstv::SstvDecoder::new(self, ctx)))
             }

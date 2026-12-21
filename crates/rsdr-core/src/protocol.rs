@@ -110,6 +110,13 @@ pub enum ServerMessage {
         mode: String,
         text: String,
     },
+    /// Una llamada de radio digital empezó, cambió o terminó (se reconoce por su `id`).
+    Call(CallInfo),
+    /// Señal de radio digital a la vista, con su código de color; `None` si se perdió.
+    Signal {
+        mode: String,
+        color: Option<u8>,
+    },
     /// Empezó a llegar una imagen (SSTV); sus renglones van en frames [`FrameKind::Image`].
     ImageStart {
         mode: String,
@@ -211,6 +218,33 @@ pub struct Decoded {
     /// Detalle del mensaje AIS (nombre del barco, tipo, velocidad, rumbo…).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ais: Option<serde_json::Value>,
+}
+
+/// Una llamada de radio digital (DMR).
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+pub struct CallInfo {
+    pub id: u64,
+    pub mode: String,
+    /// `voice` o `data`.
+    pub kind: String,
+    /// Frecuencia absoluta en Hz.
+    pub freq: u64,
+    /// Canal de tiempo (1 o 2), si se sabe.
+    pub slot: Option<u8>,
+    /// Código de color.
+    pub color: Option<u8>,
+    /// Principio y final, en milisegundos desde 1970; sin final mientras sigue.
+    pub start: i64,
+    pub end: Option<i64>,
+    /// Número de quien habla y del destino. Faltan si la llamada se agarró empezada.
+    pub from: Option<String>,
+    pub to: Option<String>,
+    /// El destino es un grupo.
+    pub group: Option<bool>,
+    /// Nombre que manda la radio de quien habla.
+    pub alias: Option<String>,
+    pub encrypted: bool,
+    pub emergency: bool,
 }
 
 /// Valores del byte `flags` en los frames de audio.

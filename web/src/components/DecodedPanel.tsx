@@ -5,6 +5,7 @@ import { formatMHz } from '../format';
 import type { Decoded, DigitalMode } from '../protocol';
 import { AprsPanel } from './AprsPanel';
 import { AisPanel } from './AisPanel';
+import { CallPanel } from './CallPanel';
 import { ImagePanel } from './ImagePanel';
 import { TextPanel } from './TextPanel';
 import { useT } from '../i18n';
@@ -25,7 +26,7 @@ function useCountdown(mode: DigitalMode | null) {
   return { left: Math.ceil((len - (now % len)) / 1000), progress: (now % len) / len };
 }
 
-const PANELS = { wsjt: WsjtPanel, aprs: AprsPanel, ais: AisPanel, text: TextPanel, image: ImagePanel };
+const PANELS = { wsjt: WsjtPanel, aprs: AprsPanel, ais: AisPanel, text: TextPanel, image: ImagePanel, call: CallPanel };
 
 /** Panel de mensajes del modo digital elegido, con una pestaña para abrirlo y cerrarlo. */
 export function DecodedPanel() {
@@ -52,7 +53,7 @@ export function DecodedPanel() {
         {!open && (
           <span className="decoded-toggle-text">
             {MODE_LABELS[mode]}
-            {!['text', 'image'].includes(DIGITAL[mode].panel) && ` · ${count}`}
+            {!['text', 'image', 'call'].includes(DIGITAL[mode].panel) && ` · ${count}`}
           </span>
         )}
       </button>

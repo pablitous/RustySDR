@@ -173,6 +173,13 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>) -> anyhow::Result<()
                         let mode = mode.name().into();
                         socket.send(text(&ServerMessage::DecodedText { mode, text: t })).await?;
                     }
+                    Some(DspOutput::Call(c)) => {
+                        socket.send(text(&ServerMessage::Call(*c))).await?;
+                    }
+                    Some(DspOutput::Signal { mode, color }) => {
+                        let mode = mode.name().into();
+                        socket.send(text(&ServerMessage::Signal { mode, color })).await?;
+                    }
                     Some(DspOutput::ImageStart { mode, id, format, width, height }) => {
                         socket.send(text(&ServerMessage::ImageStart {
                             mode: mode.name().into(),

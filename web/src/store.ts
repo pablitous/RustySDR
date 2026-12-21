@@ -1,12 +1,15 @@
 import { create } from 'zustand';
 import { tuningStep } from './tuning';
-import type { Bandplan, Decoded, DigitalMode, ImageInfo, ModeInfo, ModeName, ReceiverInfo, ReceiverState } from './protocol';
+import type { Bandplan, CallInfo, CallModeName, Decoded, DigitalMode, ImageInfo, ModeInfo, ModeName, ReceiverInfo, ReceiverState } from './protocol';
 
 /** Letras que se guardan de cada modo de texto. */
 export const MAX_TEXT = 20_000;
 
 /** Mensajes decodificados que se guardan en pantalla. */
 export const MAX_DECODED = 500;
+
+/** Llamadas de radio digital que se guardan. */
+export const MAX_CALLS = 300;
 
 export type ConnectionStatus = 'connecting' | 'open' | 'closed';
 
@@ -45,6 +48,10 @@ export interface AppStore {
   decoded: Decoded[];
   /** Texto corrido recibido en cada modo que lo da (RTTY). */
   texts: Partial<Record<DigitalMode, string>>;
+  /** Llamadas de radio digital, la más nueva primero. */
+  calls: CallInfo[];
+  /** Señal de radio digital a la vista, y su código de color. */
+  signal: { mode: CallModeName; color: number | null } | null;
   /** Imagen que está llegando, o la última que llegó (los puntos están en `liveImage`). */
   image: { format: string; height: number; rows: number; done: boolean; saved: boolean } | null;
   /** Imágenes guardadas en el servidor, la más nueva primero. */
@@ -84,6 +91,8 @@ export const useApp = create<AppStore>((set) => ({
   smeterDb: null,
   decoded: [],
   texts: {},
+  calls: [],
+  signal: null,
   image: null,
   images: [],
   decoder: { mode: null, problem: null },

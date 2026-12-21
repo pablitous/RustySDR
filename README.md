@@ -101,6 +101,14 @@ La imagen aparece renglón por renglón en el panel de la derecha, y al terminar
 `images`, junto a `config.toml` (se conservan las últimas 500, y las ven todos los que entran a la web). Las que llegan
 muy cortadas, menos de un quinto, no se guardan.
 
+## Radio digital: DMR
+
+En **DMR** el panel muestra quién habla en cada canal de tiempo, a qué grupo o radio, el nombre que manda la radio si lo
+manda, el código de color y si la llamada va cifrada o es de emergencia. Abajo quedan las llamadas anteriores. Anda con
+repetidores y en directo; hay que sintonizar el centro de la señal, con hasta unos 2 kHz de error.
+
+La **voz no se decodifica**: va comprimida con AMBE+2, un códec propietario. En el audio se oye el zumbido de la señal.
+
 ## Estado
 
 El botón **📊 Estado** muestra u oculta, abajo a la izquierda, las estadísticas de la conexión y del servidor: audio en

@@ -1,0 +1,132 @@
+import { useEffect, useState } from 'react';
+import { formatMHz } from '../format';
+import { type Dict, useT } from '../i18n';
+import type { CallInfo, DigitalMode } from '../protocol';
+import { useApp } from '../store';
+import { MODE_LABELS } from '../tuning';
+
+const utc = (ms: number) => new Date(ms).toISOString().slice(11, 19);
+
+const length = (ms: number) => {
+  const s = Math.max(0, Math.round(ms / 1000));
+  return s < 60 ? `${s} s` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
+
+const who = (c: CallInfo, t: Dict) => c.alias ?? c.from ?? t.calls.unknown;
+
+const target = (c: CallInfo, t: Dict) =>
+  c.to === null ? '' : c.group ? t.calls.group(c.to) : t.calls.direct(c.to);
+
+/** Radio digital: quién habla en cada canal de tiempo y, abajo, las llamadas anteriores. */
+export function CallPanel() {
+  const mode = useApp((s) => s.mode) as DigitalMode;
+  const all = useApp((s) => s.calls);
+  const signal = useApp((s) => s.signal);
+  const dial = useApp((s) => (s.rx ? s.rx.center_hz + s.tunedOffset : 0));
+  const set = useApp((s) => s.set);
+  const t = useT();
+  const calls = all.filter((c) => c.mode === mode);
+  const active = calls.filter((c) => c.end === null);
+  const color = signal?.mode === mode ? signal.color : null;
+
+  // Para que corra la duración de las que siguen.
+  const [now, setNow] = useState(() => Date.now());
+  const running = active.length > 0;
+  useEffect(() => {
+    if (!running) return;
+    setNow(Date.now());
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [running]);
+
+  const simplex = active.find((c) => c.slot === null);
+
+  return (
+    <aside className="decoded" aria-label={t.calls.label}>
+      <header className="decoded-head">
+        <div>
+          <strong>{MODE_LABELS[mode]}</strong>
+          <span className="muted"> · {formatMHz(dial)} MHz</span>
+          <div className="muted small">{color === null ? t.calls.noSignal : t.calls.color(color)}</div>
+        </div>
+        <div className="decoded-actions">
+          <button
+            className="chip"
+            onClick={() => set({ calls: all.filter((c) => c.mode !== mode || c.end === null) })}
+            disabled={calls.length === active.length}
+          >
+            {t.common.clear}
+          </button>
+        </div>
+      </header>
+      <div className="call-slots" aria-live="polite">
+        {simplex ? (
+          <Slot name={t.calls.simplex} call={simplex} now={now} t={t} />
+        ) : (
+          [1, 2].map((n) => (
+            <Slot key={n} name={t.calls.slot(n)} call={active.find((c) => c.slot === n)} now={now} t={t} />
+          ))
+        )}
+      </div>
+      <div className="decoded-list">
+        {calls.length === 0 ? (
+          <p className="muted empty">{t.calls.listening}</p>
+        ) : (
+          <ul className="aprs-list">
+            {calls.map((c) => (
+              <li key={`${c.id}-${c.start}`} className="aprs">
+                <div className="aprs-line">
+                  <span className="num muted">{utc(c.start)}</span>
+                  <b>{who(c, t)}</b>
+                  <span>{target(c, t)}</span>
+                  <Badges c={c} t={t} />
+                  <span className="right muted small">{length((c.end ?? now) - c.start)}</span>
+                </div>
+                <div className="aprs-detail call">
+                  {[
+                    c.alias && c.from,
+                    formatMHz(c.freq),
+                    c.slot && t.calls.slot(c.slot),
+                    c.color !== null && t.calls.color(c.color),
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </aside>
+  );
+}
+
+function Slot({ name, call, now, t }: { name: string; call?: CallInfo; now: number; t: Dict }) {
+  return (
+    <div className={`call-slot ${call ? 'on' : ''}`}>
+      <span className="muted small">{name}</span>
+      {call ? (
+        <>
+          <b>{who(call, t)}</b>
+          <span>{target(call, t)}</span>
+          <span className="muted small">
+            {length(now - call.start)}
+            <Badges c={call} t={t} />
+          </span>
+        </>
+      ) : (
+        <span className="muted">{t.calls.free}</span>
+      )}
+    </div>
+  );
+}
+
+function Badges({ c, t }: { c: CallInfo; t: Dict }) {
+  return (
+    <>
+      {c.kind === 'data' && <span className="badge">{t.calls.data}</span>}
+      {c.encrypted && <span className="badge">{t.calls.encrypted}</span>}
+      {c.emergency && <span className="badge bad">{t.calls.emergency}</span>}
+    </>
+  );
+}

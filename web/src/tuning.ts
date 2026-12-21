@@ -32,7 +32,7 @@ export const DIGITAL: Record<
   {
     label: string;
     /** Con qué panel se muestran los mensajes. */
-    panel: 'wsjt' | 'aprs' | 'ais' | 'text' | 'image';
+    panel: 'wsjt' | 'aprs' | 'ais' | 'text' | 'image' | 'call';
     /** Paso de sintonía (Hz). */
     step: number;
     /** Duración del ciclo (ms), en los modos que decodifican por ciclos. */
@@ -54,6 +54,7 @@ export const DIGITAL: Record<
   sstv: { label: 'SSTV USB', panel: 'image', step: 100 },
   sstvlsb: { label: 'SSTV LSB', panel: 'image', step: 100 },
   sstvfm: { label: 'SSTV FM', panel: 'image', step: 5_000 },
+  dmr: { label: 'DMR', panel: 'call', step: 2_500 },
 };
 
 const ANALOG_LABELS: Record<AnalogMode, string> = {

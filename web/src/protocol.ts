@@ -9,7 +9,33 @@ export type SpotMode = 'ft8' | 'ft4' | 'wspr' | 'packet' | 'ais';
 export type TextModeName = 'cwdecoder' | 'rtty170' | 'rtty450' | 'rtty85' | 'bpsk31' | 'bpsk63' | 'navtex';
 /** Modos que dan imágenes. */
 export type ImageModeName = 'sstv' | 'sstvlsb' | 'sstvfm';
-export type DigitalMode = SpotMode | TextModeName | ImageModeName;
+/** Radio digital: da llamadas (quién habla y a quién). */
+export type CallModeName = 'dmr';
+export type DigitalMode = SpotMode | TextModeName | ImageModeName | CallModeName;
+
+/** Una llamada de radio digital. */
+export interface CallInfo {
+  id: number;
+  mode: CallModeName;
+  kind: 'voice' | 'data';
+  freq: number;
+  /** Canal de tiempo (1 o 2), si se sabe. */
+  slot: number | null;
+  /** Código de color. */
+  color: number | null;
+  /** ms desde 1970; sin final mientras sigue. */
+  start: number;
+  end: number | null;
+  /** Faltan si la llamada se agarró empezada. */
+  from: string | null;
+  to: string | null;
+  /** El destino es un grupo. */
+  group: boolean | null;
+  /** Nombre que manda la radio de quien habla. */
+  alias: string | null;
+  encrypted: boolean;
+  emergency: boolean;
+}
 
 /** Una imagen guardada en el servidor. */
 export interface ImageInfo {
@@ -203,6 +229,8 @@ export type ServerMessage =
   | { type: 'error'; message: string }
   | ({ type: 'decoded' } & Decoded)
   | { type: 'decoded_text'; mode: DigitalMode; text: string }
+  | ({ type: 'call' } & CallInfo)
+  | { type: 'signal'; mode: CallModeName; color: number | null }
   | { type: 'image_start'; mode: DigitalMode; id: number; format: string; width: number; height: number }
   | { type: 'image_end'; mode: DigitalMode; id: number; image: ImageInfo | null }
   | { type: 'decoder_status'; mode: DigitalMode | null; problem: string | null };

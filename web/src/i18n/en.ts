@@ -78,6 +78,22 @@ export const en: Dict = {
     audioHz: 'Audio frequency above the dial',
     message: 'Message',
   },
+  calls: {
+    label: 'Digital radio calls',
+    noSignal: 'no signal',
+    color: (code: number) => `color code ${code}`,
+    slot: (slot: number) => `Slot ${slot}`,
+    simplex: 'Simplex',
+    free: 'idle',
+    unknown: 'unidentified',
+    group: (id: string) => `→ group ${id}`,
+    direct: (id: string) => `→ ${id}`,
+    data: 'data',
+    encrypted: 'encrypted',
+    emergency: 'emergency',
+    listening:
+      'Waiting for calls. This shows who is talking and to which group; voice is not decoded, so the audio is just a buzz.',
+  },
   images: {
     label: 'Received images',
     hint: 'Waiting for an image. It is detected automatically when a transmission starts, and takes from 30 seconds to 5 minutes.',
