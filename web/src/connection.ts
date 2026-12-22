@@ -86,6 +86,12 @@ class Connection {
     };
   }
 
+  /** Al pasar a otra página el navegador puede guardar esta, con la conexión abierta: se contaría como
+   *  alguien escuchando. Si se vuelve atrás, conecta de nuevo como en cualquier corte. */
+  leave() {
+    this.ws?.close();
+  }
+
   /** Vuelve a entrar después de que el servidor cerró la conexión. */
   comeBack() {
     useApp.getState().set({ goodbye: null });
@@ -172,9 +178,12 @@ class Connection {
     this.send({ type: 'set_squelch', db: squelchDb, auto });
   }
 
-  setNoiseReduction(on: boolean, db: number) {
-    localStorage.setItem('rustysdr.nr', on ? 'on' : 'off');
-    localStorage.setItem('rustysdr.nrDb', String(db));
+  /** Con `remember`, queda para las próximas visitas. */
+  setNoiseReduction(on: boolean, db: number, remember = true) {
+    if (remember) {
+      localStorage.setItem('rustysdr.nr', on ? 'on' : 'off');
+      localStorage.setItem('rustysdr.nrDb', String(db));
+    }
     useApp.getState().set({ nrOn: on, nrDb: db });
     this.send({ type: 'set_noise_reduction', db: on ? db : null });
   }

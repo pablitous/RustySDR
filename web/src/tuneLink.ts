@@ -1,7 +1,6 @@
-// Sintonizar desde otra pestaña (el mapa) o con una dirección: `/?freq=9420000&mode=am`.
+// Sintonizar desde otra pestaña (el mapa). Con una dirección: ver `link.ts`.
 import { goTo } from './bookmarks';
 import type { ModeName } from './protocol';
-import { useApp } from './store';
 import { MODE_LABELS } from './tuning';
 
 const CHANNEL = 'rustysdr.tune';
@@ -10,7 +9,7 @@ type Message = { ask: string } | { here: string; id: string } | { to: string; fr
 
 const isMode = (m: string): m is ModeName => m in MODE_LABELS;
 
-/** En el receptor: atiende los pedidos de otras pestañas y el de la dirección, si trae uno. */
+/** En el receptor: atiende los pedidos de otras pestañas. */
 export function listenForTuning(): () => void {
   const id = crypto.getRandomValues(new Uint32Array(1))[0].toString(36);
   const channel = new BroadcastChannel(CHANNEL);
@@ -20,34 +19,7 @@ export function listenForTuning(): () => void {
     else if ('to' in m && m.to === id && isMode(m.mode))
       channel.postMessage({ from: id, ok: goTo({ freq_hz: m.freq, mode: m.mode }) });
   };
-
-  const q = new URLSearchParams(location.search);
-  const freq = Number(q.get('freq'));
-  const mode = q.get('mode') ?? 'am';
-  let off = () => {};
-  if (freq > 0 && isMode(mode)) {
-    history.replaceState(null, '', location.pathname);
-    const start = () => {
-      const { rx, modes } = useApp.getState();
-      if (!rx || modes.length === 0) return false;
-      goTo({ freq_hz: Math.round(freq), mode });
-      return true;
-    };
-    // Recién cuando el servidor dice qué se está recibiendo.
-    if (!start()) {
-      off = useApp.subscribe(() => {
-        if (useApp.getState().rx && useApp.getState().modes.length > 0) {
-          off();
-          // Después de que se guarde el estado inicial de la sintonía.
-          setTimeout(start, 300);
-        }
-      });
-    }
-  }
-  return () => {
-    off();
-    channel.close();
-  };
+  return () => channel.close();
 }
 
 /** En el mapa: sintoniza en una pestaña del receptor ya abierta (y avisa si pudo) o, si no hay, abre una. */

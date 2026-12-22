@@ -181,6 +181,18 @@ html, body, #root { height: 100%; margin: 0; background: var(--bg); color: var(-
 .mark.station { background: #bae6fd; border-color: #0c4a6e; }
 .mark.personal { background: #f472b6; border-color: #831843; }
 .mark:hover, .mark:focus-visible { z-index: 2; max-width: none !important; outline: 2px solid var(--text); }
+/* --- Compartir --- */
+.share { position: relative; margin-left: -12px; }
+.share-kind { display: flex; flex-direction: column; gap: 10px; }
+.popover .share-kind .check { align-items: flex-start; color: var(--text); cursor: pointer; }
+.popover .share-kind input { flex: none; width: 16px; height: 16px; margin: 2px 0 0; padding: 0; accent-color: var(--accent); }
+.share-kind small { display: block; color: var(--muted); }
+.link-prompt {
+  position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 45; width: min(420px, calc(100vw - 32px));
+  padding: 20px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 16px 50px rgb(0 0 0 / 0.6);
+}
+.link-prompt p { margin: 0 0 16px; line-height: 1.5; }
+.link-prompt .actions { display: flex; flex-wrap: wrap; gap: 10px; }
 /* --- Bookmarks propios --- */
 .bookmarks { position: relative; margin-left: -12px; }
 /* --- Chat, grabación y escáner --- */
@@ -240,7 +252,7 @@ html, body, #root { height: 100%; margin: 0; background: var(--bg); color: var(-
 .popover form { display: flex; flex-direction: column; gap: 10px; }
 .popover label { display: flex; flex-direction: column; gap: 4px; color: var(--muted); min-width: 0; }
 .popover .check { flex-direction: row; align-items: center; gap: 8px; }
-.popover input:not([type='checkbox']), .popover select {
+.popover input:not([type='checkbox'], [type='radio']), .popover select {
   font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; width: 100%;
 }
 .popover .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -559,7 +571,8 @@ select.chip { padding: 5px 8px; }
   .topbar { position: relative; z-index: 20; gap: 6px 12px; padding: 6px 10px; }
   .freq { font-size: 24px; }
   .smeter { min-width: 0; flex: 1 1 100%; order: 5; }
-  .bookmarks { position: static; margin: 0; }
+  .bookmarks, .share { position: static; margin: 0; }
+  .share > .chip { min-width: 44px; min-height: 40px; }
   .star { min-width: 44px; min-height: 40px; }
   .chat, .scan { position: static; }
   .chat > .chip { min-height: 40px; }
@@ -635,13 +648,21 @@ select.chip { padding: 5px 8px; }
   .decoded .chip { min-height: 36px; display: inline-flex; align-items: center; gap: 6px; }
 }
 
-/* Que la frecuencia, los botones y el menú entren en un renglón. */
+/* Que la frecuencia, los botones y el menú entren en un renglón: el modo va debajo de la frecuencia. */
 @media (max-width: 430px) {
   .topbar { column-gap: 6px; }
-  .freq { gap: 4px; }
+  .freq { flex-direction: column; gap: 1px; font-size: 22px; line-height: 1; }
+  .freq .freq-input { line-height: 1; height: 24px; }
+  .freq .mode { align-self: flex-start; padding: 1px 7px; font-size: 11px; line-height: 14px; white-space: nowrap; }
   .freq small { display: none; }
-  .star, .chat > .chip { min-width: 40px; padding: 6px; }
+  .star, .share > .chip, .chat > .chip { min-width: 40px; padding: 6px; }
   .menu-button { padding: 6px 10px; }
+}
+@media (max-width: 359px) {
+  .topbar { column-gap: 4px; padding-inline: 6px; }
+  .freq { font-size: 19px; }
+  .star, .share > .chip, .chat > .chip { min-width: 36px; }
+  .menu-button { padding: 6px 8px; }
 }
 
 /* --- Notebooks y tablets: la barra de arriba y la de controles, siempre en un renglón cada una ---
@@ -663,7 +684,7 @@ select.chip { padding: 5px 8px; }
 }
 @media (min-width: 861px) and (max-width: 1880px) {
   .topbar { gap: 14px; }
-  .bookmarks { margin-left: -4px; }
+  .bookmarks, .share { margin-left: -4px; }
   .controls, .controls .more { column-gap: 12px; }
   .controls input[type='range'] { width: 72px; }
   .controls .slider .value { min-width: 48px; }
@@ -708,6 +729,10 @@ select.chip { padding: 5px 8px; }
   .scan-text { display: none; }
   .controls input[type='range'] { width: 44px; }
   .controls .modes select { width: 100px; }
+}
+
+@media (min-width: 861px) and (max-width: 890px) {
+  .topbar { gap: 6px; padding-inline: 8px; }
 }
 
 /* Celular acostado: el alto es lo que falta. */

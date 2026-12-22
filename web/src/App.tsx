@@ -11,11 +11,13 @@ import { tuneSteps } from './steps';
 import { isDigital } from './tuning';
 import { DecodedPanel } from './components/DecodedPanel';
 import { loadPlugins } from './plugins';
+import { listenForLinks } from './link';
 import { listenForTuning } from './tuneLink';
 import { scanner, useScan } from './scanner';
 import { audioPlayer } from './audio';
 import { useT } from './i18n';
 import { Icon } from './components/Icon';
+import { LinkPrompt } from './components/LinkPrompt';
 
 export function App() {
   const error = useApp((s) => s.error);
@@ -27,8 +29,14 @@ export function App() {
   const digital = useApp((s) => isDigital(s.mode));
   const t = useT();
 
-  useEffect(() => connection.connect(), []);
+  useEffect(() => {
+    connection.connect();
+    const leave = () => connection.leave();
+    window.addEventListener('pagehide', leave);
+    return () => window.removeEventListener('pagehide', leave);
+  }, []);
   useEffect(() => listenForTuning(), []);
+  useEffect(() => listenForLinks(), []);
   useEffect(() => void loadPlugins(), []);
 
   // Flechas izquierda/derecha: sintonía por pasos (Shift = ×10).
@@ -71,6 +79,7 @@ export function App() {
           </button>
         </div>
       )}
+      <LinkPrompt />
       {error && (
         <div className="banner" role="alert">
           {error}

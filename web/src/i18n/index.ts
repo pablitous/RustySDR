@@ -44,12 +44,19 @@ export const useLang = create<LangStore>((set) => ({
   },
 }));
 
+/** El idioma de un enlace: vale para esta visita, sin cambiar el que se haya elegido. */
+let visiting = false;
+export function visitLang(lang: Lang) {
+  visiting = true;
+  useLang.setState({ lang });
+}
+
 // Quien no eligió idioma usa el predeterminado que se configuró en el servidor (si hay uno).
 if (!isLang(saved)) {
   fetch('/api/v2/status')
     .then((r) => (r.ok ? r.json() : null))
     .then((s: { language?: unknown } | null) => {
-      if (isLang(s?.language) && !isLang(localStorage.getItem(KEY))) useLang.setState({ lang: s.language });
+      if (isLang(s?.language) && !visiting && !isLang(localStorage.getItem(KEY))) useLang.setState({ lang: s.language });
     })
     .catch(() => {});
 }

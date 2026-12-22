@@ -143,17 +143,20 @@ export const useApp = create<AppStore>((set) => ({
   set: (patch) => set(patch),
 }));
 
-/** Muestra u oculta el espectro, las bandas, los bookmarks, las emisoras o el estado, y lo recuerda en este navegador. */
-export function setVisible(
-  patch: Partial<Pick<AppStore, 'showSpectrum' | 'showBands' | 'showMarks' | 'showStations' | 'showStatus'>>,
-) {
+/** Con qué nombre se recuerda cada parte que se muestra u oculta. */
+const VISIBLE_KEYS = {
+  showSpectrum: 'rustysdr.spectrum',
+  showBands: 'rustysdr.bands',
+  showMarks: 'rustysdr.marks',
+  showStations: 'rustysdr.stations',
+  showStatus: 'rustysdr.status',
+} as const;
+
+/** Muestra u oculta partes de la pantalla, y lo recuerda en este navegador. Solo lo que se cambia: lo
+ *  demás puede venir de un enlace, que vale para esa visita. */
+export function setVisible(patch: Partial<Pick<AppStore, keyof typeof VISIBLE_KEYS>>) {
   useApp.getState().set(patch);
-  const s = useApp.getState();
-  localStorage.setItem('rustysdr.spectrum', s.showSpectrum ? 'on' : 'off');
-  localStorage.setItem('rustysdr.bands', s.showBands ? 'on' : 'off');
-  localStorage.setItem('rustysdr.marks', s.showMarks ? 'on' : 'off');
-  localStorage.setItem('rustysdr.stations', s.showStations ? 'on' : 'off');
-  localStorage.setItem('rustysdr.status', s.showStatus ? 'on' : 'off');
+  for (const [k, on] of Object.entries(patch)) localStorage.setItem(VISIBLE_KEYS[k as keyof typeof VISIBLE_KEYS], on ? 'on' : 'off');
 }
 
 export function setDataSaver(on: boolean) {

@@ -8,6 +8,7 @@ import { Chat } from './Chat';
 import { ViewOptions } from './ViewOptions';
 import { Logo } from './Logo';
 import { ProfilePicker } from './ProfilePicker';
+import { Share } from './Share';
 import { SMeter } from './SMeter';
 import { LangSelect } from './LangSelect';
 import { ThemePicker } from './ThemePicker';
@@ -79,6 +80,7 @@ export function TopBar() {
         <small>MHz</small>
         <span className="mode">{MODE_LABELS[mode]}</span>
       </div>
+      <Share />
       <Bookmarks />
 
       <SMeter />

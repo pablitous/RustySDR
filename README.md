@@ -105,7 +105,22 @@ Los horarios son los de [EiBi](http://www.eibispace.de/), que son de uso libre. 
 prende la casilla y después una vez por semana (`eibi.csv`, junto a `config.toml`). Que una emisora figure no asegura que se
 la reciba. El modo no viene en la lista: es AM en radiodifusión y USB en las bandas de barcos y aviones.
 
-También se puede abrir el receptor en una frecuencia con una dirección como `/?freq=9420000&mode=am`.
+### Compartir lo que se está viendo
+
+El botón de compartir, al lado de la frecuencia, arma un enlace. Puede llevar **todo como lo ves** (perfil, frecuencia, modo,
+filtro, paso, squelch, reducción de ruido, volumen, zoom, contraste, colores, idioma, qué se muestra y si estás escuchando) o
+**solo la sintonía**. Lo que trae el enlace vale para esa visita: no cambia lo que cada uno tiene guardado. Si hay que cambiar el
+perfil y hay otras personas conectadas, antes pregunta.
+
+La dirección también se puede escribir a mano, y cambiarla no corta el audio. Todo es opcional, y lo que no está no se toca:
+
+| Dirección | Qué hace |
+|---|---|
+| `/#freq=7.1` | Va a 7,1 MHz y deja el modo como está. Si el perfil no llega, pasa a uno que sí |
+| `/#freq=7.1&mode=lsb` | También cambia el modo |
+| `/#profile=VHF+marina&freq=156.8` | Elige el perfil por su nombre |
+
+Las direcciones de antes, como `/?freq=9420000&mode=am` (en Hz), siguen andando.
 
 ### Elegir el perfil
 
