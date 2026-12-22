@@ -186,6 +186,9 @@ html, body, #root { height: 100%; margin: 0; background: var(--bg); color: var(-
 .rec-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--bad); }
 .rec.on { border-color: var(--bad); color: var(--bad); }
 .rec.on .rec-dot { animation: blink 1.2s steps(2, jump-none) infinite; }
+.scan > .chip.active .glyph { animation: sweep 2.5s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .scan > .chip.active .glyph { animation: none; } }
+@keyframes sweep { to { transform: rotate(1turn); } }
 @keyframes blink { to { opacity: 0.2; } }
 .goodbye {
   position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
@@ -645,7 +648,7 @@ select.chip { padding: 5px 8px; }
   .topbar { gap: 14px; }
   .bookmarks { margin-left: -4px; }
   .controls, .controls .more { column-gap: 12px; }
-  .controls input[type='range'] { width: 80px; }
+  .controls input[type='range'] { width: 72px; }
   .controls .slider .value { min-width: 48px; }
 }
 @media (min-width: 861px) and (max-width: 1600px) {
@@ -685,6 +688,7 @@ select.chip { padding: 5px 8px; }
 }
 
 @media (min-width: 861px) and (max-width: 960px) {
+  .scan-text { display: none; }
   .controls input[type='range'] { width: 44px; }
   .controls .modes select { width: 100px; }
 }

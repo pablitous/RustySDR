@@ -21,6 +21,8 @@ const GLYPHS = {
   bookmark: line('M7 4h10v16l-5-4-5 4z'),
   sound: line(`${SPEAKER}M15.5 9a4.2 4.2 0 0 1 0 6M18 6.3a8 8 0 0 1 0 11.4`),
   muted: line(`${SPEAKER}M16 9.5l5 5M21 9.5l-5 5`),
+  /** Un radar: gira entero, con el centro en el medio del cuadro. */
+  scan: ring(12, 12, 9) + ring(12, 12, 1.5) + line('M12 10.5V3M12 7a5 5 0 1 0 5 5'),
   play: solid('M7 5l12 7-12 7z'),
   stop: solid('M6.5 6.5h11v11h-11z'),
   edit: line('M4 20l1-4L16 5l3 3L8 19zM13.5 7.5l3 3'),

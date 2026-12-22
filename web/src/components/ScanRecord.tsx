@@ -4,6 +4,7 @@ import { scanner, useScan, type ScanSource } from '../scanner';
 import { formatMHz } from '../format';
 import { useApp } from '../store';
 import { useT } from '../i18n';
+import { Icon } from './Icon';
 
 const clock = (s: number) =>
   `${s >= 3600 ? `${Math.floor(s / 3600)}:` : ''}${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
@@ -65,7 +66,8 @@ function Scan() {
         title={t_.title}
         onClick={() => setOpen(!open)}
       >
-        SCAN
+        <Icon name="scan" />
+        <span className="scan-text"> SCAN</span>
       </button>
       {open && (
         <>
