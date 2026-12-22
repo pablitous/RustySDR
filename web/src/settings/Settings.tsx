@@ -14,6 +14,8 @@ import { Icon } from '../components/Icon';
 type Tab = 'general' | 'receivers' | 'reports' | 'visitors' | 'users' | 'backup';
 
 const TABS: Tab[] = ['general', 'receivers', 'reports', 'visitors', 'users', 'backup'];
+/** La pestaña va en la dirección (`/settings#visitors`): sigue ahí al recargar y con el botón de atrás. */
+const tabHere = (): Tab => TABS.find((id) => location.hash === `#${id}`) ?? 'general';
 /** Las que cambian `config.toml`: llevan la barra para guardar. */
 const CONFIG_TABS: Tab[] = ['general', 'receivers', 'reports', 'visitors'];
 
@@ -83,7 +85,7 @@ export function Settings() {
 
 function Editor({ onSessionLost }: { onSessionLost: () => void }) {
   const t = useT();
-  const [tab, setTab] = useState<Tab>('general');
+  const [tab, setTab] = useState<Tab>(tabHere);
   const [loaded, setLoaded] = useState<ConfigResponse | null>(null);
   const [draft, setDraft] = useState<Config | null>(null);
   const [saving, setSaving] = useState(false);
@@ -106,6 +108,12 @@ function Editor({ onSessionLost }: { onSessionLost: () => void }) {
       })
       .catch(handle);
   }, [handle]);
+
+  useEffect(() => {
+    const onHash = () => setTab(tabHere());
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
 
   const dirty = !!loaded && !!draft && JSON.stringify(loaded.config) !== JSON.stringify(draft);
 
@@ -156,7 +164,7 @@ function Editor({ onSessionLost }: { onSessionLost: () => void }) {
             role="tab"
             aria-selected={tab === id}
             className={`tab ${tab === id ? 'active' : ''}`}
-            onClick={() => setTab(id)}
+            onClick={() => (location.hash = id)}
           >
             {t.settings.tabs[id]}
           </button>
