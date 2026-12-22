@@ -1,5 +1,7 @@
 // Cascada en WebGL2. Cada fila llega como bytes (0–255) y se escribe en una textura circular:
 // subir una fila cuesta lo mismo sin importar cuántas filas se muestran.
+// Las placas de video limitan el ancho de una textura (muchas, a 16384): las filas más largas se
+// reparten en varias capas.
 // Al reducir muchos bins a un píxel el shader toma el máximo, para no perder señales angostas.
 
 import { t } from './i18n';
@@ -16,26 +18,28 @@ void main() {
 
 const FRAG = `#version 300 es
 precision highp float;
+precision highp sampler2DArray;
 in vec2 uv;
 out vec4 color;
-uniform sampler2D rows;     // R8: ancho = bins, alto = filas guardadas
-uniform sampler2D palette;  // RGBA 256x1
-uniform float head;         // fila más reciente (normalizada 0..1)
-uniform float binsPerPixel; // cuántos bins caen en un píxel de pantalla
+uniform sampler2DArray rows; // R8: ancho × capas = bins, alto = filas guardadas
+uniform sampler2D palette;   // RGBA 256x1
+uniform float head;          // fila más reciente (normalizada 0..1)
+uniform float binsPerPixel;  // cuántos bins caen en un píxel de pantalla
 uniform float bins;
-uniform float viewStart;    // zoom: fracción de la banda donde empieza la vista
-uniform float viewSpan;     // zoom: fracción de la banda que se ve
-uniform float levelLo;      // contraste: valor (0..1) que se pinta como el color más oscuro
-uniform float levelHi;      // y como el más claro
+uniform float viewStart;     // zoom: fracción de la banda donde empieza la vista
+uniform float viewSpan;      // zoom: fracción de la banda que se ve
+uniform float levelLo;       // contraste: valor (0..1) que se pinta como el color más oscuro
+uniform float levelHi;       // y como el más claro
 void main() {
-  float v = fract(head - uv.y + 1.0);
-  float x0 = viewStart + uv.x * viewSpan;
+  ivec3 size = textureSize(rows, 0);
+  int row = int(fract(head - uv.y + 1.0) * float(size.y));
+  float center = (viewStart + uv.x * viewSpan) * bins;
   float m = 0.0;
-  int taps = int(clamp(binsPerPixel, 1.0, 16.0));
-  for (int i = 0; i < 16; i++) {
-    if (i >= taps) break;
-    float x = x0 + (float(i) - float(taps - 1) * 0.5) / bins;
-    m = max(m, texture(rows, vec2(x, v)).r);
+  int taps = int(clamp(ceil(binsPerPixel), 1.0, 128.0));
+  for (int i = 0; i < taps; i++) {
+    float x = center + ((float(i) + 0.5) / float(taps) - 0.5) * binsPerPixel;
+    int bin = clamp(int(floor(x)), 0, int(bins) - 1);
+    m = max(m, texelFetch(rows, ivec3(bin % size.x, row, bin / size.x), 0).r);
   }
   m = clamp((m - levelLo) / max(levelHi - levelLo, 0.01), 0.0, 1.0);
   color = texture(palette, vec2(m, 0.5));
@@ -46,6 +50,9 @@ export class WaterfallGl {
   private prog: WebGLProgram;
   private rowsTex: WebGLTexture;
   private bins = 0;
+  /** Bins en cada capa de la textura. */
+  private width = 0;
+  private maxWidth: number;
   private height: number;
   private head = 0;
   private dirty = true;
@@ -62,7 +69,8 @@ export class WaterfallGl {
     const gl = canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: false });
     if (!gl) throw new Error(t().waterfall.noWebgl);
     this.gl = gl;
-    this.height = Math.min(height, gl.getParameter(gl.MAX_TEXTURE_SIZE) as number);
+    this.maxWidth = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
+    this.height = Math.min(height, this.maxWidth);
     this.prog = this.link();
     gl.useProgram(this.prog);
     for (const name of [
@@ -91,7 +99,7 @@ export class WaterfallGl {
     const pal = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, pal);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 256, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, colors.palette);
-    this.params(gl.LINEAR);
+    this.params(gl.TEXTURE_2D, gl.LINEAR);
     gl.uniform1i(this.u.palette, 1);
 
     gl.activeTexture(gl.TEXTURE0);
@@ -109,12 +117,12 @@ export class WaterfallGl {
     this.dirty = true;
   }
 
-  private params(filter: number) {
+  private params(target: number, filter: number) {
     const gl = this.gl;
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+    gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, filter);
+    gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, filter);
+    gl.texParameteri(target, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(target, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   }
 
   private link(): WebGLProgram {
@@ -141,19 +149,12 @@ export class WaterfallGl {
     this.bins = bins;
     this.head = 0;
     gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, this.rowsTex);
-    gl.texImage2D(
-      gl.TEXTURE_2D,
-      0,
-      gl.R8,
-      bins,
-      this.height,
-      0,
-      gl.RED,
-      gl.UNSIGNED_BYTE,
-      new Uint8Array(bins * this.height),
-    );
-    this.params(gl.NEAREST);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.rowsTex);
+    this.width = Math.min(bins, this.maxWidth);
+    const layers = Math.ceil(bins / this.width);
+    // Sin datos, WebGL la deja en cero.
+    gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.R8, this.width, this.height, layers, 0, gl.RED, gl.UNSIGNED_BYTE, null);
+    this.params(gl.TEXTURE_2D_ARRAY, gl.NEAREST);
   }
 
   clear() {
@@ -164,8 +165,11 @@ export class WaterfallGl {
     this.ensure(row.length);
     const gl = this.gl;
     this.head = (this.head + 1) % this.height;
-    gl.bindTexture(gl.TEXTURE_2D, this.rowsTex);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, this.head, row.length, 1, gl.RED, gl.UNSIGNED_BYTE, row);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.rowsTex);
+    for (let from = 0, layer = 0; from < row.length; from += this.width, layer++) {
+      const part = row.subarray(from, from + this.width);
+      gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, this.head, layer, part.length, 1, 1, gl.RED, gl.UNSIGNED_BYTE, part);
+    }
     this.dirty = true;
   }
 
