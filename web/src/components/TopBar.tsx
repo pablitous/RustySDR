@@ -6,6 +6,7 @@ import { MODE_LABELS } from '../tuning';
 import { Bookmarks } from './Bookmarks';
 import { Chat } from './Chat';
 import { ViewOptions } from './ViewOptions';
+import { ProfilePicker } from './ProfilePicker';
 import { SMeter } from './SMeter';
 import { LangSelect } from './LangSelect';
 import { ThemePicker } from './ThemePicker';
@@ -14,7 +15,6 @@ import { Icon } from './Icon';
 
 export function TopBar() {
   const serverName = useApp((s) => s.serverName);
-  const receivers = useApp((s) => s.receivers);
   const rx = useApp((s) => s.rx);
   const status = useApp((s) => s.status);
   const tunedOffset = useApp((s) => s.tunedOffset);
@@ -25,13 +25,6 @@ export function TopBar() {
   const [draft, setDraft] = useState('');
   /** Menú del celular, con todo lo que no entra en la barra. */
   const [menu, setMenu] = useState(false);
-
-  const value = rx ? `${rx.receiver}|${rx.profile}` : '';
-  const select = (v: string) => {
-    setMenu(false);
-    const [receiver, profile] = v.split('|');
-    connection.send({ type: 'select_profile', receiver, profile: Number(profile) });
-  };
 
   const statusText =
     status === 'open' ? rx?.device || t.top.connected : status === 'connecting' ? t.top.connecting : t.top.disconnected;
@@ -103,18 +96,7 @@ export function TopBar() {
       {menu && <div className="menu-backdrop" onClick={() => setMenu(false)} />}
       <div className={`menu ${menu ? 'open' : ''}`}>
 
-        <label className="profile">
-          <span>{t.top.profile}</span>
-          <select value={value} onChange={(e) => select(e.target.value)} disabled={status !== 'open'}>
-            {receivers.flatMap((r) =>
-              r.profiles.map((p, i) => (
-                <option key={`${r.id}|${i}`} value={`${r.id}|${i}`}>
-                  {r.name} · {p.name}
-                </option>
-              )),
-            )}
-          </select>
-        </label>
+        <ProfilePicker onPick={() => setMenu(false)} />
 
         <span className={`status status-${status}`} title={statusText}>
           <span>{statusText}</span>

@@ -37,11 +37,23 @@ html, body, #root { height: 100%; margin: 0; background: var(--bg); color: var(-
 .rds-head small.on { background: var(--warn); border-radius: 4px; padding: 0 3px; }
 .rds-text { overflow-wrap: anywhere; }
 .stations-here > div + div { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
-.profile { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
-.profile select {
-  background: var(--bg); color: var(--text); border: 1px solid var(--line);
-  border-radius: 8px; padding: 6px 10px; font: inherit;
-}
+.profile { position: relative; display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+.profile-button { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; max-width: 300px; }
+.profile-button > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* El buscador queda fijo y se mueve solo la lista. */
+.popover.profile-search { overflow: hidden; }
+.profile-search input { flex: none; }
+.profile-search ul { min-height: 0; overflow: auto; }
+.popover.profile-search { width: 380px; }
+.profile-search input:focus { outline: none; border-color: var(--accent); }
+.profile-search ul li { padding: 7px 8px; border: none; border-radius: 6px; text-align: left; }
+.profile-search li[role='option'] { justify-content: space-between; gap: 12px; color: var(--text); cursor: pointer; }
+.profile-search li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.profile-search li small { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
+.profile-search li.hint { padding-top: 12px; font-size: 12px; font-weight: 600; }
+.profile-search li[role='option']:hover { background: rgb(var(--muted-rgb) / 0.08); }
+.profile-search li[role='option'][data-marked] { background: rgb(var(--muted-rgb) / 0.18); }
+.profile-search li[aria-selected='true'] span { color: var(--accent); }
 .status { margin-left: auto; font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
 .status::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--warn); }
 .status-open::before { background: var(--ok); }
@@ -568,9 +580,13 @@ select.chip { padding: 5px 8px; }
   }
   .menu-backdrop { position: fixed; inset: 0; z-index: 1; }
   .menu .profile, .menu .status, .menu .view-options { grid-column: 1 / -1; }
-  .menu .profile select { flex: 1; min-width: 0; }
   .menu .status { margin: 0; order: 5; }
   .menu .chip { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 42px; }
+  .menu .profile { flex-wrap: wrap; }
+  .menu .profile-button { flex: 1; max-width: none; justify-content: space-between; }
+  .profile .popover-backdrop { display: none; }
+  .profile .popover { position: static; width: 100%; max-height: 60dvh; border-radius: 10px; box-shadow: none; }
+  .profile-search ul li { padding: 11px 8px; }
   .themes { position: static; grid-column: 1 / -1; }
   .themes > .chip { width: 100%; }
   .themes .menu-text { display: inline; }
@@ -640,7 +656,7 @@ select.chip { padding: 5px 8px; }
   .topbar .smeter { flex: 0 1 220px; }
   .smeter-bar { min-width: 40px; }
   .smeter-text { white-space: nowrap; }
-  .topbar .profile select { min-width: 110px; width: 100%; text-overflow: ellipsis; }
+  .topbar .profile-button { min-width: 110px; }
   .footer span { overflow: hidden; text-overflow: ellipsis; }
   .footer span:first-child { flex: none; }
 }

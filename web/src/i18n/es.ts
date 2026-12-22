@@ -24,6 +24,8 @@ export const es = {
     freqTitle: 'Frecuencia sintonizada: hacé clic para escribirla',
     freqInput: 'Frecuencia en MHz',
     profile: 'Perfil',
+    profileSearch: 'Buscar: nombre, frecuencia o modo',
+    profileNone: 'Ningún perfil coincide.',
     menu: 'Menú: perfil, vista y configuración',
     connected: 'Conectado',
     connecting: 'Conectando…',

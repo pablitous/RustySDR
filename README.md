@@ -107,6 +107,11 @@ la reciba. El modo no viene en la lista: es AM en radiodifusión y USB en las ba
 
 También se puede abrir el receptor en una frecuencia con una dirección como `/?freq=9420000&mode=am`.
 
+### Elegir el perfil
+
+La lista de perfiles tiene un buscador que filtra mientras escribís: por nombre, por modo o por frecuencia (`144.39` muestra los
+que la cubren). Con las flechas y Enter se elige sin usar el mouse.
+
 ### Bookmarks propios
 
 El botón de la cinta, al lado de la frecuencia, guarda lo que estás escuchando con un nombre y una nota. Los tuyos se ven en rosa

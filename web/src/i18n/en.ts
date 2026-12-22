@@ -26,6 +26,8 @@ export const en: Dict = {
     freqTitle: 'Tuned frequency: click to type it',
     freqInput: 'Frequency in MHz',
     profile: 'Profile',
+    profileSearch: 'Search: name, frequency or mode',
+    profileNone: 'No profile matches.',
     menu: 'Menu: profile, view and settings',
     connected: 'Connected',
     connecting: 'Connecting…',
