@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type { RecordFormat } from './encoders';
 import { tuningStep } from './tuning';
-import type { Bandplan, Bookmark, CallInfo, ChatLine, CallModeName, Decoded, DigitalMode, ImageInfo, ModeInfo, ModeName, RdsInfo, ReceiverInfo, ReceiverState } from './protocol';
+import type { Bandplan, Bookmark, CallInfo, ChatLine, CallModeName, Decoded, DigitalMode, ImageInfo, ModeInfo, ModeName, RdsInfo, ReceiverInfo, ReceiverState, Station } from './protocol';
 
 /** Letras que se guardan de cada modo de texto. */
 export const MAX_TEXT = 20_000;
@@ -89,6 +89,7 @@ export interface AppStore {
   chat: ChatLine[] | null;
   /** Formato de las grabaciones, según la configuración del servidor. */
   recordFormat: RecordFormat;
+  station: Station | null;
   /** Último aviso de la administración, hasta que se cierra. */
   announcement: string | null;
   /** Por qué el servidor cerró la conexión: no se vuelve a conectar solo. */
@@ -147,6 +148,7 @@ export const useApp = create<AppStore>((set) => ({
   error: null,
   chat: null,
   recordFormat: 'wav',
+  station: null,
   announcement: null,
   goodbye: null,
   set: (patch) => set(patch),

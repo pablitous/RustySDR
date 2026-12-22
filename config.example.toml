@@ -6,7 +6,11 @@
 bind = "0.0.0.0"
 port = 8073
 name = "RustySDR"
-# location = { lat = -34.6, lon = -58.4 }  # ubica el receptor en el mapa y elige las bandas de tu región
+# callsign = "N0CALL"     # tu señal distintiva o licencia, y tu nombre o apodo: se muestran junto al del receptor
+# nickname = "Nombre"
+# Ubica el receptor en el mapa y elige las bandas de tu región. Es más fácil desde Configuración → General.
+# location = { lat = -34.6037, lon = -58.3816, place = "Buenos Aires, Argentina", altitude_m = 25 }
+geocoder = "https://nominatim.openstreetmap.org"  # para buscar direcciones al configurar; "" = no usar ninguno
 fft_size = 16384          # puntos de la cascada: más dan mejor detalle al hacer zoom y usan más red
 fft_fps = 25              # filas por segundo
 legacy_protocol = true    # compatibilidad con clientes de OpenWebRX+ en /ws/

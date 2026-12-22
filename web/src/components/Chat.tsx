@@ -23,13 +23,13 @@ export function Chat() {
   return (
     <div className="chat">
       <button
-        className={`chip ${open ? 'active' : ''}`}
+        className={`chip tool ${open ? 'active' : ''}`}
         aria-expanded={open}
         aria-label={unread ? t.chat.unread(unread) : t.chat.title}
         title={t.chat.title}
         onClick={toggle}
       >
-        <Icon name="chat" /><span className="wide-text"> {t.chat.button}</span>
+        <Icon name="chat" /><span className="tool-text"> {t.chat.button}</span>
         {unread > 0 && <span className="unread">{unread > 9 ? '9+' : unread}</span>}
       </button>
       {open && <Panel close={toggle} />}

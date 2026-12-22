@@ -1,7 +1,11 @@
+import { Suspense, lazy, useState } from 'react';
 import type { Config, ConfigResponse } from './api';
 import { Field, NumberInput, RestartBadge, Toggle } from './fields';
 import { RECORD_FORMATS, type RecordFormat } from '../encoders';
 import { LANGS, type Lang, locale, useT } from '../i18n';
+
+// Con el mapa (Leaflet), que se carga solo si hace falta.
+const LocationPicker = lazy(() => import('./LocationPicker'));
 
 const FFT_SIZES = [1024, 2048, 4096, 8192, 16384, 32768];
 
@@ -18,6 +22,8 @@ export function GeneralSection({
   const g = t.general;
   const s = config.server;
   const d = config.decoders;
+  /** Se está por elegir un punto, o ya hay uno. */
+  const [placing, setPlacing] = useState(!!s.location);
   return (
     <>
       <section className="card">
@@ -25,6 +31,22 @@ export function GeneralSection({
         <Field label={g.name} hint={g.nameHint}>
           <input value={s.name} onChange={(e) => update((c) => void (c.server.name = e.target.value))} />
         </Field>
+        <div className="row">
+          <Field label={g.callsign} hint={g.callsignHint}>
+            <input
+              value={s.callsign ?? ''}
+              maxLength={40}
+              onChange={(e) => update((c) => void (c.server.callsign = e.target.value))}
+            />
+          </Field>
+          <Field label={g.nickname} hint={g.nicknameHint}>
+            <input
+              value={s.nickname ?? ''}
+              maxLength={60}
+              onChange={(e) => update((c) => void (c.server.nickname = e.target.value))}
+            />
+          </Field>
+        </div>
         <Field label={g.language} hint={g.languageHint}>
           <select
             value={s.language ?? ''}
@@ -40,31 +62,21 @@ export function GeneralSection({
         </Field>
         <Toggle
           label={g.publishLocation}
-          checked={!!s.location}
-          onChange={(v) => update((c) => void (c.server.location = v ? { lat: -34.6037, lon: -58.3816 } : null))}
+          checked={placing}
+          onChange={(v) => {
+            setPlacing(v);
+            if (!v) update((c) => void (c.server.location = null));
+          }}
           hint={g.publishLocationHint}
         />
-        {s.location && (
-          <div className="row">
-            <Field label={g.latitude} hint={g.latitudeHint}>
-              <NumberInput
-                value={s.location.lat}
-                step={0.0001}
-                min={-90}
-                max={90}
-                onChange={(v) => update((c) => void (c.server.location!.lat = Number.isNaN(v) ? 0 : v))}
-              />
-            </Field>
-            <Field label={g.longitude} hint={g.longitudeHint}>
-              <NumberInput
-                value={s.location.lon}
-                step={0.0001}
-                min={-180}
-                max={180}
-                onChange={(v) => update((c) => void (c.server.location!.lon = Number.isNaN(v) ? 0 : v))}
-              />
-            </Field>
-          </div>
+        {placing && (
+          <Suspense fallback={null}>
+            <LocationPicker
+              value={s.location}
+              geocoder={s.geocoder}
+              onChange={(fn) => update((c) => void (c.server.location = fn(c.server.location)))}
+            />
+          </Suspense>
         )}
       </section>
 

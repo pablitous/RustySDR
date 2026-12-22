@@ -203,7 +203,16 @@ mod tests {
 
     #[test]
     fn beacon_position() {
-        let at = |lat, lon| beacon("N0CALL-10", &Location { lat, lon });
+        let at = |lat, lon| {
+            beacon(
+                "N0CALL-10",
+                &Location {
+                    lat,
+                    lon,
+                    ..Default::default()
+                },
+            )
+        };
         assert_eq!(
             at(-34.6037, -58.3816),
             "N0CALL-10>APZRSD,TCPIP*:!3436.22SR05822.90W&RustySDR"
@@ -225,6 +234,7 @@ mod tests {
         let here = Location {
             lat: -34.6,
             lon: -58.4,
+            ..Default::default()
         };
         let spots = store();
         let log = log("aprs");

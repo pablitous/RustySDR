@@ -119,6 +119,7 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>, who: Visitor) -> any
             modes,
             chat: chat_on.then(|| clients.chat_history()),
             record_format: app.config.server.record_format,
+            station: (&app.config.server).into(),
         }))
         .await?;
 
@@ -389,7 +390,7 @@ async fn map_session(mut socket: WebSocket, app: Arc<AppState>) -> anyhow::Resul
         .send(json(serde_json::json!({
             "type": "map_init",
             "name": live.config.server.name,
-            "location": live.config.server.location,
+            "station": rsdr_core::protocol::Station::from(&live.config.server),
             "hours": live.config.decoders.map_hours,
             "spots": app.spots.snapshot(),
         })))

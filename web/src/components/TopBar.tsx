@@ -8,6 +8,7 @@ import { Chat } from './Chat';
 import { ViewOptions } from './ViewOptions';
 import { Logo } from './Logo';
 import { ProfilePicker } from './ProfilePicker';
+import { StationLabel } from './StationLabel';
 import { Share } from './Share';
 import { SMeter } from './SMeter';
 import { LangSelect } from './LangSelect';
@@ -82,6 +83,7 @@ export function TopBar() {
       </div>
       <Share />
       <Bookmarks />
+      <StationLabel />
 
       <SMeter />
       <Chat />
@@ -103,23 +105,24 @@ export function TopBar() {
           <span>{statusText}</span>
         </span>
         <button
-          className={`chip ${showStatus ? 'active' : ''}`}
+          className={`chip tool ${showStatus ? 'active' : ''}`}
           aria-pressed={showStatus}
           onClick={() => setVisible({ showStatus: !showStatus })}
           title={t.status.title}
           aria-label={t.status.button}
         >
-          <Icon name="status" /><span className="wide-text"> {t.status.button}</span>
+          <Icon name="status" /><span className="tool-text"> {t.status.button}</span>
         </button>
-        <a className="chip settings-link" href="/map" target="rustysdr-map" title={t.top.mapTitle} aria-label={t.common.map}>
-          <Icon name="map" /><span className="wide-text"> {t.common.map}</span>
+        <a className="chip tool settings-link" href="/map" target="rustysdr-map" title={t.top.mapTitle} aria-label={t.common.map}>
+          <Icon name="map" /><span className="tool-text"> {t.common.map}</span>
         </a>
-        <a className="chip settings-link" href="/settings" target="rustysdr-settings" title={t.top.settingsTitle} aria-label={t.common.settings}>
-          <Icon name="settings" /><span className="wide-text"> {t.common.settings}</span>
+        <a className="chip tool settings-link" href="/settings" target="rustysdr-settings" title={t.top.settingsTitle} aria-label={t.common.settings}>
+          <Icon name="settings" /><span className="tool-text"> {t.common.settings}</span>
         </a>
         <LangSelect />
         <ThemePicker />
         <ViewOptions />
+        <StationLabel />
       </div>
     </header>
   );

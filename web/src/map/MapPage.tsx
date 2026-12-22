@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import './map.css';
-import type { SpotMode, Spot } from '../protocol';
+import type { SpotMode, Spot, Station } from '../protocol';
 import { MODE_LABELS } from '../tuning';
 import { aprsSymbol } from '../aprsSymbols';
 import { Icon as Glyph } from '../components/Icon';
@@ -14,13 +14,15 @@ import { aisKind, aisShipType, aisStatus } from '../aisText';
 import { ICON_KINDS, iconKind, kindIcon, spotIcon } from './icons';
 import { useBroadcasts, useStations, useStationText } from '../broadcasts';
 import { tuneElsewhere } from '../tuneLink';
+import { stationText } from '../components/StationLabel';
+import { tiles } from './tiles';
 import { drawStations } from './stationsLayer';
 import { LangSelect } from '../components/LangSelect';
 
 interface Init {
   type: 'map_init';
   name: string;
-  location: { lat: number; lon: number } | null;
+  station: Station;
   hours: number;
   spots: Spot[];
 }
@@ -277,10 +279,7 @@ export function MapPage() {
   useEffect(() => {
     if (!el.current || map.current) return;
     const m = L.map(el.current, { worldCopyJump: true, zoomControl: true }).setView([-20, -60], 3);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 18,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-    }).addTo(m);
+    tiles().addTo(m);
     towers.current = L.layerGroup().addTo(m);
     layer.current = L.layerGroup().addTo(m);
     map.current = m;
@@ -293,9 +292,10 @@ export function MapPage() {
   // Marcador del receptor.
   useEffect(() => {
     const m = map.current;
-    if (!m || !info?.location) return;
+    if (!m || !info?.station.location) return;
     home.current?.remove();
-    const { lat, lon } = info.location;
+    const { lat, lon } = info.station.location;
+    const about = stationText(info.station);
     home.current = L.circleMarker([lat, lon], {
       radius: 7,
       color: '#facc15',
@@ -303,7 +303,7 @@ export function MapPage() {
       fillColor: '#0b0f14',
       fillOpacity: 1,
     })
-      .bindTooltip(esc(t.map.receiver(info.name)))
+      .bindTooltip([t.map.receiver(info.name), about.owner, about.place, about.grid].filter(Boolean).map(esc).join('<br>'))
       .addTo(m);
     const q = new URLSearchParams(location.search);
     if (!q.get('locator') && !q.get('call')) m.setView([lat, lon], 4);
@@ -326,7 +326,7 @@ export function MapPage() {
   useEffect(() => {
     if (!towers.current) return;
     const far = (at: { lat: number; lon: number }) =>
-      info?.location ? ` · ${Math.round(distanceKm(info.location, at)).toLocaleString()} km` : '';
+      info?.station.location ? ` · ${Math.round(distanceKm(info.station.location, at)).toLocaleString()} km` : '';
     drawStations(towers.current, found, text, t, far, (freq, mode) =>
       tuneElsewhere(freq, mode, (ok) =>
         setTuned({ ok, text: ok ? t.stations.tuned((freq / 1e6).toFixed(3)) : t.bookmarks.noProfile(freq / 1e6) }),
@@ -374,7 +374,7 @@ export function MapPage() {
         }),
         opacity: Math.max(0.45, 1 - (now - s.time) / (hours * 3_600_000)),
       });
-      const dist = info?.location ? ` · ${Math.round(distanceKm(info.location, s))} km` : '';
+      const dist = info?.station.location ? ` · ${Math.round(distanceKm(info.station.location, s))} km` : '';
       const speed = s.speed_kmh != null ? t.ais.knots((s.speed_kmh / 1.852).toFixed(1)) : '';
       const course = moving ? ` · ${t.ais.course(Math.round(s.course!))}` : '';
       marker.bindPopup(
@@ -401,7 +401,7 @@ export function MapPage() {
         }),
         opacity: Math.max(0.45, 1 - (now - s.time) / (listed(s) ? PLANE_KEEP : hours * 3_600_000)),
       });
-      const dist = info?.location ? ` · ${Math.round(distanceKm(info.location, s))} km` : '';
+      const dist = info?.station.location ? ` · ${Math.round(distanceKm(info.station.location, s))} km` : '';
       const detail = a
         ? [
             a.on_ground ? t.planes.ground : a.altitude_ft != null && `${a.altitude_ft.toLocaleString()} ft`,
@@ -435,7 +435,7 @@ export function MapPage() {
         }),
         opacity: Math.max(0.45, 1 - age),
       });
-      const dist = info?.location ? ` · ${Math.round(distanceKm(info.location, s))} km` : '';
+      const dist = info?.station.location ? ` · ${Math.round(distanceKm(info.station.location, s))} km` : '';
       marker.bindPopup(
         `<div class="spot-popup"><strong>${glyph(sym.icon, 18)} ${esc(s.callsign)}</strong><span class="muted"> ${esc(sym.label)}${dist}</span>` +
           `<div>${esc(s.comment ?? '')}</div>` +
@@ -468,7 +468,7 @@ export function MapPage() {
         fillColor: color,
         fillOpacity: Math.max(0.15, 0.6 * (1 - age)),
       });
-      const dist = info?.location ? ` · ${Math.round(distanceKm(info.location, newest))} km` : '';
+      const dist = info?.station.location ? ` · ${Math.round(distanceKm(info.station.location, newest))} km` : '';
       rect.bindTooltip(`${esc(loc)}: ${list.map((s) => esc(s.callsign)).join(', ')}`);
       rect.bindPopup(
         `<div class="spot-popup"><strong>${esc(loc)}</strong><span class="muted">${dist}</span><table>` +

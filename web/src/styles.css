@@ -10,10 +10,24 @@ html, body, #root { height: 100%; margin: 0; background: var(--bg); color: var(-
 .app { display: flex; flex-direction: column; height: 100%; }
 
 .topbar {
-  display: flex; align-items: center; gap: 24px; flex-wrap: wrap;
+  --gap: 24px;
+  display: flex; align-items: center; gap: var(--gap); flex-wrap: wrap;
   padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line);
 }
 .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.lang { position: relative; display: inline-flex; align-items: center; gap: 6px; }
+.lang .flag { flex: none; width: 18px; height: 12px; border-radius: 2px; }
+.lang-select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.lang-select option { color: var(--text); background: var(--panel); }
+.lang:focus-within { border-color: var(--accent); }
+/* De quién es el receptor y dónde está: en la barra si hay lugar; si no, en el pie o en el menú del celular. */
+.station-label {
+  display: flex; flex-direction: column; min-width: 0; font-size: 12px; line-height: 1.4; color: var(--muted); text-decoration: none; white-space: nowrap;
+}
+.station-label > span { overflow: hidden; text-overflow: ellipsis; }
+.station-label strong { font-weight: 600; color: var(--accent); }
+a.station-label:hover { color: var(--text); }
+.menu > .station-label, .footer .station-label { display: none; }
 .logo { flex: none; }
 .logo .gear { fill: var(--logo); }
 .freq {
@@ -222,7 +236,6 @@ html, body, #root { height: 100%; margin: 0; background: var(--bg); color: var(-
 /* --- Temas de color --- */
 .themes { position: relative; }
 .themes .popover { left: auto; right: 0; }
-.themes .menu-text { display: none; }
 .theme-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .theme-choice, .palette-choice {
   display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px;
@@ -341,6 +354,18 @@ html, body, #root { height: 100%; margin: 0; background: var(--bg); color: var(-
 .card.detect { flex-direction: row; align-items: center; justify-content: space-between; font-size: 14px; }
 .row { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: flex-start; }
 .row > .field { flex: 1 1 220px; }
+.location { display: flex; flex-direction: column; gap: 12px; }
+.location .hint { margin: 0; }
+.location-search { display: flex; align-items: flex-start; gap: 10px; }
+.location-search .field { flex: 1; min-width: 0; }
+.location-search .chip { margin-top: 22px; min-height: 36px; }
+.location-map { height: 340px; border: 1px solid var(--line); border-radius: 10px; z-index: 0; cursor: crosshair; }
+.location-found { list-style: none; margin: 0; padding: 4px; border: 1px solid var(--line); border-radius: 8px; }
+.location-found button { all: unset; display: block; width: 100%; box-sizing: border-box; padding: 9px 10px; border-radius: 6px; font-size: 13px; cursor: pointer; }
+.location-found button:hover, .location-found button:focus-visible { background: rgb(var(--muted-rgb) / 0.14); }
+.location-found li.hint { padding: 9px 10px; }
+.location-grid { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 14px; color: var(--muted); }
+.location-grid strong { color: var(--text); }
 .align-end { align-self: flex-end; margin-bottom: 2px; }
 
 .field { display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: var(--muted); }
@@ -581,7 +606,7 @@ select.chip { padding: 5px 8px; }
   .star { min-width: 44px; min-height: 40px; }
   .chat, .scan { position: static; }
   .chat > .chip { min-height: 40px; }
-  .chat .wide-text { display: none; }
+  .chat .tool-text, .bookmarks .tool-text, .topbar > .station-label { display: none; }
   .chat .chat-panel { left: 0; right: 0; }
   .controls { position: relative; }
   .scan .popover { left: 0; right: 0; bottom: 100%; border-radius: 12px 12px 0 0; }
@@ -608,11 +633,11 @@ select.chip { padding: 5px 8px; }
   .profile-search ul li { padding: 11px 8px; }
   .themes { position: static; grid-column: 1 / -1; }
   .themes > .chip { width: 100%; }
-  .themes .menu-text { display: inline; }
   .themes .popover-backdrop { display: none; }
   .themes .popover { position: static; margin-top: 10px; max-height: none; border-radius: 10px; box-shadow: none; }
   .menu .view-options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
   .menu .saver { grid-column: 1 / -1; }
+  .menu > .station-label { display: flex; grid-column: 1 / -1; order: 6; font-size: 13px; white-space: normal; }
   .menu .check { min-height: 42px; gap: 8px; font-size: 14px; color: var(--text); }
   .menu .check input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
 
@@ -678,9 +703,24 @@ select.chip { padding: 5px 8px; }
   .topbar, .controls { flex-wrap: nowrap; }
   .topbar > *, .topbar .menu > *, .controls > *, .controls .more > * { flex-shrink: 0; }
   .topbar .chip, .controls .chip, .controls .value, .play, .freq, .footer span { white-space: nowrap; }
-  .topbar .brand, .topbar .smeter, .topbar .profile, .topbar .status { flex-shrink: 1; min-width: 0; }
+  .topbar .smeter, .topbar .profile, .topbar .status { flex-shrink: 1; min-width: 0; }
+  .topbar .brand { max-width: 260px; }
   .brand > span:last-child, .status > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .topbar .status::before { flex: none; }
+  /* A la derecha: el estado y, juntos, los botones con el ícono arriba y el nombre abajo. */
+  .topbar .status { order: 1; }
+  .topbar .bookmarks, .topbar .chat { order: 2; }
+  .topbar .bookmarks .popover { left: auto; right: 0; }
+  .topbar .menu > .tool, .topbar .menu > .themes { order: 3; }
+  .topbar .menu > .lang { order: 4; }
+  .topbar .chat, .topbar .menu > .tool, .topbar .menu > .themes, .topbar .menu > .lang { margin-left: calc(4px - var(--gap)); }
+  .topbar .bookmarks { margin-left: 0; }
+  .topbar .tool {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 44px; height: 40px; padding: 3px 6px;
+  }
+  .topbar .tool-text, .topbar .lang-code { font-size: 10.5px; line-height: 1.1; }
+  .topbar .lang { gap: 5px; }
+  .topbar > .station-label { max-width: 360px; }
   .topbar .smeter { flex: 0 1 220px; }
   .smeter-bar { min-width: 40px; }
   .smeter-text { white-space: nowrap; }
@@ -689,14 +729,17 @@ select.chip { padding: 5px 8px; }
   .footer span:first-child { flex: none; }
 }
 @media (min-width: 861px) and (max-width: 1880px) {
-  .topbar { gap: 14px; }
-  .bookmarks, .share { margin-left: -4px; }
+  .topbar { --gap: 14px; }
+  .share { margin-left: -4px; }
+  .topbar .status > span { display: none; }
+  .topbar .status { flex: none; }
   .controls, .controls .more { column-gap: 12px; }
   .controls input[type='range'] { width: 72px; }
   .controls .slider .value { min-width: 48px; }
 }
 @media (min-width: 861px) and (max-width: 1600px) {
-  .topbar { gap: 12px; padding: 8px 12px; }
+  .topbar { --gap: 12px; padding: 8px 12px; }
+  .topbar > .station-label { max-width: 230px; }
   .topbar .freq { font-size: 25px; }
   .profile > span { display: none; }
   .controls { padding: 8px 12px; column-gap: 10px; }
@@ -707,15 +750,15 @@ select.chip { padding: 5px 8px; }
   .controls .word { display: none; }
   .controls .value { min-width: 50px; text-align: center; }
 }
-@media (min-width: 861px) and (max-width: 1500px) {
-  .topbar .wide-text { display: none; }
-}
 @media (min-width: 861px) and (max-width: 1470px) {
   .controls input[type='range'] { width: 64px; }
   .play { padding: 8px 14px; }
   .controls > .play span { display: none; }
-  .topbar .status > span { display: none; }
-  .topbar .status { flex: none; }
+}
+@media (min-width: 861px) and (max-width: 1400px) {
+  .topbar > .station-label { display: none; }
+  .footer .station-label { display: flex; flex-direction: row; gap: 6px; flex: none; margin-right: auto; font-size: inherit; line-height: inherit; }
+  .station-label > span + span::before { content: '· '; }
 }
 @media (min-width: 861px) and (max-width: 1340px) {
   .controls .modes button { display: none; }
@@ -723,7 +766,7 @@ select.chip { padding: 5px 8px; }
   .brand > span:last-child { display: none; }
 }
 @media (min-width: 861px) and (max-width: 1100px) {
-  .topbar { gap: 8px; }
+  .topbar { --gap: 8px; }
   .topbar .freq { font-size: 22px; }
   .smeter-text { display: none; }
   .topbar .smeter { flex-basis: 90px; }
@@ -737,8 +780,13 @@ select.chip { padding: 5px 8px; }
   .controls .modes select { width: 100px; }
 }
 
+@media (min-width: 861px) and (max-width: 1060px) {
+  .topbar .tool-text { display: none; }
+  .topbar .tool { min-width: 36px; }
+}
 @media (min-width: 861px) and (max-width: 890px) {
-  .topbar { gap: 6px; padding-inline: 8px; }
+  .topbar { --gap: 6px; padding-inline: 8px; }
+  .topbar .tool { min-width: 34px; }
 }
 
 /* Celular acostado: el alto es lo que falta. */

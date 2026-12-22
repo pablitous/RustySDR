@@ -245,6 +245,7 @@ class Connection {
           modes: msg.modes,
           chat: msg.chat,
           recordFormat: msg.record_format,
+          station: msg.station,
         });
         document.title = `${msg.name} · RustySDR`;
         void this.loadBandplan();

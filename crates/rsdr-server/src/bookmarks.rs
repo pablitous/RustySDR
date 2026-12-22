@@ -179,7 +179,7 @@ async fn save(
         .map_err(internal)?
         .ok_or_else(|| {
             bad(text!(
-                "Ese bookmark ya no existe, o llegaste al máximo de {MAX_PER_USER}.",
+                "Ese favorito ya no existe, o llegaste al máximo de {MAX_PER_USER}.",
                 "That bookmark no longer exists, or you reached the maximum of {MAX_PER_USER}."
             ))
         })?;

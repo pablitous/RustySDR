@@ -80,7 +80,7 @@ biblioteca está en otra carpeta, indicala con la variable `RSDR_SOAPY_LIB`.
 
 Este driver está probado contra una biblioteca simulada, todavía no con equipos reales.
 
-## Filtro, bandas y bookmarks
+## Filtro, bandas y favoritos
 
 La **curva amarilla** sobre la escala es el filtro, con sus dos cortes en Hz. En USB, LSB, CW, AM, SAM y NFM se puede
 correr sin cambiar la frecuencia sintonizada, para esquivar una señal vecina:
@@ -90,8 +90,8 @@ correr sin cambiar la frecuencia sintonizada, para esquivar una señal vecina:
 - El **clic del medio** vuelve al filtro normal del modo. **Ctrl+rueda** hace zoom.
 
 La casilla **Espectro** lo muestra u oculta (sin él, la cascada usa todo el alto y el filtro se mueve desde la curva).
-Las casillas **Bandas** y **Bookmarks** muestran u ocultan el plan de bandas y las frecuencias conocidas (amarillo:
-bookmarks; verde: modos digitales); un clic en una la sintoniza. Son los que trae OpenWebRX+
+Las casillas **Bandas** y **Favoritos** muestran u ocultan el plan de bandas y las frecuencias conocidas (amarillo:
+favoritos; verde: modos digitales); un clic en una la sintoniza. Son los que trae OpenWebRX+
 ([origen](crates/rsdr-server/data/openwebrxplus/README.md)), según la región ITU de la ubicación configurada.
 
 ### Emisoras de onda corta
@@ -128,7 +128,7 @@ La lista de perfiles tiene un buscador que filtra mientras escribís: por nombre
 muestra los perfiles que la cubren, y cada cifra achica el rango: `14` son los de 14 MHz y también los de 140 a 149; `14.2`, solo los
 que llegan a 14,2. También entiende rangos (`7-10`) y kHz (`7074`). Con las flechas y Enter se elige sin usar el mouse.
 
-### Bookmarks propios
+### Favoritos propios
 
 El botón de la cinta, al lado de la frecuencia, guarda lo que estás escuchando con un nombre y una nota. Los tuyos se ven en rosa
 sobre el espectro y en la lista del botón; si uno queda fuera de la banda visible, al elegirlo se pasa solo a un perfil que lo
@@ -204,7 +204,7 @@ muy cortadas, menos de un quinto, no se guardan.
 
 ## Fax meteorológico
 
-**Fax** recibe los mapas del tiempo que varias estaciones transmiten en HF (los bookmarks traen sus frecuencias, ya
+**Fax** recibe los mapas del tiempo que varias estaciones transmiten en HF (los favoritos traen sus frecuencias, ya
 corridas 1,9 kHz como hace falta en USB). La imagen aparece a medida que llega y se guarda como las de SSTV. Una carta
 tarda unos 10 minutos. Si se llega con la transmisión empezada se recibe desde ahí, pero el borde puede quedar corrido:
 dónde empieza cada renglón se avisa solo al principio. Lo que dura menos de medio minuto no se guarda.
@@ -281,7 +281,7 @@ Todos se decodifican dentro de RustySDR, sin programas aparte.
 - **VDL2** es la versión digital, más rápida (136,975 MHz y vecinas). Se ven los mensajes ACARS que lleva adentro y los
   avisos de conexión, que a veces traen la posición del avión. Los demás datos de la red no se interpretan.
 - **HFDL** es lo mismo en onda corta, y por eso llega de aviones a miles de kilómetros, sobre todo cruzando océanos. Los
-  bookmarks traen las frecuencias de cada estación de tierra; cada una transmite un aviso cada 32 segundos, así que en
+  favoritos traen las frecuencias de cada estación de tierra; cada una transmite un aviso cada 32 segundos, así que en
   menos de un minuto se sabe si llega. Muchos mensajes traen la posición, que se ve en el mapa.
 
 En ACARS, VDL2 y HFDL el botón «Sin texto» muestra también las pruebas de enlace y los avisos de las estaciones.
@@ -317,7 +317,7 @@ La grabación se arma en tu navegador: no ocupa lugar en el servidor, y el volum
 no puede grabar en el elegido, guarda en WAV y avisa.
 
 **SCAN** busca señales en la banda visible y se queda en la primera que encuentra; 3 segundos después de que se corta, sigue. Puede
-recorrer todos los bookmarks, solo los tuyos, o todos los canales según el paso de sintonía. **Saltear** ignora una señal por dos
+recorrer todos los favoritos, solo los tuyos, o todos los canales según el paso de sintonía. **Saltear** ignora una señal por dos
 minutos. Como mira la cascada, revisa todas las frecuencias a la vez, sin sintonizarlas de a una.
 
 ## Visitantes y chat
@@ -389,6 +389,19 @@ Botón **Configuración** arriba a la derecha (o `http://localhost:8073/settings
 y los perfiles de cada receptor (2 m, 40 m, FM…): frecuencia central, ancho de banda, modo inicial,
 frecuencia inicial y paso de sintonía. **Guardar y aplicar** reescribe `config.toml` y reinicia los receptores
 sin cortar el servidor; solo la dirección, el puerto y la compatibilidad con OpenWebRX piden reiniciar.
+
+### De quién es y dónde está
+
+En **Configuración → General** se cargan la señal distintiva o licencia, el nombre o apodo y la ubicación. El punto se marca en el
+mapa o se busca por dirección; la **ciudad, provincia y país** y la **altura sobre el nivel del mar** se completan solas, y se pueden
+corregir. Con eso, los visitantes ven los datos en la barra de arriba, junto con el cuadro (`GF05te`): en pantallas más
+chicas, al pie, y en el celular, dentro del menú. También van al mapa y a los listados públicos. Todo es opcional, y el punto puede
+ser uno cercano.
+
+Las direcciones y ciudades salen de [OpenStreetMap](https://www.openstreetmap.org/copyright) (Nominatim) y la altura, de
+[Open-Meteo](https://open-meteo.com/) (Copernicus DEM), que es gratis para uso no comercial. Las consultas las hace el navegador de
+quien configura, y solo al buscar o al marcar un punto. Con `server.geocoder` se elige otro servidor compatible con Nominatim, o
+ninguno (`""`).
 
 Al actualizar RustySDR, los perfiles por defecto nuevos se agregan solos al final de la lista. Los que ya tenés no se tocan, y
 los que borraste no vuelven. Un receptor que solo tiene perfiles propios queda como está.

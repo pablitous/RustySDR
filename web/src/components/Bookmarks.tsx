@@ -33,13 +33,13 @@ export function Bookmarks() {
   return (
     <div className="bookmarks">
       <button
-        className={`chip star ${open ? 'active' : ''}`}
+        className={`chip tool star ${open ? 'active' : ''}`}
         aria-expanded={open}
         aria-label={t.bookmarks.title}
         title={t.bookmarks.title}
         onClick={() => setOpen(!open)}
       >
-        <Icon name="bookmark" />
+        <Icon name="bookmark" /><span className="tool-text"> {t.ruler.marks}</span>
       </button>
       {open && (
         <>

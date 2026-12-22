@@ -203,7 +203,16 @@ pub struct ServerConfig {
     pub port: u16,
     /// Nombre público del receptor.
     pub name: String,
+    /// Señal distintiva o licencia de quien tiene el receptor. Se muestra a los visitantes.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub callsign: String,
+    /// Su nombre o apodo. También se muestra.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub nickname: String,
     pub location: Option<Location>,
+    /// Servicio para buscar direcciones y ciudades al configurar la ubicación, compatible con
+    /// Nominatim. Lo consulta el navegador de quien configura. Vacío = ninguno.
+    pub geocoder: String,
     /// Puntos de la FFT de la cascada (potencia de dos).
     pub fft_size: usize,
     /// Filas de cascada por segundo.
@@ -229,11 +238,17 @@ pub enum RecordFormat {
     Opus,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Location {
     pub lat: f64,
     pub lon: f64,
+    /// Ciudad, provincia y país, como se muestran.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub place: String,
+    /// Metros sobre el nivel del mar.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub altitude_m: Option<f64>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -464,7 +479,10 @@ impl Default for ServerConfig {
             bind: "0.0.0.0".into(),
             port: 8073,
             name: "RustySDR".into(),
+            callsign: String::new(),
+            nickname: String::new(),
             location: None,
+            geocoder: "https://nominatim.openstreetmap.org".into(),
             fft_size: 16384,
             fft_fps: 25,
             legacy_protocol: true,
@@ -1062,6 +1080,32 @@ impl Config {
                 "server.name cannot be empty"
             ));
         }
+        if let Some(l) = &self.server.location {
+            if !(-90.0..=90.0).contains(&l.lat) || !(-180.0..=180.0).contains(&l.lon) {
+                return bad(text!(
+                    "server.location: la latitud va de -90 a 90 y la longitud de -180 a 180",
+                    "server.location: latitude goes from -90 to 90 and longitude from -180 to 180"
+                ));
+            }
+            if l.altitude_m
+                .is_some_and(|m| !(-500.0..=9_000.0).contains(&m))
+            {
+                return bad(text!(
+                    "server.location: la altura va de -500 a 9000 metros",
+                    "server.location: the altitude goes from -500 to 9000 metres"
+                ));
+            }
+        }
+        let geocoder = &self.server.geocoder;
+        if !geocoder.is_empty()
+            && !geocoder.starts_with("https://")
+            && !geocoder.starts_with("http://")
+        {
+            return bad(text!(
+                "server.geocoder: falta https:// en {geocoder:?}",
+                "server.geocoder: {geocoder:?} needs https://"
+            ));
+        }
         let mut ids = std::collections::HashSet::new();
         for r in &self.receivers {
             let id = &r.id;
@@ -1292,6 +1336,23 @@ mod tests {
         let opus = "[server]\nrecord_format = 'opus'";
         assert_eq!(read(opus).unwrap(), RecordFormat::Opus);
         assert!(read("[server]\nrecord_format = 'ogg'").is_err());
+    }
+
+    #[test]
+    fn location_with_place_and_altitude() {
+        let read = |s: &str| Config::from_toml_str(&format!("[server]\nlocation = {{ {s} }}"));
+        // Las configuraciones de antes solo tienen el punto.
+        let old = read("lat = -34.6, lon = -58.4").unwrap();
+        let at = old.server.location.clone().unwrap();
+        assert_eq!((at.place.as_str(), at.altitude_m), ("", None));
+        let full = read("lat = 0, lon = 180, place = 'Ciudad', altitude_m = -3.5").unwrap();
+        let again = Config::from_toml_str(&toml::to_string(&full).unwrap()).unwrap();
+        assert_eq!(again.server, full.server);
+        assert!(read("lat = 91, lon = 0").is_err());
+        assert!(read("lat = 0, lon = 181").is_err());
+        assert!(read("lat = 0, lon = 0, altitude_m = 9001").is_err());
+        assert!(Config::from_toml_str("[server]\ngeocoder = ''").is_ok());
+        assert!(Config::from_toml_str("[server]\ngeocoder = 'ejemplo.org'").is_err());
     }
 
     #[test]

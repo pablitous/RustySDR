@@ -17,6 +17,7 @@ import { scanner, useScan } from './scanner';
 import { audioPlayer } from './audio';
 import { useT } from './i18n';
 import { Icon } from './components/Icon';
+import { StationLabel } from './components/StationLabel';
 import { LinkPrompt } from './components/LinkPrompt';
 
 export function App() {
@@ -102,6 +103,7 @@ export function App() {
       <ControlPanel />
       <footer className="footer">
         <span>RustySDR {version}</span>
+        <StationLabel />
         <span>{t.app.hints}</span>
       </footer>
     </div>

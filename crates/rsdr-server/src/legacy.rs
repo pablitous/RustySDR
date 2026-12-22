@@ -43,6 +43,10 @@ pub async fn status_json(State(app): State<Arc<AppState>>) -> Json<Value> {
     let mut receiver = json!({ "name": s.name });
     if let Some(loc) = &s.location {
         receiver["gps"] = json!({ "lat": loc.lat, "lon": loc.lon });
+        receiver["location"] = json!(loc.place);
+        if let Some(m) = loc.altitude_m {
+            receiver["asl"] = json!(m.round() as i64);
+        }
     }
     let sdrs: Vec<Value> = app
         .receivers
@@ -95,6 +99,19 @@ fn config_message(rx: &ReceiverHandle) -> Message {
     )
 }
 
+fn details(s: &rsdr_core::config::ServerConfig) -> Value {
+    let mut out = json!({ "receiver_name": s.name });
+    if let Some(l) = &s.location {
+        out["receiver_location"] = json!(l.place);
+        out["receiver_gps"] = json!({ "lat": l.lat, "lon": l.lon });
+        out["locator"] = json!(crate::decode::locator::from_lat_lon(l.lat, l.lon));
+        if let Some(m) = l.altitude_m {
+            out["receiver_asl"] = json!(m.round() as i64);
+        }
+    }
+    out
+}
+
 async fn session(mut socket: WebSocket, app: Arc<AppState>, who: Visitor) -> anyhow::Result<()> {
     let clients = app.clients.clone();
     // Configuración vigente al conectar; si se cambia desde la web, la sesión se cierra y el cliente se reconecta.
@@ -133,10 +150,7 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>, who: Visitor) -> any
         .send(send_json("profiles", Value::Array(profiles)))
         .await?;
     socket
-        .send(send_json(
-            "receiver_details",
-            json!({ "receiver_name": app.config.server.name }),
-        ))
+        .send(send_json("receiver_details", details(&app.config.server)))
         .await?;
 
     let modes: Vec<Value> = Mode::ALL

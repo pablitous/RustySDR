@@ -298,6 +298,23 @@ export interface AprsInfo {
   } | null;
 }
 
+/** Dónde está el receptor. */
+export interface Location {
+  lat: number;
+  lon: number;
+  /** Ciudad, provincia y país. */
+  place?: string;
+  /** Metros sobre el nivel del mar. */
+  altitude_m?: number | null;
+}
+
+/** De quién es el receptor y dónde está. */
+export interface Station {
+  callsign: string;
+  nickname: string;
+  location: Location | null;
+}
+
 /** Estación con locator, para el mapa. */
 export interface Spot {
   callsign: string;
@@ -359,6 +376,7 @@ export type ServerMessage =
       /** Últimos mensajes del chat; `null` si está apagado. */
       chat: ChatLine[] | null;
       record_format: RecordFormat;
+      station: Station;
     }
   | ({ type: 'chat' } & ChatLine)
   | { type: 'goodbye'; message: string }

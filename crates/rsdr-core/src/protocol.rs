@@ -4,7 +4,7 @@
 //! - Mensajes binarios: cabecera de 8 bytes ([`FrameHeader`]) seguida del contenido.
 
 use crate::Text;
-use crate::config::RecordFormat;
+use crate::config::{Location, RecordFormat};
 use serde::{Deserialize, Serialize};
 
 /// Versión del protocolo; el cliente la envía en `hello`.
@@ -103,6 +103,8 @@ pub enum ServerMessage {
         /// En qué formato se guardan las grabaciones.
         #[serde(default)]
         record_format: RecordFormat,
+        #[serde(default)]
+        station: Station,
     },
     /// Mensaje nuevo en el chat.
     Chat(ChatLine),
@@ -201,6 +203,24 @@ pub enum ServerMessage {
         /// Hay con qué decodificar la voz digital (se configuró codecserver).
         voice: bool,
     },
+}
+
+/// De quién es el receptor y dónde está, para mostrarlo.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+pub struct Station {
+    pub callsign: String,
+    pub nickname: String,
+    pub location: Option<Location>,
+}
+
+impl From<&crate::config::ServerConfig> for Station {
+    fn from(s: &crate::config::ServerConfig) -> Self {
+        Self {
+            callsign: s.callsign.clone(),
+            nickname: s.nickname.clone(),
+            location: s.location.clone(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]

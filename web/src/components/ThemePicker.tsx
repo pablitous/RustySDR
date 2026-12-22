@@ -13,13 +13,13 @@ export function ThemePicker() {
   return (
     <div className="themes">
       <button
-        className={`chip ${open ? 'active' : ''}`}
+        className={`chip tool ${open ? 'active' : ''}`}
         aria-expanded={open}
         aria-label={t.theme.title}
         title={t.theme.title}
         onClick={() => setOpen(!open)}
       >
-        <Icon name="colors" /><span className="menu-text"> {t.theme.title}</span>
+        <Icon name="colors" /><span className="tool-text"> {t.theme.title}</span>
       </button>
       {open && (
         <>

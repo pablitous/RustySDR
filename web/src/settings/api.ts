@@ -2,18 +2,18 @@
 // La sesión va en una cookie HttpOnly que pone el servidor.
 
 import type { RecordFormat } from '../encoders';
+import type { Location } from '../protocol';
 import { currentLang, type Lang } from '../i18n';
-
-export interface Location {
-  lat: number;
-  lon: number;
-}
 
 export interface ServerCfg {
   bind: string;
   port: number;
   name: string;
+  callsign?: string;
+  nickname?: string;
   location: Location | null;
+  /** Servicio para buscar direcciones; vacío = ninguno. */
+  geocoder: string;
   fft_size: number;
   fft_fps: number;
   legacy_protocol: boolean;
