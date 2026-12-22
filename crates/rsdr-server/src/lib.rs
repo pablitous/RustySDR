@@ -57,7 +57,7 @@ impl Live {
     ) -> anyhow::Result<Self> {
         let receivers = config
             .enabled_receivers()
-            .map(|r| ReceiverHandle::start(r.clone(), &config.server, saved.clone()))
+            .map(|r| ReceiverHandle::start(r.clone(), &config, saved.clone()))
             .collect::<anyhow::Result<Vec<_>>>()?;
         let d = &config.decoders;
         let tools = decode::wsjt::Tools::find(
@@ -285,13 +285,29 @@ pub fn router(state: Arc<AppState>) -> Router {
     app.fallback(assets::serve)
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
-            keep_out_banned,
+            keep_out,
         ))
         .with_state(state)
 }
 
-/// Las direcciones bloqueadas no llegan a nada, ni siquiera a la página.
-async fn keep_out_banned(
+/// Lo que pide la contraseña para escuchar, si hay una: todos los datos del receptor. La página se
+/// puede abrir igual, porque es la que la pregunta, y los WebSocket contestan ellos mismos.
+fn is_private(path: &str) -> bool {
+    const OPEN: [&str; 5] = [
+        "/api/v2/health",
+        "/api/v2/status",
+        "/api/v2/plugins",
+        "/api/v2/ws",
+        "/api/v2/map/ws",
+    ];
+    let own = ["/api/v2/auth/", "/api/v2/admin/"];
+    let data = path.starts_with("/api/") || path == "/status.json" || path == "/ws/";
+    data && !OPEN.contains(&path) && !own.iter().any(|p| path.starts_with(p))
+}
+
+/// Las direcciones bloqueadas no llegan a nada, ni siquiera a la página. Sin la contraseña para
+/// escuchar no se llega a los datos.
+async fn keep_out(
     State(app): State<Arc<AppState>>,
     req: axum::extract::Request,
     next: axum::middleware::Next,
@@ -311,6 +327,9 @@ async fn keep_out_banned(
             return (StatusCode::FORBIDDEN, both).into_response();
         }
     }
+    if is_private(req.uri().path()) && !admin::may_listen(&app, req.headers()) {
+        return StatusCode::UNAUTHORIZED.into_response();
+    }
     next.run(req).await
 }
 
@@ -318,8 +337,18 @@ async fn health() -> &'static str {
     "ok"
 }
 
-async fn status(State(state): State<Arc<AppState>>) -> Json<serde_json::Value> {
+async fn status(
+    State(state): State<Arc<AppState>>,
+    headers: axum::http::HeaderMap,
+) -> Json<serde_json::Value> {
     let live = state.live();
+    if !admin::may_listen(&state, &headers) {
+        return Json(serde_json::json!({
+            "name": live.config.server.name,
+            "version": VERSION,
+            "language": live.config.server.language,
+        }));
+    }
     let receivers: BTreeMap<_, _> = live
         .receivers
         .iter()
@@ -399,4 +428,33 @@ async fn shutdown_signal() {
     let term = std::future::pending::<()>();
     tokio::select! { _ = ctrl_c => {}, _ = term => {} }
     tracing::info!("cerrando RustySDR");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_private;
+
+    #[test]
+    fn a_private_receiver_hides_its_data_but_not_the_page() {
+        for p in [
+            "/status.json",
+            "/ws/",
+            "/api/v2/stats",
+            "/api/v2/images",
+            "/api/v2/images/x.png",
+            "/api/v2/bookmarks",
+            "/api/v2/algo-nuevo",
+        ] {
+            assert!(is_private(p), "{p}");
+        }
+        for p in [
+            "/",
+            "/assets/index.js",
+            "/settings",
+            "/api/v2/ws",
+            "/api/v2/auth/listen",
+        ] {
+            assert!(!is_private(p), "{p}");
+        }
+    }
 }

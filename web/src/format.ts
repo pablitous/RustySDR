@@ -19,3 +19,17 @@ export function formatScale(hz: number, step: number): string {
   const decimals = Math.max(0, Math.ceil(-Math.log10(step / unit) - 1e-9));
   return `${+(hz / unit).toFixed(decimals)} ${name}`;
 }
+
+const two = (n: number) => String(n).padStart(2, '0');
+
+/** La hora de quien mira, «HH:MM». */
+export function clock(ms: number) {
+  const d = new Date(ms);
+  return `${two(d.getHours())}:${two(d.getMinutes())}`;
+}
+
+/** Una hora UTC («HH:MM») en la hora de quien mira. */
+export function localTime(utc: string) {
+  const [h, m] = utc.split(':').map(Number);
+  return clock(new Date().setUTCHours(h, m, 0, 0));
+}

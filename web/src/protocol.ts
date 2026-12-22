@@ -365,6 +365,9 @@ export interface DemodState {
   squelch_auto: boolean;
 }
 
+/** Quién puede cambiar de perfil: cualquiera, un visitante si está solo, o quien inició sesión. */
+export type ProfileChange = 'everyone' | 'alone' | 'users';
+
 export type ServerMessage =
   | {
       type: 'welcome';
@@ -378,9 +381,17 @@ export type ServerMessage =
       chat: ChatLine[] | null;
       record_format: RecordFormat;
       station: Station;
+      profile_change: ProfileChange;
+      /** La cascada llega reducida, por la configuración del servidor. */
+      light_waterfall: boolean;
+      /** Mensaje de bienvenida. */
+      greeting: string | null;
     }
   | ({ type: 'chat' } & ChatLine)
-  | { type: 'goodbye'; message: string }
+  | { type: 'locked' }
+  | { type: 'closing'; seconds: number }
+  /** `opens`: fuera de horario, cuándo vuelve a abrir (ms). */
+  | { type: 'goodbye'; message: string; opens: number | null }
   | ({ type: 'receiver_state' } & ReceiverState)
   | ({ type: 'demod_state' } & DemodState)
   | { type: 'audio_format'; codec: 'adpcm' | 'pcm16'; sample_rate: number }

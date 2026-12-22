@@ -71,6 +71,7 @@ function Search({
 }) {
   const t = useT();
   const rx = useApp((s) => s.rx);
+  const rule = useApp((s) => s.profileChange);
   const [search, setSearch] = useState('');
   const all = useMemo(
     () =>
@@ -133,6 +134,7 @@ function Search({
           setMarked(0);
         }}
       />
+      {rule !== 'everyone' && <p className="hint">{t.access.rule[rule]}</p>}
       {found.length === 0 && (
         <p className="hint" role="status">
           {t.top.profileNone}

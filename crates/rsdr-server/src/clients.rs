@@ -3,7 +3,7 @@
 //! La lista de bloqueados se guarda en `bans.json`, junto a `config.toml`. El chat y los conectados
 //! solo están en memoria.
 
-use rsdr_core::config::AccessConfig;
+use rsdr_core::config::{AccessConfig, ProfileChange};
 use rsdr_core::protocol::ChatLine;
 use rsdr_core::{Text, text};
 use serde::{Deserialize, Serialize};
@@ -96,6 +96,8 @@ pub enum Bye {
     TooMany,
     TimeUp,
     Idle,
+    /// Fuera del horario de visitas.
+    Closed,
 }
 
 /// Lo que le pasa a una conexión.
@@ -105,6 +107,8 @@ pub enum Notice {
     Bye(Bye),
     /// Se va a cerrar por inactividad en estos segundos.
     Idle(u32),
+    /// Termina el horario de visitas en estos segundos.
+    Closing(u32),
 }
 
 impl Bye {
@@ -134,6 +138,10 @@ impl Bye {
                 "La sesión se cerró por inactividad.",
                 "The session was closed due to inactivity."
             ),
+            Bye::Closed => text!(
+                "Este receptor recibe visitas en otro horario.",
+                "This receiver is open to visitors at other times."
+            ),
         }
     }
 }
@@ -150,6 +158,9 @@ pub struct ClientInfo {
     /// Nombre que usó en el chat.
     pub name: Option<String>,
     pub receiver: String,
+    /// Identificador de ese receptor (`receiver` es el nombre).
+    #[serde(skip)]
+    pub receiver_id: String,
     pub freq: u64,
     pub mode: String,
     pub audio: bool,
@@ -171,6 +182,8 @@ pub struct Clients {
     chat: Mutex<VecDeque<ChatLine>>,
     chat_events: broadcast::Sender<ChatLine>,
     allowance: Mutex<BTreeMap<IpAddr, Allowance>>,
+    /// Intentos de la contraseña para escuchar.
+    attempts: Mutex<BTreeMap<IpAddr, Allowance>>,
 }
 
 /// Una conexión registrada: al soltarla, sale de la lista.
@@ -182,7 +195,12 @@ pub struct Seat {
     bye: watch::Receiver<Option<Bye>>,
     deadline: Option<tokio::time::Instant>,
     idle: Option<Idle>,
+    /// Cuándo termina el horario de visitas, y si ya se avisó.
+    closing: Option<(tokio::time::Instant, bool)>,
 }
+
+/// Con cuánto se avisa que termina el horario de visitas.
+const CLOSING_NOTICE: Duration = Duration::from_secs(5 * 60);
 
 /// Cuánto hace que no toca nada.
 struct Idle {
@@ -221,6 +239,7 @@ impl Clients {
             chat: Default::default(),
             chat_events: broadcast::channel(64).0,
             allowance: Default::default(),
+            attempts: Default::default(),
         }
     }
 
@@ -234,6 +253,10 @@ impl Clients {
     ) -> Result<Seat, Bye> {
         if self.banned(ip) {
             return Err(Bye::Banned);
+        }
+        let now = crate::decode::wsjt::now_ms();
+        if user.is_none() && !limits.open_at(now) {
+            return Err(Bye::Closed);
         }
         let mut entries = self.entries.lock().unwrap();
         if user.is_none() {
@@ -258,6 +281,7 @@ impl Clients {
                     user: user.clone(),
                     name: None,
                     receiver: String::new(),
+                    receiver_id: String::new(),
                     freq: 0,
                     mode: String::new(),
                     audio: false,
@@ -277,6 +301,12 @@ impl Clients {
                 limit: Duration::from_secs(u64::from(limits.idle_minutes) * 60),
                 since: tokio::time::Instant::now(),
                 warned: false,
+            }),
+            closing: limits.closes_in(now).filter(|_| user.is_none()).map(|ms| {
+                (
+                    tokio::time::Instant::now() + Duration::from_millis(ms as u64),
+                    false,
+                )
             }),
             user,
         })
@@ -396,18 +426,28 @@ impl Clients {
 
     /// Si esa dirección puede mandar otro mensaje ahora.
     fn may_write(&self, ip: IpAddr) -> bool {
-        let mut all = self.allowance.lock().unwrap();
-        let now = Instant::now();
-        all.retain(|_, (_, at)| now.duration_since(*at) < Duration::from_secs(60));
-        let (left, at) = all.entry(ip).or_insert((CHAT_BURST, now));
-        *left = (*left + now.duration_since(*at).as_secs_f64() / CHAT_EVERY).min(CHAT_BURST);
-        *at = now;
-        let ok = *left >= 1.0;
-        if ok {
-            *left -= 1.0;
-        }
-        ok
+        take(&self.allowance, ip)
     }
+
+    /// Si desde esa dirección se puede probar otra contraseña ahora.
+    pub fn may_try(&self, ip: IpAddr) -> bool {
+        take(&self.attempts, ip)
+    }
+}
+
+/// Cinco seguidos, y después uno cada dos segundos.
+fn take(allowance: &Mutex<BTreeMap<IpAddr, Allowance>>, ip: IpAddr) -> bool {
+    let mut all = allowance.lock().unwrap();
+    let now = Instant::now();
+    all.retain(|_, (_, at)| now.duration_since(*at) < Duration::from_secs(60));
+    let (left, at) = all.entry(ip).or_insert((CHAT_BURST, now));
+    *left = (*left + now.duration_since(*at).as_secs_f64() / CHAT_EVERY).min(CHAT_BURST);
+    *at = now;
+    let ok = *left >= 1.0;
+    if ok {
+        *left -= 1.0;
+    }
+    ok
 }
 
 /// Texto en un solo renglón, sin caracteres de control ni los que cambian el sentido de la
@@ -433,6 +473,52 @@ impl Seat {
         }
     }
 
+    /// Si puede poner ese perfil, o por qué no. Pasarse a un receptor que ya está en ese perfil no
+    /// le cambia nada a nadie.
+    pub fn may_select(
+        &self,
+        who: ProfileChange,
+        rx: &crate::ReceiverHandle,
+        profile: usize,
+    ) -> Result<(), Text> {
+        let same = {
+            let s = rx.state();
+            let s = s.borrow();
+            s.profile == profile && !s.background
+        };
+        if self.user.is_some() || same {
+            return Ok(());
+        }
+        match who {
+            ProfileChange::Everyone => Ok(()),
+            ProfileChange::Users => Err(text!(
+                "En este receptor solo cambia de perfil quien inició sesión.",
+                "On this receiver only signed-in users can change the profile."
+            )),
+            ProfileChange::Alone => match self.others(&rx.id) {
+                0 => Ok(()),
+                1 => Err(text!(
+                    "Hay otra persona escuchando: podés cambiar de perfil cuando se vaya.",
+                    "Someone else is listening: you can change the profile once they leave."
+                )),
+                n => Err(text!(
+                    "Hay otras {n} personas escuchando: podés cambiar de perfil cuando se vayan.",
+                    "{n} other people are listening: you can change the profile once they leave."
+                )),
+            },
+        }
+    }
+
+    /// Cuántos más hay en ese receptor. Quien está entrando todavía no tiene uno.
+    fn others(&self, receiver: &str) -> usize {
+        let entries = self.clients.entries.lock().unwrap();
+        entries
+            .values()
+            .filter(|e| e.info.id != self.id)
+            .filter(|e| e.info.receiver_id == receiver || e.info.receiver_id.is_empty())
+            .count()
+    }
+
     /// Tocó algo: vuelve a contar desde cero.
     pub fn active(&mut self) {
         if let Some(i) = &mut self.idle {
@@ -441,25 +527,22 @@ impl Seat {
         }
     }
 
-    /// Espera hasta que haya que cerrar la conexión, o avisar que se va a cerrar por inactividad.
+    /// Espera hasta que haya que cerrar la conexión, o avisar que se va a cerrar.
     pub async fn notice(&mut self) -> Notice {
         let idle = self.idle.as_ref().map(|i| {
             let end = i.since + i.limit;
             if i.warned { end } else { end - i.margin() }
         });
-        let idle = async {
-            match idle {
-                Some(at) => tokio::time::sleep_until(at).await,
-                None => std::future::pending().await,
+        let closing = self.closing.map(|(at, warned)| {
+            if warned {
+                at
+            } else {
+                at - CLOSING_NOTICE.min(at - tokio::time::Instant::now())
             }
-        };
-        let deadline = self.deadline;
-        let time_up = async {
-            match deadline {
-                Some(d) => tokio::time::sleep_until(d).await,
-                None => std::future::pending().await,
-            }
-        };
+        });
+        let idle = wait(idle);
+        let closing = wait(closing);
+        let time_up = wait(self.deadline);
         tokio::select! {
             _ = time_up => Notice::Bye(Bye::TimeUp),
             b = self.bye.wait_for(|b| b.is_some()) => {
@@ -471,6 +554,13 @@ impl Seat {
                     Notice::Idle(i.margin().as_secs() as u32)
                 }
                 _ => Notice::Bye(Bye::Idle),
+            },
+            _ = closing => match &mut self.closing {
+                Some((at, warned)) if !*warned => {
+                    *warned = true;
+                    Notice::Closing(at.duration_since(tokio::time::Instant::now()).as_secs() as u32)
+                }
+                _ => Notice::Bye(Bye::Closed),
             }
         }
     }
@@ -503,11 +593,20 @@ impl Seat {
     }
 }
 
+async fn wait(until: Option<tokio::time::Instant>) {
+    match until {
+        Some(at) => tokio::time::sleep_until(at).await,
+        None => std::future::pending().await,
+    }
+}
+
 /// Quién abre una conexión.
 pub struct Visitor {
     pub ip: IpAddr,
     /// Usuario, si inició sesión.
     pub user: Option<String>,
+    /// Tiene sesión, puso la contraseña para escuchar, o no hace falta.
+    pub allowed: bool,
 }
 
 impl Visitor {
@@ -515,6 +614,7 @@ impl Visitor {
         Self {
             ip: client_ip(peer, headers, app.live().config.access.trust_proxy),
             user: crate::admin::session_token(headers).and_then(|t| app.sessions.user(&t)),
+            allowed: crate::admin::may_listen(app, headers),
         }
     }
 }
@@ -658,6 +758,68 @@ mod tests {
             let day = Duration::from_secs(86_400);
             assert!(tokio::time::timeout(day, s.notice()).await.is_err());
         }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn visiting_hours() {
+        let c = clients();
+        let now = crate::decode::wsjt::now_ms();
+        // Un horario que termina dentro de una a dos horas, y otro que empieza ahí.
+        let time = |ms: i64| {
+            let m = (ms / 60_000).rem_euclid(24 * 60);
+            format!("{:02}:{:02}", m / 60, m % 60)
+        };
+        let (before, after) = (time(now - 3_600_000), time(now + 2 * 3_600_000));
+        let open = AccessConfig {
+            hours: true,
+            hours_from: before.clone(),
+            hours_to: after.clone(),
+            idle_minutes: 0,
+            ..Default::default()
+        };
+        let start = tokio::time::Instant::now();
+        let mut a = c.enter(ip("10.0.0.1"), None, &open).ok().unwrap();
+        let Notice::Closing(left) = a.notice().await else {
+            panic!("tenía que avisar")
+        };
+        assert!((299..=300).contains(&left), "{left}");
+        assert_eq!(a.notice().await, Notice::Bye(Bye::Closed));
+        assert!((6_900..=7_200).contains(&start.elapsed().as_secs()));
+
+        let closed = AccessConfig {
+            hours_from: after,
+            hours_to: before,
+            ..open
+        };
+        assert_eq!(
+            c.enter(ip("10.0.0.1"), None, &closed).err(),
+            Some(Bye::Closed)
+        );
+        assert!(c.enter(ip("10.0.0.1"), Some("yo".into()), &closed).is_ok());
+    }
+
+    #[test]
+    fn passwords_cannot_be_guessed_fast() {
+        let c = clients();
+        let tries = (0..50).filter(|_| c.may_try(ip("10.0.0.1"))).count();
+        assert_eq!(tries, 5);
+        assert!(c.may_try(ip("10.0.0.2")), "a los demás no los frena");
+    }
+
+    #[test]
+    fn others_on_the_same_receiver() {
+        let c = clients();
+        let free = AccessConfig::default();
+        let a = c.enter(ip("10.0.0.1"), None, &free).ok().unwrap();
+        a.update(|i| i.receiver_id = "uno".into());
+        assert_eq!(a.others("uno"), 0);
+        let b = c
+            .enter(ip("10.0.0.2"), Some("yo".into()), &free)
+            .ok()
+            .unwrap();
+        assert_eq!(a.others("uno"), 1, "recién entra: todavía no se sabe dónde");
+        b.update(|i| i.receiver_id = "dos".into());
+        assert_eq!((a.others("uno"), a.others("dos")), (0, 1));
     }
 
     #[test]

@@ -128,6 +128,8 @@ async function others(): Promise<number> {
 }
 
 const confirmChange = async (profile: string) => {
+  // Si el servidor no va a dejar cambiar por haber otros, preguntar no sirve: contesta él.
+  if (useApp.getState().profileChange !== 'everyone') return true;
   const count = await others();
   if (count === 0) return true;
   return new Promise<boolean>((done) => {
@@ -192,12 +194,14 @@ async function applyTuning(q: URLSearchParams, inHz: boolean, entering: boolean,
       if (!current() || !here || hz === null || !covers(here, hz)) return false;
     } else {
       if (!current()) return false;
+      useApp.getState().set({ error: null });
       connection.send({ type: 'select_profile', receiver: target.receiver, profile: target.profile });
       const arrived = () => {
         const now = useApp.getState().rx;
         return now?.receiver === target.receiver && now.profile === target.profile;
       };
-      if (!(await until(arrived, 10_000))) return false;
+      const refused = () => useApp.getState().error !== null;
+      if (!(await until(() => arrived() || refused(), 10_000)) || !arrived()) return false;
       // Atrás de eso llegan la sintonía y el contraste del perfil.
       await sleep(300);
       if (!current()) return false;
@@ -262,7 +266,8 @@ async function apply(text: string, inHz: boolean, entering: boolean) {
     const s = useApp.getState();
     return s.status === 'open' && s.rx !== null && s.modes.length > 0;
   };
-  await until(ready, 60_000);
+  // Con margen: puede faltar que escriban la contraseña para escuchar.
+  await until(ready, 10 * 60_000);
   // Recién conectado, falta que llegue la sintonía inicial.
   if (entering) await sleep(300);
   if (current() && ready()) {

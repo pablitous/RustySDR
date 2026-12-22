@@ -2,9 +2,10 @@
 //! reparte tanto las filas de cascada como los bloques IQ (para la demodulación de cada oyente).
 
 use crate::decode::ListenMode;
-use crate::persist::{StateFile, Tuning};
+use crate::persist::{LastState, StateFile, Tuning};
 use num_complex::Complex32;
-use rsdr_core::config::{Profile, ReceiverConfig, ServerConfig};
+use rsdr_core::Config;
+use rsdr_core::config::{Profile, ReceiverConfig};
 use rsdr_core::protocol::{ProfileInfo, ReceiverInfo};
 use rsdr_device::DeviceOptions;
 use rsdr_dsp::{Mode, WaterfallFft};
@@ -68,7 +69,7 @@ pub struct ReceiverHandle {
     state: watch::Receiver<RxState>,
     ctl: mpsc::Sender<Ctl>,
     /// Perfil que eligieron los oyentes.
-    chosen: AtomicUsize,
+    chosen: Arc<AtomicUsize>,
     thread: Mutex<Option<JoinHandle<()>>>,
     saved: Arc<StateFile>,
 }
@@ -76,9 +77,10 @@ pub struct ReceiverHandle {
 impl ReceiverHandle {
     pub fn start(
         cfg: ReceiverConfig,
-        server: &ServerConfig,
+        config: &Config,
         saved: Arc<StateFile>,
     ) -> anyhow::Result<Arc<Self>> {
+        let server = &config.server;
         let (rows, _) = broadcast::channel(8);
         let (iq, _) = broadcast::channel(16);
         // Arranca en el último perfil usado, si todavía existe con el mismo nombre.
@@ -106,6 +108,7 @@ impl ReceiverHandle {
             error: None,
         });
         let (ctl, ctl_rx) = mpsc::channel();
+        let chosen = Arc::new(AtomicUsize::new(start_profile));
         let handle = Arc::new(Self {
             id: cfg.id.clone(),
             name: cfg.name.clone().unwrap_or_else(|| cfg.id.clone()),
@@ -116,9 +119,9 @@ impl ReceiverHandle {
             iq: iq.clone(),
             state,
             ctl,
-            chosen: AtomicUsize::new(start_profile),
+            chosen: chosen.clone(),
             thread: Mutex::new(None),
-            saved,
+            saved: saved.clone(),
         });
         let worker = Worker {
             cfg,
@@ -129,6 +132,9 @@ impl ReceiverHandle {
             state: state_tx,
             ctl: ctl_rx,
             start_profile,
+            reset: config.access.reset_profile,
+            chosen,
+            saved,
         };
         let thread = std::thread::Builder::new()
             .name(format!("rx-{}", handle.id))
@@ -274,6 +280,18 @@ struct Worker {
     state: watch::Sender<RxState>,
     ctl: mpsc::Receiver<Ctl>,
     start_profile: usize,
+    /// Volver al primer perfil cuando se van todos.
+    reset: bool,
+    chosen: Arc<AtomicUsize>,
+    saved: Arc<StateFile>,
+}
+
+fn show(s: &mut RxState, p: &Profile, profile: usize, background: bool) {
+    (s.profile, s.background) = (profile, background);
+    s.center_hz = p.center.0;
+    s.sample_rate = p.sample_rate.0;
+    (s.db_min, s.db_max) = p.waterfall_levels();
+    s.waterfall_auto = p.waterfall_auto;
 }
 
 /// Quién decide el perfil.
@@ -288,6 +306,18 @@ impl Worker {
     /// Hay alguien conectado.
     fn people(&self) -> bool {
         self.rows.receiver_count() > 0
+    }
+
+    /// Deja todo como recién instalado: el primer perfil, en su frecuencia.
+    fn forget(&self) {
+        self.chosen.store(0, Ordering::Relaxed);
+        self.saved.update(&self.cfg.id, |s| {
+            *s = LastState {
+                profile: 0,
+                profile_name: self.cfg.profiles[0].name.clone(),
+                tuning: None,
+            }
+        });
     }
 
     fn fail(&self, msg: rsdr_core::Text) {
@@ -342,6 +372,9 @@ impl Worker {
         let mut profile = wanted.chosen;
         // Cuándo se vio a la última persona.
         let mut last_seen: Option<Instant> = None;
+        let started = Instant::now();
+        // Alguien pudo dejarlo en otro perfil; también antes de reiniciar.
+        let mut used = true;
 
         loop {
             loop {
@@ -362,10 +395,24 @@ impl Worker {
             let people = self.people();
             if people {
                 last_seen = Some(Instant::now());
+                used = true;
             }
             let background = wanted
                 .background
                 .filter(|_| !people && last_seen.is_none_or(|t| t.elapsed() >= GRACE));
+
+            if self.reset && used && !people && last_seen.unwrap_or(started).elapsed() >= GRACE {
+                used = false;
+                wanted.chosen = 0;
+                self.forget();
+                if background.is_none() {
+                    // Quien llegue ya lo ve en su lugar.
+                    active &= profile == 0;
+                    profile = 0;
+                    self.state
+                        .send_modify(|s| show(s, &self.cfg.profiles[0], 0, false));
+                }
+            }
 
             // Sin oyentes ni segundo plano se libera el hardware.
             if !people && background.is_none() && self.iq.receiver_count() == 0 {
@@ -386,13 +433,8 @@ impl Worker {
             let p = &self.cfg.profiles[profile];
             // Se avisa antes de sintonizar: aunque falle, quien llega ya ve su perfil.
             let publish = |s: &mut RxState| {
-                let new = (profile, background.is_some());
-                let changed = (s.profile, s.background) != new;
-                (s.profile, s.background) = new;
-                s.center_hz = p.center.0;
-                s.sample_rate = p.sample_rate.0;
-                (s.db_min, s.db_max) = p.waterfall_levels();
-                s.waterfall_auto = p.waterfall_auto;
+                let changed = (s.profile, s.background) != (profile, background.is_some());
+                show(s, p, profile, background.is_some());
                 if changed {
                     s.error = None;
                 }

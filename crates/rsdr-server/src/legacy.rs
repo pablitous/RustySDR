@@ -127,8 +127,14 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>, who: Visitor) -> any
         // type=map y otros llegan en fases posteriores.
         anyhow::bail!("tipo de conexión no soportado todavía: {rest}");
     }
+    anyhow::ensure!(who.allowed, "falta la contraseña para escuchar");
+    let access = &app.config.access;
+    // Su protocolo siempre lleva la fila entera: solo se pueden saltear.
+    let guest = who.user.is_none();
+    let light = access.waterfall.limits().filter(|_| guest);
+    let mut credit = 0;
     let mut seat = clients
-        .enter(who.ip, who.user, &app.config.access)
+        .enter(who.ip, who.user, access)
         .map_err(|why| anyhow::anyhow!("{}", why.text()))?;
     socket
         .send(Message::Text(Utf8Bytes::from(format!(
@@ -217,6 +223,13 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>, who: Visitor) -> any
                     Err(RecvError::Lagged(_)) => continue,
                     Err(RecvError::Closed) => return Ok(()),
                 };
+                if let Some((_, fps)) = light {
+                    credit += fps.min(l.rx.fft_fps);
+                    if credit < l.rx.fft_fps {
+                        continue;
+                    }
+                    credit -= l.rx.fft_fps;
+                }
                 let mut out = Vec::with_capacity(1 + row.db.len() * 4);
                 out.push(0x01);
                 for v in &row.db {
@@ -235,6 +248,9 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>, who: Visitor) -> any
                         let Some(id) = v["params"]["profile"].as_str() else { continue };
                         let Some((sdr, prof)) = id.split_once('|') else { continue };
                         let (Some(r), Ok(i)) = (app.receiver(sdr), prof.parse::<usize>()) else { continue };
+                        if seat.may_select(access.profile_change, r, i).is_err() {
+                            continue;
+                        }
                         if r.select_profile(i) && r.id != l.rx.id {
                             l.switch_receiver(r.clone());
                             rows = l.rx.attend().await;

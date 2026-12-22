@@ -5,7 +5,8 @@ import { MAX_CALLS, MAX_DECODED, MAX_TEXT, useApp, type Level } from './store';
 import { audioPlayer } from './audio';
 import { decodeAdpcm, decodePcm16 } from './adpcm';
 import { loadBookmarks } from './bookmarks';
-import { currentLang, useLang } from './i18n';
+import { clock } from './format';
+import { currentLang, t, useLang } from './i18n';
 import { expandRow } from './reducedRow';
 import { liveImage } from './liveImage';
 import { recorder } from './recorder';
@@ -24,6 +25,9 @@ import {
 
 /** Mensajes del chat que se guardan en pantalla. */
 const MAX_CHAT = 200;
+
+/** El último mensaje de bienvenida que se leyó: vuelve a aparecer si lo cambian. */
+const GREETING = 'rustysdr.greeting';
 
 type RowListener = (row: Uint8Array) => void;
 
@@ -73,7 +77,7 @@ class Connection {
       }
     };
     ws.onclose = () => {
-      const { image, calls, goodbye, set } = useApp.getState();
+      const { image, calls, goodbye, locked, set } = useApp.getState();
       // La imagen a medio recibir ya no va a terminar; si se guardó, está en la lista al reabrir.
       set({
         status: 'closed',
@@ -85,7 +89,7 @@ class Connection {
         voiceSlot: null,
         calls: calls.map((c) => (c.end === null ? { ...c, end: Date.now() } : c)),
       });
-      if (goodbye) return;
+      if (goodbye || locked) return;
       const delay = Math.min(10_000, 500 * 2 ** this.retry++);
       setTimeout(() => this.connect(), delay);
     };
@@ -99,8 +103,14 @@ class Connection {
 
   /** Vuelve a entrar después de que el servidor cerró la conexión. */
   comeBack() {
-    useApp.getState().set({ goodbye: null });
+    useApp.getState().set({ goodbye: null, opens: null, locked: false });
     this.connect();
+  }
+
+  closeGreeting() {
+    const { greeting, set } = useApp.getState();
+    if (greeting) localStorage.setItem(GREETING, greeting);
+    set({ greeting: null });
   }
 
   send(msg: ClientMessage) {
@@ -247,6 +257,9 @@ class Connection {
           chat: msg.chat,
           recordFormat: msg.record_format,
           station: msg.station,
+          profileChange: msg.profile_change,
+          lightWaterfall: msg.light_waterfall,
+          greeting: msg.greeting !== null && msg.greeting !== localStorage.getItem(GREETING) ? msg.greeting : null,
         });
         document.title = `${msg.name} · RustySDR`;
         void this.loadBandplan();
@@ -354,7 +367,13 @@ class Connection {
         app.set({ idleEnds: Date.now() + msg.seconds * 1000 });
         break;
       case 'goodbye':
-        app.set({ goodbye: msg.message, idleEnds: null });
+        app.set({ goodbye: msg.message, opens: msg.opens, idleEnds: null });
+        break;
+      case 'locked':
+        app.set({ locked: true });
+        break;
+      case 'closing':
+        app.set({ announcement: t().access.closing(clock(Date.now() + msg.seconds * 1000)) });
         break;
       case 'pong':
         break;

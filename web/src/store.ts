@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type { RecordFormat } from './encoders';
 import { tuningStep } from './tuning';
-import type { Bandplan, Bookmark, CallInfo, ChatLine, CallModeName, Decoded, DigitalMode, ImageInfo, ModeInfo, ModeName, RdsInfo, ReceiverInfo, ReceiverState, Station } from './protocol';
+import type { Bandplan, Bookmark, CallInfo, ChatLine, CallModeName, Decoded, DigitalMode, ImageInfo, ModeInfo, ModeName, ProfileChange, RdsInfo, ReceiverInfo, ReceiverState, Station } from './protocol';
 
 /** Letras que se guardan de cada modo de texto. */
 export const MAX_TEXT = 20_000;
@@ -94,6 +94,15 @@ export interface AppStore {
   announcement: string | null;
   /** Por qué el servidor cerró la conexión: no se vuelve a conectar solo. */
   goodbye: string | null;
+  /** Fuera del horario de visitas: cuándo abre (ms). */
+  opens: number | null;
+  /** Hace falta la contraseña para escuchar. */
+  locked: boolean;
+  /** Mensaje de bienvenida, hasta que se cierra. */
+  greeting: string | null;
+  profileChange: ProfileChange;
+  /** El servidor manda la cascada reducida: hay que decirle siempre qué parte se ve. */
+  lightWaterfall: boolean;
   /** Cuándo se cierra la visita por inactividad, si nadie toca nada (ms). */
   idleEnds: number | null;
   set: (patch: Partial<AppStore>) => void;
@@ -153,6 +162,11 @@ export const useApp = create<AppStore>((set) => ({
   station: null,
   announcement: null,
   goodbye: null,
+  opens: null,
+  locked: false,
+  greeting: null,
+  profileChange: 'everyone',
+  lightWaterfall: false,
   idleEnds: null,
   set: (patch) => set(patch),
 }));

@@ -15,6 +15,15 @@ const OWRX_ITERATIONS: u32 = 100_000;
 /// Las sesiones vencen tras una semana sin uso.
 pub const SESSION_TTL: Duration = Duration::from_secs(7 * 24 * 3600);
 pub const SESSION_COOKIE: &str = "rsdr_session";
+/// Quien puso la contraseña para escuchar no la vuelve a escribir por tres meses.
+pub const LISTEN_COOKIE: &str = "rsdr_listen";
+pub const LISTEN_TTL: Duration = Duration::from_secs(90 * 24 * 3600);
+
+/// Lo que se guarda en el navegador de quien puso la contraseña para escuchar. Sale de ella: al
+/// cambiarla, deja de valer.
+pub fn listen_token(password: &str) -> String {
+    token_hash(&format!("rustysdr-listen:{}", password.trim()))
+}
 
 impl UserError {
     /// El error en todos los idiomas, para mostrarlo en la interfaz.
@@ -160,7 +169,7 @@ fn derive(pw: &str, salt: &[u8], iterations: u32) -> [u8; 32] {
 }
 
 /// Comparación en tiempo constante (para no filtrar cuántos bytes coinciden).
-fn ct_eq(a: &[u8], b: &[u8]) -> bool {
+pub(crate) fn ct_eq(a: &[u8], b: &[u8]) -> bool {
     a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
 
@@ -539,6 +548,14 @@ mod tests {
             serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
         assert_eq!(raw[0]["password"]["encoding"], "hash");
         assert_eq!(raw[0]["password"]["algorithm"], "sha256");
+    }
+
+    #[test]
+    fn listen_token_follows_the_password() {
+        let t = listen_token("clave1");
+        assert_eq!(t, listen_token("clave1"));
+        assert_ne!(t, listen_token("clave2"));
+        assert!(!t.contains("clave1"));
     }
 
     #[test]

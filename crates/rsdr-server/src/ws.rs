@@ -1,7 +1,7 @@
 //! Protocolo v2 (`/api/v2/ws`): JSON tipado para control y frames binarios con cabecera de 8 bytes.
 
 use crate::AppState;
-use crate::clients::{Notice, Visitor};
+use crate::clients::{Bye, Notice, Visitor};
 use crate::decode::ListenMode;
 use crate::dsp::DspOutput;
 use crate::listener::Listener;
@@ -9,6 +9,7 @@ use axum::extract::ws::{Message, Utf8Bytes, WebSocket, WebSocketUpgrade};
 use axum::extract::{ConnectInfo, State};
 use axum::http::HeaderMap;
 use axum::response::Response;
+use rsdr_core::config::{AccessConfig, ProfileChange};
 use rsdr_core::protocol::*;
 use rsdr_core::{Lang, Text, VERSION, text as tr};
 use rsdr_dsp::adpcm::AdpcmEncoder;
@@ -42,9 +43,54 @@ fn error(t: &Text, lang: Lang) -> Message {
     })
 }
 
-fn goodbye(why: crate::clients::Bye, lang: Lang) -> Message {
+/// Cascada más liviana para los visitantes: menos puntos y menos filas.
+struct Light {
+    width: u32,
+    fps: u32,
+    /// Filas que se le deben, en partes de `fft_fps`.
+    credit: u32,
+    /// Lo más fuerte de las filas salteadas, para que no se pierda una señal corta.
+    peak: Vec<f32>,
+}
+
+impl Light {
+    fn new((width, fps): (u32, u32)) -> Self {
+        Self {
+            width,
+            fps,
+            credit: 0,
+            peak: Vec::new(),
+        }
+    }
+
+    /// Suma una fila; devuelve la que hay que mandar, si ya toca.
+    fn push(&mut self, row: &[f32], fft_fps: u32) -> Option<Vec<f32>> {
+        if self.peak.len() == row.len() {
+            for (p, x) in self.peak.iter_mut().zip(row) {
+                *p = p.max(*x);
+            }
+        } else {
+            self.peak = row.to_vec();
+        }
+        self.credit += self.fps.min(fft_fps);
+        if self.credit < fft_fps {
+            return None;
+        }
+        self.credit -= fft_fps;
+        Some(std::mem::take(&mut self.peak))
+    }
+
+    /// Qué mandar de cada fila, según lo que pidió el navegador.
+    fn screen(&self, asked: Option<(u32, f32, f32)>) -> (u32, f32, f32) {
+        let (width, lo, span) = asked.unwrap_or((self.width, 0.0, 1.0));
+        (width.min(self.width), lo, span)
+    }
+}
+
+fn goodbye(why: Bye, lang: Lang, access: &AccessConfig) -> Message {
     text(&ServerMessage::Goodbye {
         message: why.text().get(lang).to_string(),
+        opens: (why == Bye::Closed).then(|| access.opens_at(crate::decode::wsjt::now_ms())),
     })
 }
 
@@ -98,10 +144,16 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>, who: Visitor) -> any
         _ => anyhow::bail!("conexión cerrada antes de hello"),
     };
 
-    let mut seat = match clients.enter(who.ip, who.user, &app.config.access) {
+    let access = &app.config.access;
+    if !who.allowed {
+        socket.send(text(&ServerMessage::Locked)).await?;
+        return Ok(());
+    }
+    let guest = who.user.is_none();
+    let mut seat = match clients.enter(who.ip, who.user, access) {
         Ok(seat) => seat,
         Err(why) => {
-            socket.send(goodbye(why, lang)).await?;
+            socket.send(goodbye(why, lang, access)).await?;
             return Ok(());
         }
     };
@@ -120,6 +172,13 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>, who: Visitor) -> any
             chat: chat_on.then(|| clients.chat_history()),
             record_format: app.config.server.record_format,
             station: (&app.config.server).into(),
+            profile_change: if guest {
+                access.profile_change
+            } else {
+                ProfileChange::Everyone
+            },
+            light_waterfall: guest && access.waterfall.limits().is_some(),
+            greeting: Some(access.welcome.trim().to_string()).filter(|w| !w.is_empty()),
         }))
         .await?;
 
@@ -131,6 +190,7 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>, who: Visitor) -> any
     let started = Instant::now();
     // Ahorro de datos: ancho de la pantalla y parte de la banda que muestra.
     let mut screen: Option<(u32, f32, f32)> = None;
+    let mut light = access.waterfall.limits().filter(|_| guest).map(Light::new);
     let mut audio_seq = 0u16;
     let mut audio_rate = 0u32;
     let mut adpcm = AdpcmEncoder::default();
@@ -142,8 +202,9 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>, who: Visitor) -> any
         tokio::select! {
             notice = seat.notice() => match notice {
                 Notice::Idle(seconds) => socket.send(text(&ServerMessage::Idle { seconds })).await?,
+                Notice::Closing(seconds) => socket.send(text(&ServerMessage::Closing { seconds })).await?,
                 Notice::Bye(why) => {
-                    socket.send(goodbye(why, lang)).await?;
+                    socket.send(goodbye(why, lang, access)).await?;
                     return Ok(());
                 }
             },
@@ -193,6 +254,15 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>, who: Visitor) -> any
                 if matches!(screen, Some((0, ..))) {
                     continue;
                 }
+                let light_row = match &mut light {
+                    Some(l_) => match l_.push(&row.db, l.rx.fft_fps) {
+                        Some(row) => Some(row),
+                        None => continue,
+                    },
+                    None => None,
+                };
+                let db = light_row.as_deref().unwrap_or(&row.db);
+                let screen = light.as_ref().map(|l| l.screen(screen)).or(screen);
                 let (min, max) = { let s = state.borrow(); (s.db_min, s.db_max) };
                 let header = FrameHeader {
                     kind: FrameKind::Waterfall,
@@ -200,7 +270,7 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>, who: Visitor) -> any
                     seq: row.seq as u16,
                     timestamp_ms: started.elapsed().as_millis() as u32,
                 };
-                let mut bins = rsdr_dsp::quantize_db(&row.db, min, max);
+                let mut bins = rsdr_dsp::quantize_db(db, min, max);
                 if let Some((width, lo, span)) = screen {
                     bins = rsdr_dsp::reduce_row(&bins, width as usize, lo, span);
                 }
@@ -300,7 +370,14 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>, who: Visitor) -> any
                 let Message::Text(t) = msg? else { continue };
                 match serde_json::from_str::<ClientMessage>(&t) {
                     Ok(ClientMessage::SelectProfile { receiver, profile }) => {
-                        match app.receiver(&receiver) {
+                        let r = app.receiver(&receiver);
+                        if let Some(r) = r
+                            && let Err(why) = seat.may_select(access.profile_change, r, profile)
+                        {
+                            socket.send(error(&why, lang)).await?;
+                            continue;
+                        }
+                        match r {
                             Some(r) if r.select_profile(profile) => {
                                 if r.id != l.rx.id {
                                     l.switch_receiver(r.clone());
@@ -378,15 +455,27 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>, who: Visitor) -> any
 }
 
 /// `/api/v2/map/ws`: los spots vigentes al conectar y después cada spot nuevo.
-pub async fn map_handler(ws: WebSocketUpgrade, State(state): State<Arc<AppState>>) -> Response {
+pub async fn map_handler(
+    ws: WebSocketUpgrade,
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> Response {
     ws.on_upgrade(move |socket| async move {
-        if let Err(e) = map_session(socket, state).await {
+        if let Err(e) = map_session(socket, state, headers).await {
             tracing::debug!("mapa desconectado: {e:#}");
         }
     })
 }
 
-async fn map_session(mut socket: WebSocket, app: Arc<AppState>) -> anyhow::Result<()> {
+async fn map_session(
+    mut socket: WebSocket,
+    app: Arc<AppState>,
+    headers: HeaderMap,
+) -> anyhow::Result<()> {
+    if !crate::admin::may_listen(&app, &headers) {
+        socket.send(text(&ServerMessage::Locked)).await?;
+        return Ok(());
+    }
     let live = app.live();
     let mut events = app.spots.subscribe();
     let json = |v: serde_json::Value| Message::Text(Utf8Bytes::from(v.to_string()));
@@ -403,6 +492,11 @@ async fn map_session(mut socket: WebSocket, app: Arc<AppState>) -> anyhow::Resul
     loop {
         tokio::select! {
             ev = events.recv() => match ev {
+                // Pudieron poner una contraseña después de que entrara.
+                Ok(_) if !crate::admin::may_listen(&app, &headers) => {
+                    socket.send(text(&ServerMessage::Locked)).await?;
+                    return Ok(());
+                }
                 Ok(spot) => socket.send(json(serde_json::json!({ "type": "spot", "spot": spot }))).await?,
                 Err(RecvError::Lagged(_)) => continue,
                 Err(RecvError::Closed) => return Ok(()),
@@ -413,5 +507,33 @@ async fn map_session(mut socket: WebSocket, app: Arc<AppState>) -> anyhow::Resul
                 _ => {}
             },
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn light_waterfall_keeps_short_signals() {
+        let mut l = Light::new((512, 5));
+        let sent: Vec<_> = (0..100)
+            .filter_map(|i| {
+                let mut row = vec![-90.0; 8];
+                if i == 42 {
+                    row[3] = -20.0;
+                }
+                l.push(&row, 25)
+            })
+            .collect();
+        assert_eq!(sent.len(), 20);
+        assert_eq!(sent.iter().filter(|r| r[3] == -20.0).count(), 1);
+        // El receptor ya va más lento que el límite: pasan todas.
+        let mut l = Light::new((512, 5));
+        assert_eq!((0..9).filter_map(|_| l.push(&[0.0], 3)).count(), 9);
+        // El navegador puede pedir menos, no más.
+        assert_eq!(l.screen(None), (512, 0.0, 1.0));
+        assert_eq!(l.screen(Some((3000, 0.2, 0.1))), (512, 0.2, 0.1));
+        assert_eq!(l.screen(Some((300, 0.0, 1.0))).0, 300);
     }
 }

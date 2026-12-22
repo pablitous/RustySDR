@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, type AccessCfg, type Config, type Visitors } from './api';
 import { Field, NumberInput, Toggle } from './fields';
-import { formatMHz } from '../format';
+import { formatMHz, localTime } from '../format';
 import { MODE_LABELS } from '../tuning';
 import type { ModeName } from '../protocol';
 import { locale, useT } from '../i18n';
@@ -136,6 +136,57 @@ export function VisitorsSection({
           </Field>
           <button className="chip danger align-end">{v_.ban}</button>
         </form>
+      </section>
+
+      <section className="card">
+        <h2>{v_.rules}</h2>
+        <p className="hint">{v_.rulesHint}</p>
+        <div className="row">
+          <Field label={v_.profileChange} hint={v_.profileChangeHint}>
+            <select
+              value={a.profile_change}
+              onChange={(e) => set({ profile_change: e.target.value as AccessCfg['profile_change'] })}
+            >
+              {(['everyone', 'alone', 'users'] as const).map((k) => (
+                <option key={k} value={k}>
+                  {v_.profileChanges[k]}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label={v_.waterfall} hint={v_.waterfallHint}>
+            <select value={a.waterfall} onChange={(e) => set({ waterfall: e.target.value as AccessCfg['waterfall'] })}>
+              {(['full', 'reduced', 'minimal'] as const).map((k) => (
+                <option key={k} value={k}>
+                  {v_.waterfalls[k]}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label={v_.listenPassword} hint={v_.listenPasswordHint}>
+            <input
+              value={a.password}
+              maxLength={100}
+              autoComplete="off"
+              spellCheck={false}
+              onChange={(e) => set({ password: e.target.value })}
+            />
+          </Field>
+        </div>
+        <Toggle label={v_.reset} checked={a.reset_profile} onChange={(v) => set({ reset_profile: v })} hint={v_.resetHint} />
+        <Toggle label={v_.hoursOn} checked={a.hours} onChange={(v) => set({ hours: v })} hint={v_.hoursOnHint} />
+        {a.hours && (
+          <div className="row">
+            {(['hours_from', 'hours_to'] as const).map((k) => (
+              <Field key={k} label={k === 'hours_from' ? v_.from : v_.to} hint={t.background.local(localTime(a[k]))}>
+                <input type="time" value={a[k]} onChange={(e) => e.target.value && set({ [k]: e.target.value })} />
+              </Field>
+            ))}
+          </div>
+        )}
+        <Field label={v_.welcome} hint={v_.welcomeHint}>
+          <textarea rows={3} maxLength={2000} value={a.welcome} onChange={(e) => set({ welcome: e.target.value })} />
+        </Field>
       </section>
 
       <section className="card">

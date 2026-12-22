@@ -4,7 +4,7 @@
 //! crear desde la web solo si se entra desde la misma máquina (127.0.0.1), o con `rustysdr user add`.
 
 use crate::AppState;
-use crate::auth::{SESSION_COOKIE, SESSION_TTL, UserError};
+use crate::auth::{LISTEN_COOKIE, LISTEN_TTL, SESSION_COOKIE, SESSION_TTL, UserError};
 use crate::clients::{Net, client_ip};
 use axum::extract::{ConnectInfo, FromRequestParts, Path, Query, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header, request::Parts};
@@ -24,6 +24,7 @@ pub fn routes() -> Router<Arc<AppState>> {
         .route("/api/v2/auth/login", post(login))
         .route("/api/v2/auth/logout", post(logout))
         .route("/api/v2/auth/setup", post(setup))
+        .route("/api/v2/auth/listen", post(listen))
         .route("/api/v2/admin/config", get(get_config).put(put_config))
         .route("/api/v2/admin/devices", get(devices))
         .route("/api/v2/admin/devices/soapy", get(soapy_devices))
@@ -91,6 +92,23 @@ pub(crate) fn bad(msg: Text) -> ApiError {
 }
 
 pub(crate) fn session_token(headers: &HeaderMap) -> Option<String> {
+    cookie(headers, SESSION_COOKIE)
+}
+
+/// Si puede escuchar: no hay contraseña, la puso, o inició sesión.
+pub(crate) fn may_listen(app: &AppState, headers: &HeaderMap) -> bool {
+    let live = app.live();
+    let password = &live.config.access.password;
+    if password.is_empty() {
+        return true;
+    }
+    let right = crate::auth::listen_token(password);
+    let given = cookie(headers, LISTEN_COOKIE).unwrap_or_default();
+    crate::auth::ct_eq(given.as_bytes(), right.as_bytes())
+        || session_token(headers).is_some_and(|t| app.sessions.user(&t).is_some())
+}
+
+fn cookie(headers: &HeaderMap, name: &str) -> Option<String> {
     headers
         .get_all(header::COOKIE)
         .iter()
@@ -98,7 +116,7 @@ pub(crate) fn session_token(headers: &HeaderMap) -> Option<String> {
         .flat_map(|v| v.split(';'))
         .find_map(|kv| {
             let (k, v) = kv.trim().split_once('=')?;
-            (k == SESSION_COOKIE).then(|| v.to_string())
+            (k == name).then(|| v.to_string())
         })
 }
 
@@ -233,12 +251,16 @@ fn is_local(peer: SocketAddr, headers: &HeaderMap) -> bool {
 }
 
 fn session_cookie(headers: &HeaderMap, token: &str, max_age: u64) -> HeaderValue {
+    set_cookie(headers, SESSION_COOKIE, token, max_age)
+}
+
+fn set_cookie(headers: &HeaderMap, name: &str, token: &str, max_age: u64) -> HeaderValue {
     let https = headers
         .get("x-forwarded-proto")
         .is_some_and(|v| v.as_bytes().eq_ignore_ascii_case(b"https"));
     let secure = if https { "; Secure" } else { "" };
     HeaderValue::from_str(&format!(
-        "{SESSION_COOKIE}={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={max_age}{secure}"
+        "{name}={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={max_age}{secure}"
     ))
     .expect("cookie ASCII")
 }
@@ -306,6 +328,43 @@ async fn logout(State(app): State<Arc<AppState>>, headers: HeaderMap) -> Respons
         Json(json!({ "ok": true })),
     )
         .into_response()
+}
+
+#[derive(Deserialize)]
+struct ListenPassword {
+    password: String,
+}
+
+/// La contraseña para escuchar, si el receptor es privado.
+async fn listen(
+    State(app): State<Arc<AppState>>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    Json(p): Json<ListenPassword>,
+) -> Result<Response, ApiError> {
+    let access = app.live().config.access.clone();
+    if !app
+        .clients
+        .may_try(client_ip(peer, &headers, access.trust_proxy))
+    {
+        return Err(ApiError(
+            StatusCode::TOO_MANY_REQUESTS,
+            text!(
+                "Demasiados intentos. Esperá unos segundos.",
+                "Too many attempts. Wait a few seconds."
+            ),
+        ));
+    }
+    let token = crate::auth::listen_token(&access.password);
+    let given = crate::auth::listen_token(&p.password);
+    if !crate::auth::ct_eq(token.as_bytes(), given.as_bytes()) {
+        return Err(ApiError(
+            StatusCode::UNAUTHORIZED,
+            text!("Esa no es la contraseña.", "That is not the password."),
+        ));
+    }
+    let cookie = set_cookie(&headers, LISTEN_COOKIE, &token, LISTEN_TTL.as_secs());
+    Ok(([(header::SET_COOKIE, cookie)], Json(json!({ "ok": true }))).into_response())
 }
 
 /// Crea el primer usuario. Solo desde la misma máquina y mientras no haya ninguno.

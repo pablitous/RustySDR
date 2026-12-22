@@ -8,6 +8,7 @@ import { StatusPanel } from './components/StatusPanel';
 import { AudioWaterfall } from './components/AudioWaterfall';
 import { ControlPanel } from './components/ControlPanel';
 import { tuneSteps } from './steps';
+import { clock } from './format';
 import { isDigital } from './tuning';
 import { DecodedPanel } from './components/DecodedPanel';
 import { loadPlugins } from './plugins';
@@ -21,7 +22,9 @@ import { saveView } from './zoom';
 import { useT } from './i18n';
 import { Icon } from './components/Icon';
 import { StationLabel } from './components/StationLabel';
+import { Greeting } from './components/Greeting';
 import { IdlePrompt } from './components/IdlePrompt';
+import { ListenLock, SignInLink } from './components/ListenLock';
 import { LinkPrompt } from './components/LinkPrompt';
 
 export function App() {
@@ -31,6 +34,8 @@ export function App() {
   const set = useApp((s) => s.set);
   const announcement = useApp((s) => s.announcement);
   const goodbye = useApp((s) => s.goodbye);
+  const opens = useApp((s) => s.opens);
+  const locked = useApp((s) => s.locked);
   const digital = useApp((s) => isDigital(s.mode));
   const t = useT();
 
@@ -88,13 +93,24 @@ export function App() {
       )}
       {goodbye && (
         <div className="goodbye" role="alertdialog" aria-label={goodbye}>
-          <p>{goodbye}</p>
+          <p>
+            {goodbye}
+            {opens !== null && (
+              <>
+                <br />
+                {t.access.opens(clock(opens))}
+              </>
+            )}
+          </p>
           <button className="play" autoFocus onClick={() => connection.comeBack()}>
             <span>{t.app.comeBack}</span>
           </button>
+          {opens !== null && <SignInLink />}
         </div>
       )}
+      {locked && <ListenLock onDone={() => connection.comeBack()} />}
       <LinkPrompt />
+      <Greeting />
       <IdlePrompt />
       {error && (
         <div className="banner" role="alert">

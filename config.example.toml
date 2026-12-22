@@ -34,6 +34,14 @@ idle_minutes = 15         # minutos sin tocar nada hasta que se cierra la visita
 session_minutes = 0       # minutos que dura cada visita
 chat = true               # chat entre los conectados
 trust_proxy = false       # true solo si hay un proxy inverso adelante (toma la dirección de X-Forwarded-For)
+profile_change = "everyone"  # quién cambia de perfil: everyone, alone (si no hay nadie más) o users (con sesión)
+reset_profile = false     # volver al primer perfil cuando se van todos
+password = ""             # contraseña para escuchar; vacía = puede entrar cualquiera
+hours = false             # recibir visitas solo entre estas horas (UTC)
+hours_from = "10:00"
+hours_to = "22:00"
+waterfall = "full"        # cascada de los visitantes: full, reduced o minimal (menos datos)
+welcome = ""              # mensaje para quien entra
 
 # Reportes de lo que se decodifica. Todo apagado: es público y va con tu indicativo.
 [reports]

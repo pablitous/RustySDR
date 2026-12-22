@@ -4,7 +4,7 @@
 //! - Mensajes binarios: cabecera de 8 bytes ([`FrameHeader`]) seguida del contenido.
 
 use crate::Text;
-use crate::config::{Location, RecordFormat};
+use crate::config::{Location, ProfileChange, RecordFormat};
 use serde::{Deserialize, Serialize};
 
 /// Versión del protocolo; el cliente la envía en `hello`.
@@ -107,6 +107,21 @@ pub enum ServerMessage {
         record_format: RecordFormat,
         #[serde(default)]
         station: Station,
+        /// Quién puede cambiar de perfil; a quien inició sesión le llega siempre `everyone`.
+        #[serde(default)]
+        profile_change: ProfileChange,
+        /// La cascada llega reducida: para que el zoom tenga detalle hay que decir qué se mira.
+        #[serde(default)]
+        light_waterfall: bool,
+        /// Mensaje de bienvenida.
+        #[serde(default)]
+        greeting: Option<String>,
+    },
+    /// Hace falta la contraseña para escuchar; el servidor cierra la conexión.
+    Locked,
+    /// En `seconds` termina el horario de visitas.
+    Closing {
+        seconds: u32,
     },
     /// Mensaje nuevo en el chat.
     Chat(ChatLine),
@@ -117,6 +132,9 @@ pub enum ServerMessage {
     /// El servidor cierra la conexión y no hay que volver a conectarse solo.
     Goodbye {
         message: String,
+        /// Fuera de horario: cuándo vuelve a abrir (ms desde 1970).
+        #[serde(default)]
+        opens: Option<i64>,
     },
     /// Estado del receptor elegido; llega tras `hello` y tras cada cambio de perfil.
     ReceiverState {

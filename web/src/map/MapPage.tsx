@@ -17,6 +17,7 @@ import { tuneElsewhere } from '../tuneLink';
 import { stationText } from '../components/StationLabel';
 import { tiles } from './tiles';
 import { drawStations } from './stationsLayer';
+import { ListenLock } from '../components/ListenLock';
 import { LangSelect } from '../components/LangSelect';
 
 interface Init {
@@ -194,6 +195,7 @@ export function MapPage() {
   const focused = useRef(false);
   const [info, setInfo] = useState<Omit<Init, 'spots' | 'type'> | null>(null);
   const [spots, setSpots] = useState<Spot[]>([]);
+  const [locked, setLocked] = useState(false);
   const [status, setStatus] = useState<'connecting' | 'open' | 'closed'>('connecting');
   const [modes, setModes] = useState<Set<SpotMode>>(new Set(MODES));
   const [band, setBand] = useState('');
@@ -237,6 +239,7 @@ export function MapPage() {
 
   // Conexión con reconexión automática.
   useEffect(() => {
+    if (locked) return;
     let ws: WebSocket | null = null;
     let retry = 0;
     let stopped = false;
@@ -255,6 +258,10 @@ export function MapPage() {
           setInfo(rest);
           setHours((h) => Math.min(h, rest.hours) || rest.hours);
           setSpots(list);
+        } else if (m.type === 'locked') {
+          // Se vuelve a conectar al poner la contraseña.
+          stopped = true;
+          setLocked(true);
         } else if (m.type === 'spot') {
           const s = m.spot as Spot;
           setSpots((prev) => [
@@ -273,7 +280,7 @@ export function MapPage() {
       stopped = true;
       ws?.close();
     };
-  }, []);
+  }, [locked]);
 
   // Mapa de Leaflet (una sola vez).
   useEffect(() => {
@@ -517,6 +524,7 @@ export function MapPage() {
 
   return (
     <div className="map-page">
+      {locked && <ListenLock onDone={() => setLocked(false)} />}
       <header className="map-head">
         <a className="chip" href="/" title={t.settings.back}>
           <Glyph name="left" size={14} /> {t.map.receiverLink}

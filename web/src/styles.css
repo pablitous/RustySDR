@@ -233,6 +233,11 @@ a.station-label:hover { color: var(--text); }
   position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
   padding: 20px; text-align: center; font-size: 17px; background: rgb(var(--bg-rgb) / 0.92);
 }
+.goodbye a, .greeting a { color: var(--accent); }
+.goodbye a { font-size: 14px; }
+.goodbye .field { width: min(340px, 100%); gap: 12px; font-size: 17px; color: var(--text); }
+.goodbye .err { margin: 0; }
+.greeting p { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 60dvh; overflow: auto; }
 /* --- Temas de color --- */
 .themes { position: relative; }
 .themes .popover { left: auto; right: 0; }

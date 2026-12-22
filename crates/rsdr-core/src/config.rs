@@ -154,6 +154,81 @@ pub struct AccessConfig {
     /// Hay un proxy inverso adelante: la dirección del visitante es la que informa el proxy
     /// (`X-Forwarded-For`). Sin proxy tiene que quedar apagado, porque cualquiera podría inventarla.
     pub trust_proxy: bool,
+    /// Quién puede cambiar el perfil del receptor, que es el mismo para todos.
+    pub profile_change: ProfileChange,
+    /// Volver al primer perfil cuando se van todos.
+    pub reset_profile: bool,
+    /// Contraseña para escuchar. Vacía = puede entrar cualquiera.
+    pub password: String,
+    /// Recibir visitas solo en un horario (UTC, `HH:MM`). Si las dos horas son iguales, todo el día.
+    pub hours: bool,
+    pub hours_from: String,
+    pub hours_to: String,
+    /// Calidad de la cascada que se les manda.
+    pub waterfall: VisitorWaterfall,
+    /// Mensaje que ve quien entra.
+    pub welcome: String,
+}
+
+/// Quién puede cambiar de perfil. Quien inició sesión, siempre.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum ProfileChange {
+    #[default]
+    Everyone,
+    /// Los visitantes, solo si no hay nadie más en ese receptor.
+    Alone,
+    /// Solo con sesión iniciada.
+    Users,
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum VisitorWaterfall {
+    #[default]
+    Full,
+    Reduced,
+    Minimal,
+}
+
+impl VisitorWaterfall {
+    /// Máximo de puntos del ancho de la pantalla y de filas por segundo.
+    pub fn limits(self) -> Option<(u32, u32)> {
+        match self {
+            Self::Full => None,
+            Self::Reduced => Some((1200, 12)),
+            Self::Minimal => Some((512, 5)),
+        }
+    }
+}
+
+const DAY_MS: i64 = 24 * 60 * 60_000;
+
+impl AccessConfig {
+    /// Si a esa hora (ms desde 1970) se reciben visitas.
+    pub fn open_at(&self, now_ms: i64) -> bool {
+        let minute = (now_ms.rem_euclid(DAY_MS) / 60_000) as u32;
+        !self.hours || covers(&self.hours_from, &self.hours_to, minute)
+    }
+
+    /// Milisegundos hasta el próximo cierre; `None` si no cierra.
+    pub fn closes_in(&self, now_ms: i64) -> Option<i64> {
+        (self.hours && self.hours_from != self.hours_to).then(|| until(&self.hours_to, now_ms))
+    }
+
+    /// Cuándo vuelve a abrir (ms desde 1970).
+    pub fn opens_at(&self, now_ms: i64) -> i64 {
+        now_ms + until(&self.hours_from, now_ms)
+    }
+}
+
+/// Milisegundos hasta la próxima vez que sean las `time` (UTC).
+fn until(time: &str, now_ms: i64) -> i64 {
+    let at = i64::from(minute_of_day(time).unwrap_or(0)) * 60_000;
+    match (at - now_ms).rem_euclid(DAY_MS) {
+        0 => DAY_MS,
+        left => left,
+    }
 }
 
 impl Default for AccessConfig {
@@ -165,6 +240,14 @@ impl Default for AccessConfig {
             session_minutes: 0,
             chat: true,
             trust_proxy: false,
+            profile_change: ProfileChange::Everyone,
+            reset_profile: false,
+            password: String::new(),
+            hours: false,
+            hours_from: "10:00".into(),
+            hours_to: "22:00".into(),
+            waterfall: VisitorWaterfall::Full,
+            welcome: String::new(),
         }
     }
 }
@@ -341,16 +424,16 @@ fn minute_of_day(s: &str) -> Option<u32> {
     (h < 24 && m < 60).then_some(u32::from(h) * 60 + u32::from(m))
 }
 
-impl BackgroundSlot {
-    fn covers(&self, minute: u32) -> bool {
-        let (Some(a), Some(b)) = (minute_of_day(&self.from), minute_of_day(&self.to)) else {
-            return false;
-        };
-        if a < b {
-            (a..b).contains(&minute)
-        } else {
-            a == b || minute >= a || minute < b
-        }
+/// Si ese minuto del día está entre las dos horas. Iguales, es todo el día; si `to` es menor que
+/// `from`, pasa la medianoche.
+fn covers(from: &str, to: &str, minute: u32) -> bool {
+    let (Some(a), Some(b)) = (minute_of_day(from), minute_of_day(to)) else {
+        return false;
+    };
+    if a < b {
+        (a..b).contains(&minute)
+    } else {
+        a == b || minute >= a || minute < b
     }
 }
 
@@ -360,7 +443,11 @@ impl Background {
         if !self.enabled {
             return None;
         }
-        let now: Vec<_> = self.slots.iter().filter(|s| s.covers(minute)).collect();
+        let now: Vec<_> = self
+            .slots
+            .iter()
+            .filter(|s| covers(&s.from, &s.to, minute))
+            .collect();
         let turn = (minute / self.minutes.max(1)) as usize;
         now.get(turn % now.len().max(1)).copied()
     }
@@ -1077,6 +1164,27 @@ impl Config {
                 "server.fft_fps must be between 1 and 60"
             ));
         }
+        let a = &self.access;
+        for time in [&a.hours_from, &a.hours_to] {
+            if minute_of_day(time).is_none() {
+                return bad(text!(
+                    "access: la hora {time:?} no es válida, tiene que ser como 08:30",
+                    "access: the time {time:?} is not valid, it must look like 08:30"
+                ));
+            }
+        }
+        if !a.password.is_empty() && a.password.trim().chars().count() < 6 {
+            return bad(text!(
+                "la contraseña para escuchar tiene que tener al menos 6 caracteres",
+                "the password to listen must have at least 6 characters"
+            ));
+        }
+        if a.welcome.chars().count() > 2000 {
+            return bad(text!(
+                "el mensaje de bienvenida puede tener hasta 2000 caracteres",
+                "the welcome message can have up to 2000 characters"
+            ));
+        }
         if self.server.name.trim().is_empty() {
             return bad(text!(
                 "server.name no puede estar vacío",
@@ -1382,6 +1490,45 @@ mod tests {
         assert!(ok("[reports.mqtt]\nenabled = true"));
         assert!(!ok("[reports.mqtt]\nenabled = true\nserver = 'localhost'"));
         assert!(!ok("[reports.mqtt]\nenabled = true\ntopic = 'a/#'"));
+    }
+
+    #[test]
+    fn visiting_hours() {
+        let at = |h: i64, m: i64| 20_000 * DAY_MS + (h * 60 + m) * 60_000 + 30_000;
+        let mut a = AccessConfig::default();
+        assert!(a.open_at(at(3, 0)) && a.closes_in(at(3, 0)).is_none());
+        a.hours = true;
+        assert!(!a.open_at(at(9, 59)) && a.open_at(at(10, 0)) && !a.open_at(at(22, 0)));
+        assert_eq!(a.closes_in(at(21, 50)), Some(9 * 60_000 + 30_000));
+        assert_eq!(a.opens_at(at(23, 0)), 20_001 * DAY_MS + 600 * 60_000);
+        assert_eq!(a.opens_at(at(9, 0)), 20_000 * DAY_MS + 600 * 60_000);
+        // De noche, pasando la medianoche.
+        (a.hours_from, a.hours_to) = ("22:00".into(), "02:00".into());
+        assert!(a.open_at(at(23, 0)) && a.open_at(at(1, 59)) && !a.open_at(at(2, 0)));
+        assert_eq!(a.closes_in(at(23, 59)), Some(2 * 3_600_000 + 30_000));
+        // Iguales: todo el día.
+        a.hours_to = "22:00".into();
+        assert!(a.open_at(at(5, 0)) && a.closes_in(at(5, 0)).is_none());
+    }
+
+    #[test]
+    fn access_is_checked_and_survives_the_file() {
+        let read = |s: &str| Config::from_toml_str(&format!("[access]\n{s}"));
+        let c = read(
+            "profile_change = 'alone'\nreset_profile = true\npassword = 'clave1'\nhours = true\n\
+             waterfall = 'minimal'\nwelcome = \"\"\"hola\nqué tal\"\"\"",
+        )
+        .unwrap();
+        assert_eq!(c.access.profile_change, ProfileChange::Alone);
+        assert_eq!(Config::from_toml_str(&c.to_toml()).unwrap(), c);
+        for bad in [
+            "hours_to = '25:00'",
+            "password = 'corta'",
+            "password = '       '",
+            "profile_change = 'nadie'",
+        ] {
+            assert!(read(bad).is_err(), "{bad}");
+        }
     }
 
     #[test]

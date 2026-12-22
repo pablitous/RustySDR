@@ -8,7 +8,7 @@ import { useApp } from './store';
 export function useDataSaver(width: number, start: number, span: number) {
   // El escáner mira toda la banda: mientras anda hace falta la cascada completa.
   const scanning = useScan((s) => s.on);
-  const on = useApp((s) => s.dataSaver) && !scanning;
+  const on = useApp((s) => s.dataSaver || s.lightWaterfall) && !scanning;
   const open = useApp((s) => s.status === 'open');
   const [hidden, setHidden] = useState(document.hidden);
   /** Si el servidor está mandando la cascada reducida (en cada conexión empieza completa). */

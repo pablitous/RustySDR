@@ -343,6 +343,7 @@ impl Listener {
     pub fn report(&self, seat: &crate::clients::Seat) {
         seat.update(|i| {
             i.receiver = self.rx.name.clone();
+            i.receiver_id = self.rx.id.clone();
             i.freq = self.dial();
             i.mode = self.mode.name().into();
             i.audio = self.want_audio;

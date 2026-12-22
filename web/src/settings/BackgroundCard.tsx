@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { parseHz, type BackgroundCfg, type ProfileCfg, type ReceiverCfg } from './api';
 import { Field, NumberInput, Toggle } from './fields';
 import type { Bandplan } from '../protocol';
+import { localTime } from '../format';
 import { MODE_LABELS } from '../tuning';
 import { useT } from '../i18n';
 import { Icon } from '../components/Icon';
@@ -25,15 +26,6 @@ function modesFor(p: ProfileCfg, wholeBand: boolean, plan: Bandplan | null): str
     for (const m of plan?.marks ?? [])
       if (m.dial && isMapMode(m.mode) && Math.abs(m.freq_hz - center) + 3000 <= half) found.add(m.mode);
   return [...found];
-}
-
-/** Una hora UTC («HH:MM») en la hora de quien mira. */
-function localTime(utc: string) {
-  const [h, m] = utc.split(':').map(Number);
-  const d = new Date();
-  d.setUTCHours(h, m, 0, 0);
-  const two = (n: number) => String(n).padStart(2, '0');
-  return `${two(d.getHours())}:${two(d.getMinutes())}`;
 }
 
 /** Decodificación en segundo plano de un receptor. */

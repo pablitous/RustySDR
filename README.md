@@ -333,6 +333,16 @@ En **Configuración → Visitantes y chat** se ve quién está conectado, desde 
   si hay alguien. Desde la misma computadora no se aplica;
 - mandar un **aviso** a todos y apagar o borrar el chat.
 
+En **Acceso**, en esa misma pantalla, hay más opciones. Vienen todas apagadas y no alcanzan a quien inició sesión:
+
+- **quién puede cambiar de perfil**: cualquiera, un visitante solo si no hay nadie más en ese receptor, o solo quien inició sesión;
+- **cascada para los visitantes**: completa, reducida o mínima, para gastar menos conexión de subida;
+- **contraseña para escuchar**: hace privado el receptor, incluidos el mapa y `status.json`. Las aplicaciones de OpenWebRX no tienen dónde
+  escribirla, así que no entran;
+- **volver al primer perfil** cuando se van todos;
+- **horario de visitas** (en UTC): avisa cinco minutos antes de cerrar, y fuera de hora dice cuándo abre;
+- **mensaje de bienvenida**, que cada uno ve una vez.
+
 Si RustySDR está detrás de un proxy inverso (nginx, Caddy, Cloudflare…), activá **Hay un proxy inverso**: si no, todos los visitantes
 aparecen con la dirección del proxy. No se puede bloquear la dirección propia, y desde la misma máquina siempre se puede entrar.
 

@@ -2,7 +2,7 @@
 // La sesión va en una cookie HttpOnly que pone el servidor.
 
 import type { RecordFormat } from '../encoders';
-import type { Location } from '../protocol';
+import type { Location, ProfileChange } from '../protocol';
 import { currentLang, type Lang } from '../i18n';
 
 export interface ServerCfg {
@@ -108,6 +108,16 @@ export interface AccessCfg {
   session_minutes: number;
   chat: boolean;
   trust_proxy: boolean;
+  profile_change: ProfileChange;
+  reset_profile: boolean;
+  /** Contraseña para escuchar; vacía = abierto a cualquiera. */
+  password: string;
+  hours: boolean;
+  /** UTC, `HH:MM`. */
+  hours_from: string;
+  hours_to: string;
+  waterfall: 'full' | 'reduced' | 'minimal';
+  welcome: string;
 }
 
 export interface AprsCfg {
@@ -228,6 +238,7 @@ export const api = {
   me: () => call<Me>('GET', '/api/v2/auth/me'),
   login: (user: string, password: string) => call<{ user: string }>('POST', '/api/v2/auth/login', { user, password }),
   setup: (user: string, password: string) => call<{ user: string }>('POST', '/api/v2/auth/setup', { user, password }),
+  listen: (password: string) => call<unknown>('POST', '/api/v2/auth/listen', { password }),
   logout: () => call<unknown>('POST', '/api/v2/auth/logout'),
   getConfig: () => call<ConfigResponse>('GET', '/api/v2/admin/config'),
   putConfig: (c: Config) => call<{ saved: boolean; restart_required: boolean }>('PUT', '/api/v2/admin/config', c),
