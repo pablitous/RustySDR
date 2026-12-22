@@ -11,7 +11,7 @@ import { Icon } from './Icon';
 const SEARCH_FROM = 8;
 
 /** Botón con los bookmarks propios: guardar lo que se escucha, ir a uno, cambiarlo o borrarlo. */
-export function Bookmarks() {
+export function Bookmarks({ onPick }: { onPick: () => void }) {
   const t = useT();
   const [open, setOpen] = useState(false);
 
@@ -45,7 +45,12 @@ export function Bookmarks() {
         <>
           <div className="popover-backdrop" onClick={() => setOpen(false)} />
           <div className="popover" role="dialog" aria-label={t.bookmarks.title}>
-            <Panel close={() => setOpen(false)} />
+            <Panel
+              close={() => {
+                setOpen(false);
+                onPick();
+              }}
+            />
           </div>
         </>
       )}

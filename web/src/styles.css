@@ -601,12 +601,11 @@ select.chip { padding: 5px 8px; }
   .topbar { position: relative; z-index: 20; gap: 6px 12px; padding: 6px 10px; }
   .freq { font-size: 24px; }
   .smeter { min-width: 0; flex: 1 1 100%; order: 5; }
-  .bookmarks, .share { position: static; margin: 0; }
+  .share { position: static; margin: 0; }
   .share > .chip { min-width: 44px; min-height: 40px; }
-  .star { min-width: 44px; min-height: 40px; }
   .chat, .scan { position: static; }
   .chat > .chip { min-height: 40px; }
-  .chat .tool-text, .bookmarks .tool-text, .topbar > .station-label { display: none; }
+  .chat .tool-text, .topbar > .station-label { display: none; }
   .chat .chat-panel { left: 0; right: 0; }
   .controls { position: relative; }
   .scan .popover { left: 0; right: 0; bottom: 100%; border-radius: 12px 12px 0 0; }
@@ -618,7 +617,8 @@ select.chip { padding: 5px 8px; }
   .menu-button.status-closed::before { background: var(--bad); }
   .menu { display: none; }
   .menu.open {
-    position: absolute; top: 100%; right: 0; z-index: 2; width: min(340px, 100vw); max-height: calc(100dvh - 70px); overflow: auto;
+    position: absolute; top: 100%; right: 0; z-index: 2; width: min(340px, 100vw);
+    max-height: calc(100dvh - 80px - env(safe-area-inset-top)); overflow: auto;
     display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px; background: var(--panel);
     border: 1px solid var(--line); border-radius: 0 0 0 12px; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
   }
@@ -631,10 +631,10 @@ select.chip { padding: 5px 8px; }
   .profile .popover-backdrop { display: none; }
   .profile .popover { position: static; width: 100%; max-height: 60dvh; border-radius: 10px; box-shadow: none; }
   .profile-search ul li { padding: 11px 8px; }
-  .themes { position: static; grid-column: 1 / -1; }
-  .themes > .chip { width: 100%; }
-  .themes .popover-backdrop { display: none; }
-  .themes .popover { position: static; margin-top: 10px; max-height: none; border-radius: 10px; box-shadow: none; }
+  .themes, .bookmarks { position: static; margin: 0; grid-column: 1 / -1; }
+  .themes > .chip, .bookmarks > .chip { width: 100%; }
+  .themes .popover-backdrop, .bookmarks .popover-backdrop { display: none; }
+  .themes .popover, .bookmarks .popover { position: static; margin-top: 10px; max-height: none; border-radius: 10px; box-shadow: none; }
   .menu .view-options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
   .menu .saver { grid-column: 1 / -1; }
   .menu > .station-label { display: flex; grid-column: 1 / -1; order: 6; font-size: 13px; white-space: normal; }
@@ -686,13 +686,13 @@ select.chip { padding: 5px 8px; }
   .freq .freq-input { line-height: 1; height: 24px; }
   .freq .mode { align-self: flex-start; padding: 1px 7px; font-size: 11px; line-height: 14px; white-space: nowrap; }
   .freq small { display: none; }
-  .star, .share > .chip, .chat > .chip { min-width: 40px; padding: 6px; }
+  .share > .chip, .chat > .chip { min-width: 40px; padding: 6px; }
   .menu-button { padding: 6px 10px; }
 }
 @media (max-width: 359px) {
   .topbar { column-gap: 4px; padding-inline: 6px; }
   .freq { font-size: 19px; }
-  .star, .share > .chip, .chat > .chip { min-width: 36px; }
+  .share > .chip, .chat > .chip { min-width: 36px; }
   .menu-button { padding: 6px 8px; }
 }
 
@@ -709,9 +709,9 @@ select.chip { padding: 5px 8px; }
   .topbar .status::before { flex: none; }
   /* A la derecha: el estado y, juntos, los botones con el ícono arriba y el nombre abajo. */
   .topbar .status { order: 1; }
-  .topbar .bookmarks, .topbar .chat { order: 2; }
+  .topbar .bookmarks { order: 2; }
   .topbar .bookmarks .popover { left: auto; right: 0; }
-  .topbar .menu > .tool, .topbar .menu > .themes { order: 3; }
+  .topbar .chat, .topbar .menu > .tool, .topbar .menu > .themes { order: 3; }
   .topbar .menu > .lang { order: 4; }
   .topbar .chat, .topbar .menu > .tool, .topbar .menu > .themes, .topbar .menu > .lang { margin-left: calc(4px - var(--gap)); }
   .topbar .bookmarks { margin-left: 0; }
@@ -803,6 +803,7 @@ select.chip { padding: 5px 8px; }
   .decoded-toggle { height: auto; width: 30px; }
   .decoded-toggle > .glyph { transform: none; }
   .more .slider { flex: 1 1 260px; }
+  .menu.open { max-height: calc(100dvh - 58px - env(safe-area-inset-top)); }
   /* Encima de la cascada: si empujara, no quedaría nada de ella. */
   .controls { position: relative; }
   .more.open {

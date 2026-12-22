@@ -82,7 +82,6 @@ export function TopBar() {
         <span className="mode">{MODE_LABELS[mode]}</span>
       </div>
       <Share />
-      <Bookmarks />
       <StationLabel />
 
       <SMeter />
@@ -100,6 +99,7 @@ export function TopBar() {
       <div className={`menu ${menu ? 'open' : ''}`}>
 
         <ProfilePicker onPick={() => setMenu(false)} />
+        <Bookmarks onPick={() => setMenu(false)} />
 
         <span className={`status status-${status}`} title={statusText}>
           <span>{statusText}</span>
