@@ -720,8 +720,8 @@ select.chip { padding: 5px 8px; }
   }
   .topbar .tool .glyph { width: 21px; height: 21px; }
   .topbar .lang .flag { width: 24px; height: 16px; margin: 2px 0 3px; }
-  .topbar .share > .chip { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; }
-  .topbar .share .chip .glyph { width: 21px; height: 21px; }
+  .topbar .share > .chip { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; }
+  .topbar .share .chip .glyph { width: 17px; height: 17px; }
   .topbar .tool-text, .topbar .lang-code { font-size: 10.5px; line-height: 1.1; }
   .topbar .lang { gap: 2px; }
   .topbar > .station-label { max-width: 360px; }
