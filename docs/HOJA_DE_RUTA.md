@@ -32,7 +32,7 @@ Una parte del manual se leyó resumida: conviene confirmar los detalles antes de
 ## Funciones que faltan
 
 - [x] Chat
-- [ ] Temas de color
+- [x] Temas de color, para la página y para la cascada
 - [ ] Mapa: emisoras de onda corta según horario (EiBi), repetidoras (RepeaterBook) y otros receptores web
 - [x] Administración: ver y bloquear IP, límites por visitante
 - [ ] Plugins y control de equipos con Hamlib

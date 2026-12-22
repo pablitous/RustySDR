@@ -443,6 +443,17 @@ export const es = {
     holding: (where: string) => `Hay señal en ${where}`,
     hint: 'Sigue 3 segundos después de que se corta la señal. Mover la frecuencia a mano lo detiene.',
   },
+  theme: {
+    title: 'Colores',
+    page: 'La página',
+    waterfall: 'La cascada',
+    auto: 'La del tema',
+    names: { night: 'Noche', black: 'Negro', gray: 'Gris', light: 'Claro', green: 'Verde', amber: 'Ámbar', red: 'Rojo nocturno' },
+    palettes: {
+      rusty: 'RustySDR', turbo: 'Turbo', viridis: 'Viridis', inferno: 'Inferno', ice: 'Hielo', gray: 'Grises', paper: 'Papel',
+      green: 'Verde', amber: 'Ámbar', red: 'Rojo',
+    },
+  },
   chat: {
     button: 'Chat',
     title: 'Chat con los que están conectados',

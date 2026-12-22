@@ -443,6 +443,17 @@ export const en: Dict = {
     holding: (where: string) => `Signal on ${where}`,
     hint: 'Moves on 3 seconds after the signal ends. Changing the frequency by hand stops it.',
   },
+  theme: {
+    title: 'Colours',
+    page: 'The page',
+    waterfall: 'The waterfall',
+    auto: "The theme's",
+    names: { night: 'Night', black: 'Black', gray: 'Gray', light: 'Light', green: 'Green', amber: 'Amber', red: 'Night red' },
+    palettes: {
+      rusty: 'RustySDR', turbo: 'Turbo', viridis: 'Viridis', inferno: 'Inferno', ice: 'Ice', gray: 'Grays', paper: 'Paper',
+      green: 'Green', amber: 'Amber', red: 'Red',
+    },
+  },
   chat: {
     button: 'Chat',
     title: 'Chat with the people connected',

@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { Settings } from './settings/Settings';
 import './styles.css';
+import './theme';
 
 // El mapa (Leaflet) se carga solo al abrirlo.
 const MapPage = lazy(() => import('./map/MapPage').then((m) => ({ default: m.MapPage })));

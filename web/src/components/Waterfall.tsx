@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { connection } from '../connection';
 import { currentStep, useApp } from '../store';
 import { WaterfallGl } from '../waterfallGl';
-import { buildPalette, paletteCss } from '../palette';
+import { canvas as colors, useTheme } from '../theme';
 import { canShiftFilter, maxZoom, snapOffset, viewRange } from '../tuning';
 import { dragFilter, nudgeFilter, resetFilter, type Grip } from '../filter';
 import { useWidth } from '../useWidth';
@@ -63,7 +63,7 @@ export function Waterfall() {
       set({ error: String(e) });
       return;
     }
-    const palette = buildPalette();
+    const offTheme = useTheme.subscribe(() => wf.setPalette(colors.palette));
     let last: Uint8Array | null = null;
     // Contraste automático: piso de ruido y picos de las últimas filas, suavizados.
     let lo = 0;
@@ -94,13 +94,14 @@ export function Waterfall() {
       const key = `${v.start}/${v.span}`;
       if (key !== lastView) peak = null;
       lastView = key;
-      if (last && specCanvas.current) peak = drawSpectrum(specCanvas.current, last, peak, palette, v.start, v.span);
+      if (last && specCanvas.current) peak = drawSpectrum(specCanvas.current, last, peak, v.start, v.span);
       last = null;
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
     return () => {
       off();
+      offTheme();
       cancelAnimationFrame(raf);
     };
     // Se recrea al cambiar de receptor o perfil para limpiar la cascada.
@@ -289,7 +290,6 @@ function drawSpectrum(
   c: HTMLCanvasElement,
   full: Uint8Array,
   peak: Float32Array | null,
-  palette: Uint8Array,
   viewStart: number,
   viewSpan: number,
 ) {
@@ -306,7 +306,7 @@ function drawSpectrum(
   const ctx = c.getContext('2d')!;
   ctx.clearRect(0, 0, w, h);
 
-  ctx.strokeStyle = 'rgba(148,163,184,0.12)';
+  ctx.strokeStyle = colors.grid;
   ctx.lineWidth = 1;
   for (let i = 1; i < 4; i++) {
     const y = Math.round((h * i) / 4) + 0.5;
@@ -318,8 +318,8 @@ function drawSpectrum(
 
   const binsPerPx = row.length / w;
   const grad = ctx.createLinearGradient(0, 0, 0, h);
-  grad.addColorStop(0, paletteCss(palette, 230));
-  grad.addColorStop(1, paletteCss(palette, 60));
+  grad.addColorStop(0, colors.top);
+  grad.addColorStop(1, colors.bottom);
   ctx.beginPath();
   ctx.moveTo(0, h);
   for (let x = 0; x < w; x++) {
@@ -332,7 +332,7 @@ function drawSpectrum(
   }
   ctx.lineTo(w, h);
   ctx.closePath();
-  ctx.fillStyle = 'rgba(56,189,248,0.10)';
+  ctx.fillStyle = colors.fill;
   ctx.fill();
   ctx.strokeStyle = grad;
   ctx.lineWidth = dpr;
@@ -340,7 +340,7 @@ function drawSpectrum(
 
   ctx.beginPath();
   for (let x = 0; x < w; x++) ctx.lineTo(x, h - (peak[x] / 255) * h);
-  ctx.strokeStyle = 'rgba(250,204,21,0.35)';
+  ctx.strokeStyle = colors.peaks;
   ctx.stroke();
   return peak;
 }

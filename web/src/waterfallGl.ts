@@ -3,7 +3,7 @@
 // Al reducir muchos bins a un píxel el shader toma el máximo, para no perder señales angostas.
 
 import { t } from './i18n';
-import { buildPalette } from './palette';
+import { canvas as colors } from './theme';
 
 const VERT = `#version 300 es
 in vec2 pos;
@@ -90,7 +90,7 @@ export class WaterfallGl {
     gl.activeTexture(gl.TEXTURE1);
     const pal = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, pal);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 256, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, buildPalette());
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 256, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, colors.palette);
     this.params(gl.LINEAR);
     gl.uniform1i(this.u.palette, 1);
 
@@ -98,6 +98,15 @@ export class WaterfallGl {
     this.rowsTex = gl.createTexture()!;
     gl.uniform1i(this.u.rows, 0);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+  }
+
+  /** Cambia los colores, también de lo ya dibujado. */
+  setPalette(palette: Uint8Array) {
+    const gl = this.gl;
+    gl.activeTexture(gl.TEXTURE1);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, 1, gl.RGBA, gl.UNSIGNED_BYTE, palette);
+    gl.activeTexture(gl.TEXTURE0);
+    this.dirty = true;
   }
 
   private params(filter: number) {

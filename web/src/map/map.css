@@ -23,9 +23,9 @@
   all: unset; display: flex; flex-wrap: wrap; gap: 2px 6px; width: 100%; padding: 5px 4px;
   border-radius: 6px; cursor: pointer; box-sizing: border-box;
 }
-.recent li button:hover { background: rgba(148, 163, 184, 0.1); }
+.recent li button:hover { background: rgb(var(--muted-rgb) / 0.1); }
 .recent .right { width: 100%; font-size: 12px; }
-.map-canvas { flex: 1; min-width: 0; background: #0b0f14; }
+.map-canvas { flex: 1; min-width: 0; background: var(--bg); }
 .leaflet-container { font: inherit; }
 .spot-popup { font-size: 13px; line-height: 1.4; }
 .spot-popup table { border-collapse: collapse; margin-top: 6px; font-size: 12px; }
@@ -39,11 +39,11 @@
 .aprs-marker { position: relative; }
 .aprs-marker .aprs-emoji {
   position: absolute; left: -12px; top: -12px; width: 24px; height: 24px; display: grid; place-items: center;
-  font-size: 18px; background: rgba(11, 15, 20, 0.85); border: 2px solid #34d399; border-radius: 50%;
+  font-size: 18px; background: rgb(var(--bg-rgb) / 0.85); border: 2px solid #34d399; border-radius: 50%;
 }
 .aprs-marker .aprs-call, .ship-marker .aprs-call {
   position: absolute; left: 14px; top: -9px; white-space: nowrap; font-size: 11px; font-weight: 600;
-  color: #e2e8f0; background: rgba(11, 15, 20, 0.8); padding: 1px 5px; border-radius: 4px;
+  color: var(--text); background: rgb(var(--bg-rgb) / 0.8); padding: 1px 5px; border-radius: 4px;
 }
 .spot-popup .raw { margin-top: 6px; font-family: ui-monospace, Menlo, monospace; font-size: 11px; color: #475569; max-width: 320px; word-break: break-all; }
 .ship-marker { position: relative; }

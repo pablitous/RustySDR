@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { connection } from '../connection';
 import { useT } from '../i18n';
-import { buildPalette } from '../palette';
 import { useApp } from '../store';
+import { canvas as colors } from '../theme';
 import { isDigital } from '../tuning';
 
 /** Lo que manda el servidor: 1024 puntos de 0 a 6 kHz, 0 a 255 entre −130 y −10 dBFS. */
@@ -11,7 +11,6 @@ const MAX_HZ = 6000;
 const DB_PER_STEP = 120 / 255;
 /** Cuántos dB por encima del ruido llega a blanco. */
 const SPAN_DB = 35;
-const palette = buildPalette();
 
 /** Qué parte del audio mostrar: la que deja pasar el filtro, con un margen. */
 export function audioRange(low: number, high: number): [number, number] {
@@ -85,7 +84,7 @@ export function AudioWaterfall() {
       const line = ctx.createImageData(w, 1);
       for (let x = 0; x < w; x++) {
         const v = Math.max(0, Math.min(255, (px[x] - base) * scale)) | 0;
-        line.data.set(palette.subarray(v * 4, v * 4 + 4), x * 4);
+        line.data.set(colors.palette.subarray(v * 4, v * 4 + 4), x * 4);
       }
       ctx.putImageData(line, 0, 0);
     });

@@ -8,6 +8,7 @@ import { Chat } from './Chat';
 import { ViewOptions } from './ViewOptions';
 import { SMeter } from './SMeter';
 import { LangSelect } from './LangSelect';
+import { ThemePicker } from './ThemePicker';
 import { t as tNow, useT } from '../i18n';
 
 export function TopBar() {
@@ -133,6 +134,7 @@ export function TopBar() {
           ⚙<span className="wide-text"> {t.common.settings}</span>
         </a>
         <LangSelect />
+        <ThemePicker />
         <ViewOptions />
       </div>
     </header>

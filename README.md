@@ -122,6 +122,12 @@ punto de partida). En la voz se mezclan un filtro que sigue el ruido de cada fre
 solo el filtro. Se procesa en el servidor, agrega 32 ms de retraso y cada oyente lo prende por su cuenta. Los
 decodificadores reciben siempre el audio original. No es para música: los tonos largos se van apagando.
 
+## Temas de color
+
+El botón 🎨 cambia los colores de la página (Noche, Negro, Gris, Claro, Verde, Ámbar y Rojo nocturno) y los de la cascada
+(diez paletas, entre ellas Turbo, Viridis e Inferno). Cada uno elige los suyos y quedan guardados en su navegador; valen
+también para el mapa y la configuración.
+
 ## FM comercial: RDS
 
 Al escuchar una FM en **WFM**, sobre el espectro aparecen el nombre de la radio, el tipo de programa y el texto que manda, que suele
