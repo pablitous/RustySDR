@@ -716,10 +716,14 @@ select.chip { padding: 5px 8px; }
   .topbar .chat, .topbar .menu > .tool, .topbar .menu > .themes, .topbar .menu > .lang { margin-left: calc(4px - var(--gap)); }
   .topbar .bookmarks { margin-left: 0; }
   .topbar .tool {
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 44px; height: 40px; padding: 3px 6px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 46px; height: 44px; padding: 3px 6px;
   }
+  .topbar .tool .glyph { width: 21px; height: 21px; }
+  .topbar .lang .flag { width: 24px; height: 16px; margin: 2px 0 3px; }
+  .topbar .share > .chip { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; }
+  .topbar .share .chip .glyph { width: 21px; height: 21px; }
   .topbar .tool-text, .topbar .lang-code { font-size: 10.5px; line-height: 1.1; }
-  .topbar .lang { gap: 5px; }
+  .topbar .lang { gap: 2px; }
   .topbar > .station-label { max-width: 360px; }
   .topbar .smeter { flex: 0 1 220px; }
   .smeter-bar { min-width: 40px; }
