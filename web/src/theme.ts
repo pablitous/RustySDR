@@ -20,6 +20,8 @@ interface Theme {
   bad: string;
   /** El filtro y la frecuencia sintonizada: se tienen que ver sobre la cascada y sobre el fondo. */
   mark: string;
+  /** El engranaje del logo. */
+  logo: string;
 }
 
 const NIGHT: Theme = {
@@ -35,6 +37,7 @@ const NIGHT: Theme = {
   warn: '#facc15',
   bad: '#f87171',
   mark: '#facc15',
+  logo: '#f0703a',
 };
 
 export const THEMES = {
@@ -55,6 +58,7 @@ export const THEMES = {
     warn: '#92580a',
     bad: '#b91c1c',
     mark: '#ea580c',
+    logo: '#d9541e',
   },
   green: {
     ...NIGHT,
@@ -66,6 +70,7 @@ export const THEMES = {
     muted: '#7db58c',
     accent: '#4ade80',
     ok: '#bef264',
+    logo: '#4ade80',
   },
   amber: {
     ...NIGHT,
@@ -79,6 +84,7 @@ export const THEMES = {
     onAccent: '#1c1203',
     warn: '#fde047',
     mark: '#fef08a',
+    logo: '#fbbf24',
   },
   red: {
     ...NIGHT,
@@ -94,6 +100,7 @@ export const THEMES = {
     warn: '#fdba74',
     bad: '#ff4d4d',
     mark: '#fdba74',
+    logo: '#f87171',
   },
 } satisfies Record<string, Theme>;
 
@@ -167,7 +174,7 @@ function apply(s: ThemeStore) {
   const c: Theme = THEMES[s.theme];
   const root = document.documentElement;
   root.style.colorScheme = c.light ? 'light' : 'dark';
-  for (const k of ['bg', 'panel', 'line', 'text', 'muted', 'accent', 'onAccent', 'ok', 'warn', 'bad', 'mark'] as const) {
+  for (const k of ['bg', 'panel', 'line', 'text', 'muted', 'accent', 'onAccent', 'ok', 'warn', 'bad', 'mark', 'logo'] as const) {
     const name = k === 'onAccent' ? '--on-accent' : `--${k}`;
     root.style.setProperty(name, c[k]);
     root.style.setProperty(`${name}-rgb`, rgb(c[k]));

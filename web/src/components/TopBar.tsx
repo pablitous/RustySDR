@@ -6,6 +6,7 @@ import { MODE_LABELS } from '../tuning';
 import { Bookmarks } from './Bookmarks';
 import { Chat } from './Chat';
 import { ViewOptions } from './ViewOptions';
+import { Logo } from './Logo';
 import { ProfilePicker } from './ProfilePicker';
 import { SMeter } from './SMeter';
 import { LangSelect } from './LangSelect';
@@ -45,9 +46,7 @@ export function TopBar() {
   return (
     <header className="topbar">
       <div className="brand">
-        <span className="logo" aria-hidden>
-          ◢
-        </span>
+        <Logo />
         <span>{serverName || 'RustySDR'}</span>
       </div>
 

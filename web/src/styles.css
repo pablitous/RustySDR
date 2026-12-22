@@ -14,7 +14,8 @@ html, body, #root { height: 100%; margin: 0; background: var(--bg); color: var(-
   padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line);
 }
 .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; }
-.logo { color: var(--accent); }
+.logo { flex: none; }
+.logo .gear { fill: var(--logo); }
 .freq {
   font-variant-numeric: tabular-nums; font-size: 28px; font-weight: 600; letter-spacing: 0.5px;
   display: flex; align-items: baseline; gap: 8px;
