@@ -10,9 +10,8 @@ import { canvas as colors } from './theme';
 const VERT = `#version 300 es
 in vec2 pos;
 out vec2 uv;
-uniform float yScale; // fracción de la textura que ocupa el alto visible
 void main() {
-  uv = vec2(pos.x * 0.5 + 0.5, (0.5 - pos.y * 0.5) * yScale);
+  uv = vec2(pos.x * 0.5 + 0.5, 0.5 - pos.y * 0.5);
   gl_Position = vec4(pos, 0.0, 1.0);
 }`;
 
@@ -23,7 +22,8 @@ in vec2 uv;
 out vec4 color;
 uniform sampler2DArray rows; // R8: ancho × capas = bins, alto = filas guardadas
 uniform sampler2D palette;   // RGBA 256x1
-uniform float head;          // fila más reciente (normalizada 0..1)
+uniform int head;            // fila más reciente
+uniform float visible;       // cuántas filas se muestran
 uniform float binsPerPixel;  // cuántos bins caen en un píxel de pantalla
 uniform float bins;
 uniform float viewStart;     // zoom: fracción de la banda donde empieza la vista
@@ -32,7 +32,9 @@ uniform float levelLo;       // contraste: valor (0..1) que se pinta como el col
 uniform float levelHi;       // y como el más claro
 void main() {
   ivec3 size = textureSize(rows, 0);
-  int row = int(fract(head - uv.y + 1.0) * float(size.y));
+  // En enteros: con decimales, el redondeo mezclaba filas vecinas o caía fuera de la textura.
+  int age = clamp(int(floor(uv.y * visible)), 0, size.y - 1);
+  int row = (head - age + size.y) % size.y;
   float center = (viewStart + uv.x * viewSpan) * bins;
   float m = 0.0;
   int taps = int(clamp(ceil(binsPerPixel), 1.0, 128.0));
@@ -79,7 +81,7 @@ export class WaterfallGl {
       'head',
       'binsPerPixel',
       'bins',
-      'yScale',
+      'visible',
       'viewStart',
       'viewSpan',
       'levelLo',
@@ -206,14 +208,14 @@ export class WaterfallGl {
     gl.useProgram(this.prog);
     // Se muestran tantas filas como píxeles de alto tenga el canvas (1 fila = 1 píxel).
     const visible = Math.min(this.height, h);
-    gl.uniform1f(this.u.head, (this.head + 0.5) / this.height);
+    gl.uniform1i(this.u.head, this.head);
     gl.uniform1f(this.u.binsPerPixel, (this.bins * this.viewSpan) / w);
     gl.uniform1f(this.u.viewStart, this.viewStart);
     gl.uniform1f(this.u.viewSpan, this.viewSpan);
     gl.uniform1f(this.u.levelLo, this.levelLo);
     gl.uniform1f(this.u.levelHi, this.levelHi);
     gl.uniform1f(this.u.bins, this.bins);
-    gl.uniform1f(this.u.yScale, visible / this.height);
+    gl.uniform1f(this.u.visible, visible);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 }
