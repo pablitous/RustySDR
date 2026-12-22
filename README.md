@@ -109,8 +109,9 @@ También se puede abrir el receptor en una frecuencia con una dirección como `/
 
 ### Elegir el perfil
 
-La lista de perfiles tiene un buscador que filtra mientras escribís: por nombre, por modo o por frecuencia (`144.39` muestra los
-que la cubren). Con las flechas y Enter se elige sin usar el mouse.
+La lista de perfiles tiene un buscador que filtra mientras escribís: por nombre, por modo o por frecuencia. Con una frecuencia
+muestra los perfiles que la cubren, y cada cifra achica el rango: `14` son los de 14 MHz y también los de 140 a 149; `14.2`, solo los
+que llegan a 14,2. También entiende rangos (`7-10`) y kHz (`7074`). Con las flechas y Enter se elige sin usar el mouse.
 
 ### Bookmarks propios
 

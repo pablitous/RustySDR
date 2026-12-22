@@ -1,27 +1,13 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { connection } from '../connection';
 import { locale, useT } from '../i18n';
-import type { ModeName, ProfileInfo, ReceiverInfo } from '../protocol';
+import { BY_NAME, matchProfile, parseSearch, plain } from '../profileSearch';
+import type { ModeName, ReceiverInfo } from '../protocol';
 import { useApp } from '../store';
 import { MODE_LABELS } from '../tuning';
 import { Icon } from './Icon';
 
-/** Sin mayúsculas ni acentos, para que «avion» encuentre «Aviones» y «policia», «Policía». */
-const plain = (s: string) =>
-  s
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase();
-
-/** Todas las palabras tienen que estar; una frecuencia con decimales vale también si cae en la banda. */
-function matches(text: string, p: ProfileInfo, words: string[]): boolean {
-  return words.every((w) => {
-    if (text.includes(w)) return true;
-    const mhz = /^\d+[.,]\d+$/.test(w) ? Number(w.replace(',', '.')) : NaN;
-    return Math.abs(mhz * 1e6 - p.center_hz) <= p.sample_rate / 2;
-  });
-}
-
+const mhz = (hz: number) => (hz / 1e6).toLocaleString(locale(), { maximumFractionDigits: 3, useGrouping: false });
 const modeLabel = (mode: string) => MODE_LABELS[mode as ModeName] ?? mode;
 
 /** Elige el perfil, con un buscador que filtra mientras se escribe. */
@@ -93,14 +79,21 @@ function Search({
           r,
           p,
           index,
-          text: plain(`${r.name} ${p.name} ${p.center_hz / 1e6} mhz ${modeLabel(p.mode)}`),
+          text: plain(`${r.name} ${p.name} ${modeLabel(p.mode)}`),
         })),
       ),
     [receivers],
   );
-  const words = plain(search).split(/\s+/).filter(Boolean);
-  const found = all.filter((o) => matches(o.text, o.p, words));
-  const isCurrent = (o: (typeof all)[number]) => o.r.id === rx?.receiver && o.index === rx.profile;
+  const found = useMemo(() => {
+    const terms = parseSearch(search);
+    const hits = all.flatMap((o) => {
+      const far = matchProfile(terms, o.text, o.p);
+      return far === null ? [] : [{ ...o, far }];
+    });
+    // En cada receptor, primero los que coinciden por el nombre: «FT8 20» es la banda de 20 m.
+    return receivers.flatMap((r) => hits.filter((o) => o.r === r).sort((a, b) => a.far - b.far));
+  }, [all, receivers, search]);
+  const isCurrent = (o: { r: ReceiverInfo; index: number }) => o.r.id === rx?.receiver && o.index === rx.profile;
   /** El marcado con las flechas: al abrir, el que está en uso; al buscar, el primero. */
   const [marked, setMarked] = useState(() => Math.max(0, all.findIndex(isCurrent)));
   const list = useRef<HTMLUListElement>(null);
@@ -163,7 +156,10 @@ function Search({
             >
               <span>{o.p.name}</span>
               <small>
-                {(o.p.center_hz / 1e6).toLocaleString(locale(), { maximumFractionDigits: 3, useGrouping: false })} MHz · {modeLabel(o.p.mode)}
+                {o.far !== BY_NAME
+                  ? `${mhz(o.p.center_hz - o.p.sample_rate / 2)} – ${mhz(o.p.center_hz + o.p.sample_rate / 2)}`
+                  : mhz(o.p.center_hz)}{' '}
+                MHz · {modeLabel(o.p.mode)}
               </small>
             </li>
           </Fragment>
