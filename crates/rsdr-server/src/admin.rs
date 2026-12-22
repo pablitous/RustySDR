@@ -620,6 +620,7 @@ async fn download_backup(admin: Admin, State(app): State<Arc<AppState>>) -> Resp
         "users": app.users.export(),
         "state": app.saved.snapshot(),
         "bookmarks": app.bookmarks.export(),
+        "bans": app.clients.bans(),
     });
     tracing::info!("{} descargó una copia de seguridad", admin.user);
     (
@@ -651,6 +652,8 @@ struct Backup {
     /// Falta en las copias viejas: quedan los que haya.
     #[serde(default)]
     bookmarks: Option<crate::bookmarks::ByUser>,
+    #[serde(default)]
+    bans: Option<Vec<crate::clients::Ban>>,
 }
 
 /// Restaura una copia de seguridad. Antes guarda en `backups/` lo que había.
@@ -693,6 +696,9 @@ async fn restore_backup(
     if let Some(marks) = b.bookmarks {
         backup_file(app.bookmarks.path(), "bookmarks", "json");
         app.bookmarks.replace(marks).map_err(internal)?;
+    }
+    if let Some(bans) = b.bans {
+        app.clients.replace_bans(bans).map_err(internal)?;
     }
     if let Some(state) = b.state {
         app.saved.replace(state).map_err(|e| {

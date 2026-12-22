@@ -303,6 +303,12 @@ impl Clients {
         self.save()
     }
 
+    /// Reemplaza la lista, al restaurar una copia de seguridad.
+    pub fn replace_bans(&self, bans: Vec<Ban>) -> std::io::Result<()> {
+        *self.bans.lock().unwrap() = bans;
+        self.save()
+    }
+
     pub fn unban(&self, net: &str) -> std::io::Result<()> {
         self.bans.lock().unwrap().retain(|b| b.net != net);
         self.save()
@@ -568,9 +574,14 @@ mod tests {
         let c = Clients::open(Some(path.clone()));
         c.ban("10.0.0.1".parse().unwrap(), " molesto ", Some(1))
             .unwrap();
-        let again = Clients::open(Some(path));
+        let again = Clients::open(Some(path.clone()));
         assert!(again.banned(ip("10.0.0.1")));
         assert_eq!(again.bans()[0].note, "molesto");
+        let saved = again.bans();
+        again.replace_bans(Vec::new()).unwrap();
+        assert!(Clients::open(Some(path.clone())).bans().is_empty());
+        again.replace_bans(saved).unwrap();
+        assert_eq!(Clients::open(Some(path.clone())).bans().len(), 1);
     }
 
     #[test]

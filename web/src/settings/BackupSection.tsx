@@ -54,6 +54,15 @@ export function BackupSection({ path, onError }: { path: string; onError: (e: un
             <code>bookmarks.json</code> — {b.bookmarksJson}
           </li>
           <li>
+            <code>bans.json</code> — {b.bansJson}
+          </li>
+          <li>
+            <code>spots.jsonl</code>, <code>images/</code>, <code>eibi.csv</code> — {b.received}
+          </li>
+          <li>
+            <code>plugins/</code> — {b.pluginsDir}
+          </li>
+          <li>
             <code>sessions.json</code> — {b.sessionsJson}
           </li>
           <li>
