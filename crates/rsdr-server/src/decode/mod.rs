@@ -9,6 +9,7 @@
 //! - ACARS (sobre AM) saca los mensajes de los aviones del audio.
 //! - ADS-B (aviones) lee toda la banda del receptor, centrado en 1090 MHz; VDL2, el canal sintonizado; e ISM
 //!   (sensores), lo que lo rodea, con el programa `rtl_433`.
+//! - Los satélites Meteor-M (LRPT) entregan imágenes, que salen del IQ (ver [`lrpt`]).
 //! - El fax meteorológico entrega imágenes, como la SSTV.
 //! - CW, RTTY, PSK31/63 y NAVTEX (sobre CW: se sintoniza el centro de la señal y se oye en 700 Hz)
 //!   entregan texto corrido.
@@ -45,6 +46,7 @@ pub mod iq;
 pub mod ism;
 pub mod js8;
 pub mod locator;
+pub mod lrpt;
 pub mod m17;
 pub mod navtex;
 pub mod nxdn;
@@ -127,6 +129,8 @@ pub enum DigitalMode {
     SstvFm,
     /// Fax meteorológico.
     Fax,
+    /// Satélites meteorológicos Meteor-M (LRPT), en 137 MHz.
+    Meteor,
     /// DMR: radio digital de dos canales de tiempo.
     Dmr,
     /// YSF (C4FM de Yaesu).
@@ -165,7 +169,7 @@ struct Spec {
     interval_ms: u64,
 }
 
-const SPECS: [Spec; 45] = {
+const SPECS: [Spec; 46] = {
     use DigitalMode::*;
     const fn spec(
         mode: DigitalMode,
@@ -237,6 +241,14 @@ const SPECS: [Spec; 45] = {
         spec(SstvLsb, "sstvlsb", "SSTV LSB", Mode::Lsb, (-2800, -700), 0),
         spec(SstvFm, "sstvfm", "SSTV FM", Mode::Nfm, (-6000, 6000), 0),
         spec(Fax, "fax", "Fax", Mode::Usb, (900, 2900), 0),
+        spec(
+            Meteor,
+            "meteor",
+            "Meteor LRPT",
+            Mode::Wfm,
+            (-60_000, 60_000),
+            0,
+        ),
         spec(Dmr, "dmr", "DMR", Mode::Nfm, (-6000, 6000), 0),
         spec(Ysf, "ysf", "YSF", Mode::Nfm, (-6000, 6000), 0),
         spec(M17, "m17", "M17", Mode::Nfm, (-6000, 6000), 0),
@@ -327,6 +339,15 @@ impl DigitalMode {
                 )))
             }
             DigitalMode::Fax => Some(Box::new(fax::FaxDecoder::new(ctx))),
+            DigitalMode::Meteor => {
+                let store = ctx.images.clone();
+                Some(Box::new(iq::IqDecoder::spawn(
+                    ctx,
+                    self,
+                    true,
+                    Box::new(move |t| Ok(Box::new(lrpt::Meteor::new(t, store.clone())?))),
+                )))
+            }
             DigitalMode::Adsb => Some(Box::new(iq::IqDecoder::spawn(
                 ctx,
                 self,
@@ -415,7 +436,7 @@ impl DigitalMode {
         self.maps()
             || matches!(
                 self,
-                Self::SstvUsb | Self::SstvLsb | Self::SstvFm | Self::Fax
+                Self::SstvUsb | Self::SstvLsb | Self::SstvFm | Self::Fax | Self::Meteor
             )
     }
 

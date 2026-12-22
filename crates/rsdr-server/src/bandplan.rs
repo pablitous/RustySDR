@@ -111,19 +111,20 @@ fn listen_mode(signal: &str, underlying: Option<&str>, freq: u64) -> String {
         }
         .into();
     }
+    // Los que OpenWebRX+ llama de otra manera.
+    let signal = match signal {
+        "meteor-lrpt" => "meteor",
+        "page" => "pocsag",
+        s => s,
+    };
     if let Ok(m) = signal.parse::<crate::decode::ListenMode>() {
         return m.name().into();
     }
     if let Some(u) = underlying {
         return u.into();
     }
-    match signal {
-        "cwskimmer" => "cw",
-        // En HF van sobre USB; el resto es FM angosta (o datos que solo se ven en la cascada).
-        _ if freq < 30_000_000 => "usb",
-        _ => "nfm",
-    }
-    .into()
+    // En HF van sobre USB; el resto es FM angosta (o datos que solo se ven en la cascada).
+    if freq < 30_000_000 { "usb" } else { "nfm" }.into()
 }
 
 /// Dónde está la señal. OpenWebRX+ anota estos modos con la frecuencia de dial de USB, 1 kHz por
@@ -297,6 +298,8 @@ mod tests {
             ("NAVTEX", 518_000, "navtex"),
             ("MSI", 4_210_000, "navtex"),
             ("DDK9", 10_100_800, "rtty450"),
+            ("CW", 7_010_000, "cwskimmer"),
+            ("METEOR-LRPT", 137_900_000, "meteor"),
         ] {
             let found = p
                 .marks

@@ -189,6 +189,8 @@ export const es = {
     hint: 'Esperando una imagen. Se detecta sola cuando empieza una transmisión, y tarda entre 30 segundos y 5 minutos.',
     hintFax:
       'Esperando un fax. Empieza a verse cuando arranca una transmisión, o a los pocos segundos si ya estaba empezada (en ese caso el borde puede quedar corrido). Una carta tarda unos 10 minutos.',
+    hintMeteor:
+      'Esperando un satélite Meteor-M. Cada pase dura unos 10 minutos y la imagen aparece a medida que llega. Hace falta una antena para 137 MHz con vista al cielo.',
     receivingRows: (rows: number) => `recibiendo, renglón ${rows}`,
     receiving: (pct: number) => `recibiendo, ${pct} %`,
     saved: 'guardada',

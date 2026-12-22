@@ -26,7 +26,7 @@ export type SpotMode =
 /** Modos que dan texto corrido. */
 export type TextModeName = 'cwdecoder' | 'rtty170' | 'rtty450' | 'rtty85' | 'bpsk31' | 'bpsk63' | 'navtex';
 /** Modos que dan imágenes. */
-export type ImageModeName = 'sstv' | 'sstvlsb' | 'sstvfm' | 'fax';
+export type ImageModeName = 'sstv' | 'sstvlsb' | 'sstvfm' | 'fax' | 'meteor';
 /** Radio digital: da llamadas (quién habla y a quién). */
 export type CallModeName = 'dmr' | 'ysf' | 'dstar' | 'nxdn' | 'nxdn96' | 'm17';
 /** Modos que dan mensajes sin estación. */

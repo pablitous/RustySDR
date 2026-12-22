@@ -7,6 +7,7 @@ pub mod demod;
 pub mod denoise;
 pub mod fir;
 pub mod gmsk;
+pub mod lrpt;
 pub mod modes;
 pub mod nco;
 pub mod rds;
@@ -14,6 +15,7 @@ pub mod resample;
 pub mod rs;
 pub mod uat;
 pub mod vdl2;
+pub mod viterbi;
 pub mod waterfall;
 
 pub use demod::{DemodChain, DemodParams, Mode};

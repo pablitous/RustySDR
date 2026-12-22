@@ -149,7 +149,7 @@ impl Uat {
             let mut block = [0; rs::N];
             let pad = rs::N - total;
             block[pad..].copy_from_slice(&bytes[..total]);
-            rs::correct(&mut block, total - len, 0)?;
+            rs::AVIATION.correct(&mut block, total - len, 0)?;
             // Los ceros de relleno no pueden haber cambiado.
             (block[..pad].iter().all(|&b| b == 0)).then(|| block[pad..pad + len].to_vec())
         };
@@ -181,7 +181,7 @@ pub fn modulate(bytes: &[u8], rate: f64, drift: f32) -> Vec<Complex32> {
     let mut block = [0; rs::N];
     let pad = rs::N - total;
     block[pad..pad + bytes.len()].copy_from_slice(bytes);
-    rs::encode(&mut block, total - bytes.len());
+    rs::AVIATION.encode(&mut block, total - bytes.len());
     let mut bits: Vec<bool> = (0..SYNC_BITS).rev().map(|i| SYNC >> i & 1 == 1).collect();
     bits.extend(
         block[pad..]

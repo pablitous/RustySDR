@@ -20,13 +20,16 @@ Una parte del manual se leyó resumida: conviene confirmar los detalles antes de
 - [x] DSC (llamadas y socorro de barcos, en HF y VHF)
 - [x] NXDN y M17. M17 está probado solo con señales generadas acá: sus tablas son iguales a las de la biblioteca
   oficial, pero falta oír una transmisión real.
-- [ ] FreeDV
-- [ ] DRM, DAB, HD Radio
+- FreeDV: no se hace por ahora. Los modos que se pueden portar (700D y 1600) se están retirando del programa oficial,
+  y el que los reemplaza (RADE) es una red neuronal que necesita sus propios archivos y bibliotecas.
+- DRM, DAB y HD Radio: no se hacen por ahora. El audio viene en HE-AAC, xHE-AAC y HDC, y no hay decodificadores en
+  Rust: habría que sumar una biblioteca en C. En la Argentina, además, no hay emisoras de DAB ni de HD Radio.
 - [x] SELCALL (cinco tonos), DTMF y SELCAL de aviones
 - [x] EAS
 - [x] Aviones en 978 MHz (UAT), que se usan en Estados Unidos. Los mensajes están comparados con los de dump978, pero
   falta probarlo con una grabación de la señal.
-- [ ] Satélites meteorológicos (OpenWebRX+ usa SatDump)
+- [x] Satélites meteorológicos Meteor-M (LRPT), probado con la grabación de un pase real de 2019. Los NOAA que mandaban
+  APT ya no transmiten.
 - [x] Decodificar todos los CW o RTTY de la banda a la vez (skimmer), 22 kHz para cada lado
 
 ## Funciones que faltan

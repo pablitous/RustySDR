@@ -436,6 +436,15 @@ tuning_step = 25000
 waterfall_auto = true
 
 [[receiver.profile]]
+name = "Satélites Meteor"
+center = "137.5 MHz"
+sample_rate = "1.024 MHz"
+mode = "meteor"
+start_freq = "137.9 MHz"
+tuning_step = 100000
+waterfall_auto = true
+
+[[receiver.profile]]
 name = "DSC VHF (barcos)"
 center = "157 MHz"
 sample_rate = "2.4 MHz"

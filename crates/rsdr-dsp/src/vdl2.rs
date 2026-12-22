@@ -341,7 +341,7 @@ fn data(bits: &[bool], length: usize) -> Option<Vec<Vec<u8>>> {
         block[..row.len()].copy_from_slice(row);
         block[K..K + check.len()].copy_from_slice(check);
         if !check.is_empty() {
-            rs::correct(&mut block, N - K, N - K - check.len())?;
+            rs::AVIATION.correct(&mut block, N - K, N - K - check.len())?;
         }
         stream.extend(
             block[..row.len()]
@@ -439,7 +439,7 @@ pub mod testing {
                 .map(|row| {
                     let mut block = [0; N];
                     block[..row.len()].copy_from_slice(&row);
-                    rs::encode(&mut block, N - K);
+                    rs::AVIATION.encode(&mut block, N - K);
                     let n = if row.len() == K {
                         6
                     } else {

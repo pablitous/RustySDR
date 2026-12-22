@@ -376,6 +376,7 @@ fn english_name(name: &str) -> &str {
         "HFDL (aviones)" => "HFDL (aircraft)",
         "DSC onda corta (barcos)" => "HF DSC (ships)",
         "DSC VHF (barcos)" => "VHF DSC (ships)",
+        "Satélites Meteor" => "Meteor satellites",
         "Sensores 433 MHz" => "433 MHz sensors",
         "Onda corta 49 m" => "49 m shortwave",
         "Onda corta 31 m" => "31 m shortwave",
@@ -403,7 +404,7 @@ fn english_name(name: &str) -> &str {
 
 /// Los que aparecieron desde la versión que empezó a agregarlos sola: a una instalación anterior le
 /// faltan estos, y cualquier otro que no tenga es porque lo borraron. Los nuevos se suman acá.
-const FIRST_ADDED: [&str; 34] = [
+const FIRST_ADDED: [&str; 35] = [
     "Onda corta 120 m",
     "Onda corta 90 m",
     "Onda corta 75 m",
@@ -438,6 +439,7 @@ const FIRST_ADDED: [&str; 34] = [
     "HFDL (aviones)",
     "DSC onda corta (barcos)",
     "DSC VHF (barcos)",
+    "Satélites Meteor",
 ];
 
 /// Los perfiles por defecto que ya conocía una instalación que no los anotaba.
@@ -704,6 +706,15 @@ fn spanish_profiles() -> Vec<Profile> {
             "nfm",
             Some(156_800_000),
             Some(25_000),
+        ),
+        // Los dos canales de los Meteor-M: 137,1 y 137,9 MHz.
+        p(
+            "Satélites Meteor",
+            137_500_000,
+            narrow,
+            "meteor",
+            Some(137_900_000),
+            Some(100_000),
         ),
         p(
             "DSC VHF (barcos)",
@@ -1125,7 +1136,7 @@ mod tests {
     fn example_config_is_the_default() {
         let example = Config::from_toml_str(include_str!("../../../config.example.toml")).unwrap();
         assert_eq!(example, Config::from_toml_str("").unwrap());
-        assert_eq!(example.receivers[0].profiles.len(), 60);
+        assert_eq!(example.receivers[0].profiles.len(), 61);
     }
 
     #[test]
@@ -1151,7 +1162,7 @@ mod tests {
             p.name = english_name(&p.name).into();
         }
 
-        assert_eq!(c.add_new_profiles(&known).len(), 34);
+        assert_eq!(c.add_new_profiles(&known).len(), 35);
         let now = &c.receivers[0].profiles;
         assert_eq!(now[..before.len()], before);
         assert!(now.iter().any(|p| p.name == "ADS-B (aviones)"));
@@ -1167,7 +1178,7 @@ mod tests {
 
         let added = english.add_new_profiles(&known);
         assert!(added.contains(&"ADS-B (aircraft)".to_string()));
-        assert_eq!(added.len(), 34);
+        assert_eq!(added.len(), 35);
     }
 
     #[test]

@@ -61,7 +61,7 @@ export function ImagePanel() {
             </figcaption>
           </figure>
         ) : (
-          <p className="muted">{mode === 'fax' ? t.images.hintFax : t.images.hint}</p>
+          <p className="muted">{mode === 'fax' ? t.images.hintFax : mode === 'meteor' ? t.images.hintMeteor : t.images.hint}</p>
         )}
         {images.length > 0 && (
           <>

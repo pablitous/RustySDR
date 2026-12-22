@@ -70,6 +70,7 @@ export const DIGITAL: Record<
   sstvlsb: { label: 'SSTV LSB', panel: 'image', step: 100 },
   sstvfm: { label: 'SSTV FM', panel: 'image', step: 5_000 },
   fax: { label: 'Fax', panel: 'image', step: 100 },
+  meteor: { label: 'Meteor LRPT', panel: 'image', step: 100_000 },
   dmr: { label: 'DMR', panel: 'call', step: 2_500 },
   ysf: { label: 'YSF', panel: 'call', step: 2_500 },
   dstar: { label: 'D-Star', panel: 'call', step: 2_500 },
@@ -150,6 +151,7 @@ function filterLimits(mode: ModeName): [number, number] {
     case 'selcal':
       return [-5_000, 5_000];
     case 'wfm':
+    case 'meteor':
       return [-120_000, 120_000];
     default:
       return [-12_000, 12_000];

@@ -11,7 +11,7 @@ const MAP_MODES = [
   'dsc', 'dscvhf',
 ] as const;
 /** Los que guardan imágenes también sirven sin nadie mirando. */
-const IMAGE_MODES = ['sstv', 'sstvlsb', 'sstvfm', 'fax'];
+const IMAGE_MODES = ['sstv', 'sstvlsb', 'sstvfm', 'fax', 'meteor'];
 const isMapMode = (m: string) => (MAP_MODES as readonly string[]).includes(m);
 
 /** Lo que se decodificaría en un perfil. */

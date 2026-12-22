@@ -175,6 +175,18 @@ corridas 1,9 kHz como hace falta en USB). La imagen aparece a medida que llega y
 tarda unos 10 minutos. Si se llega con la transmisión empezada se recibe desde ahí, pero el borde puede quedar corrido:
 dónde empieza cada renglón se avisa solo al principio. Lo que dura menos de medio minuto no se guarda.
 
+## Satélites meteorológicos: Meteor
+
+**Meteor LRPT** recibe las fotos que los satélites rusos Meteor-M mandan en 137,9 y 137,1 MHz mientras pasan, sin
+programas aparte. El perfil «Satélites Meteor» ya viene con las dos frecuencias. La imagen aparece a medida que llega; al
+terminar el pase se guardan cada canal en blanco y negro y una versión en colores, junto con las de SSTV.
+
+Cada satélite pasa varias veces por día, unos 10 minutos por vez, y los horarios se consultan en páginas como
+[N2YO](https://www.n2yo.com/). Hace falta una antena para 137 MHz con vista al cielo (una V con dos varillas de 53 cm
+alcanza). El corrimiento de frecuencia por la velocidad del satélite se corrige solo. En los pases de sur a norte la imagen
+sale cabeza abajo. También anda en segundo plano, así no hay que estar esperando. No se decodifica el modo de 80.000
+símbolos por segundo que estos satélites usan a veces.
+
 ## Radio digital: DMR, YSF, D-Star, NXDN y M17
 
 En **DMR** el panel muestra quién habla en cada canal de tiempo, a qué grupo o radio, el nombre que manda la radio si lo

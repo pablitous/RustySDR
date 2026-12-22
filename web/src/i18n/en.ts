@@ -191,6 +191,8 @@ export const en: Dict = {
     hint: 'Waiting for an image. It is detected automatically when a transmission starts, and takes from 30 seconds to 5 minutes.',
     hintFax:
       'Waiting for a fax. It shows up when a transmission starts, or within seconds if it had already begun (in that case the edge may be shifted). A chart takes about 10 minutes.',
+    hintMeteor:
+      'Waiting for a Meteor-M satellite. Each pass lasts about 10 minutes and the image shows up as it arrives. You need a 137 MHz antenna with a clear view of the sky.',
     receivingRows: (rows: number) => `receiving, line ${rows}`,
     receiving: (pct: number) => `receiving, ${pct}%`,
     saved: 'saved',
