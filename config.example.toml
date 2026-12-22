@@ -21,6 +21,14 @@ legacy_protocol = true    # compatibilidad con clientes de OpenWebRX+ en /ws/
 decoding_depth = 3              # 1 rápida, 3 encuentra más señales débiles
 map_hours = 24                  # horas que queda cada estación en el mapa (spots.jsonl)
 
+# Visitantes. En los números, 0 = sin límite; no alcanzan a quien inició sesión.
+[access]
+max_clients = 0           # visitantes a la vez
+max_per_ip = 0            # conexiones desde una misma dirección
+session_minutes = 0       # minutos que dura cada visita
+chat = true               # chat entre los conectados
+trust_proxy = false       # true solo si hay un proxy inverso adelante (toma la dirección de X-Forwarded-For)
+
 [[receiver]]
 id = "rtl"
 name = "RTL-SDR"

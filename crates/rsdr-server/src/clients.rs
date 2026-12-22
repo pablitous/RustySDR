@@ -1,0 +1,613 @@
+//! Quién está conectado, direcciones bloqueadas y chat.
+//!
+//! La lista de bloqueados se guarda en `bans.json`, junto a `config.toml`. El chat y los conectados
+//! solo están en memoria.
+
+use rsdr_core::config::AccessConfig;
+use rsdr_core::protocol::ChatLine;
+use rsdr_core::{Text, text};
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, VecDeque};
+use std::net::{IpAddr, SocketAddr};
+use std::path::{Path, PathBuf};
+use std::str::FromStr;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+use tokio::sync::{broadcast, watch};
+
+/// Mensajes del chat que ve quien entra.
+const CHAT_HISTORY: usize = 50;
+const CHAT_MAX_CHARS: usize = 400;
+const NAME_MAX_CHARS: usize = 24;
+/// Cuántos mensajes seguidos se aceptan de una dirección, y cada cuánto se recupera uno.
+const CHAT_BURST: f64 = 5.0;
+const CHAT_EVERY: f64 = 2.0;
+
+/// Una dirección o una red (`192.168.1.0/24`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Net {
+    ip: IpAddr,
+    prefix: u8,
+}
+
+impl Net {
+    pub fn contains(&self, ip: IpAddr) -> bool {
+        let same = |a: &[u8], b: &[u8]| {
+            let whole = usize::from(self.prefix / 8);
+            let rest = self.prefix % 8;
+            a[..whole] == b[..whole] && (rest == 0 || (a[whole] ^ b[whole]) >> (8 - rest) == 0)
+        };
+        match (self.ip, ip.to_canonical()) {
+            (IpAddr::V4(a), IpAddr::V4(b)) => same(&a.octets(), &b.octets()),
+            (IpAddr::V6(a), IpAddr::V6(b)) => same(&a.octets(), &b.octets()),
+            _ => false,
+        }
+    }
+}
+
+impl FromStr for Net {
+    type Err = ();
+    fn from_str(s: &str) -> Result<Self, ()> {
+        let (ip, prefix) = match s.trim().split_once('/') {
+            Some((ip, p)) => (ip, Some(p.parse::<u8>().map_err(|_| ())?)),
+            None => (s.trim(), None),
+        };
+        let ip = ip.parse::<IpAddr>().map_err(|_| ())?.to_canonical();
+        let max = if ip.is_ipv4() { 32 } else { 128 };
+        let prefix = prefix.unwrap_or(max);
+        // Con menos de 8 bits se bloquearía medio mundo por un error de tipeo.
+        (8..=max)
+            .contains(&prefix)
+            .then_some(Self { ip, prefix })
+            .ok_or(())
+    }
+}
+
+impl std::fmt::Display for Net {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let max = if self.ip.is_ipv4() { 32 } else { 128 };
+        if self.prefix == max {
+            write!(f, "{}", self.ip)
+        } else {
+            write!(f, "{}/{}", self.ip, self.prefix)
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct Ban {
+    /// Dirección o red.
+    pub net: String,
+    #[serde(default)]
+    pub note: String,
+    /// Cuándo se bloqueó y hasta cuándo (ms desde 1970; sin final, para siempre).
+    pub since: i64,
+    #[serde(default)]
+    pub until: Option<i64>,
+}
+
+/// Por qué el servidor cierra una conexión. El navegador no vuelve a conectarse solo.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Bye {
+    Kicked,
+    Banned,
+    Full,
+    TooMany,
+    TimeUp,
+}
+
+impl Bye {
+    pub fn text(self) -> Text {
+        match self {
+            Bye::Kicked => text!(
+                "El administrador cerró tu conexión.",
+                "The administrator closed your connection."
+            ),
+            Bye::Banned => text!(
+                "Tu dirección está bloqueada en este receptor.",
+                "Your address is blocked on this receiver."
+            ),
+            Bye::Full => text!(
+                "El receptor está completo. Probá de nuevo en un rato.",
+                "The receiver is full. Try again in a while."
+            ),
+            Bye::TooMany => text!(
+                "Ya hay demasiadas conexiones desde tu dirección. Cerrá alguna y volvé a entrar.",
+                "There are too many connections from your address. Close one and come back."
+            ),
+            Bye::TimeUp => text!(
+                "Se terminó el tiempo de esta sesión.",
+                "The time for this session is over."
+            ),
+        }
+    }
+}
+
+/// Lo que ve el administrador de cada conexión.
+#[derive(Clone, Debug, Serialize)]
+pub struct ClientInfo {
+    pub id: u64,
+    pub ip: IpAddr,
+    /// Cuándo entró (ms desde 1970).
+    pub since: i64,
+    /// Usuario con sesión iniciada.
+    pub user: Option<String>,
+    /// Nombre que usó en el chat.
+    pub name: Option<String>,
+    pub receiver: String,
+    pub freq: u64,
+    pub mode: String,
+    pub audio: bool,
+}
+
+struct Entry {
+    info: ClientInfo,
+    bye: watch::Sender<Option<Bye>>,
+}
+
+/// Mensajes que le quedan a una dirección, y cuándo se contó.
+type Allowance = (f64, Instant);
+
+pub struct Clients {
+    path: Option<PathBuf>,
+    next: AtomicU64,
+    entries: Mutex<BTreeMap<u64, Entry>>,
+    bans: Mutex<Vec<Ban>>,
+    chat: Mutex<VecDeque<ChatLine>>,
+    chat_events: broadcast::Sender<ChatLine>,
+    allowance: Mutex<BTreeMap<IpAddr, Allowance>>,
+}
+
+/// Una conexión registrada: al soltarla, sale de la lista.
+pub struct Seat {
+    clients: Arc<Clients>,
+    pub id: u64,
+    pub ip: IpAddr,
+    pub user: Option<String>,
+    bye: watch::Receiver<Option<Bye>>,
+    deadline: Option<tokio::time::Instant>,
+}
+
+impl Clients {
+    pub fn path_for(config_path: &Path) -> PathBuf {
+        config_path.with_file_name("bans.json")
+    }
+
+    pub fn open(path: Option<PathBuf>) -> Self {
+        let bans = path
+            .as_ref()
+            .and_then(|p| std::fs::read_to_string(p).ok().map(|s| (p, s)))
+            .and_then(|(p, s)| {
+                serde_json::from_str(&s)
+                    .map_err(|e| tracing::error!("no se pudo leer {}: {e}", p.display()))
+                    .ok()
+            })
+            .unwrap_or_default();
+        Self {
+            path,
+            next: AtomicU64::new(1),
+            entries: Default::default(),
+            bans: Mutex::new(bans),
+            chat: Default::default(),
+            chat_events: broadcast::channel(64).0,
+            allowance: Default::default(),
+        }
+    }
+
+    /// Anota una conexión nueva, o dice por qué no puede entrar. Quien inició sesión no tiene
+    /// límites, para que siempre pueda administrar.
+    pub fn enter(
+        self: &Arc<Self>,
+        ip: IpAddr,
+        user: Option<String>,
+        limits: &AccessConfig,
+    ) -> Result<Seat, Bye> {
+        if self.banned(ip) {
+            return Err(Bye::Banned);
+        }
+        let mut entries = self.entries.lock().unwrap();
+        if user.is_none() {
+            let guests = || entries.values().filter(|e| e.info.user.is_none());
+            if limits.max_clients > 0 && guests().count() >= limits.max_clients as usize {
+                return Err(Bye::Full);
+            }
+            let same = guests().filter(|e| e.info.ip == ip).count();
+            if limits.max_per_ip > 0 && same >= limits.max_per_ip as usize {
+                return Err(Bye::TooMany);
+            }
+        }
+        let id = self.next.fetch_add(1, Ordering::Relaxed);
+        let (tx, bye) = watch::channel(None);
+        entries.insert(
+            id,
+            Entry {
+                info: ClientInfo {
+                    id,
+                    ip,
+                    since: crate::decode::wsjt::now_ms(),
+                    user: user.clone(),
+                    name: None,
+                    receiver: String::new(),
+                    freq: 0,
+                    mode: String::new(),
+                    audio: false,
+                },
+                bye: tx,
+            },
+        );
+        let minutes = u64::from(limits.session_minutes);
+        Ok(Seat {
+            clients: self.clone(),
+            id,
+            ip,
+            bye,
+            deadline: (minutes > 0 && user.is_none())
+                .then(|| tokio::time::Instant::now() + Duration::from_secs(minutes * 60)),
+            user,
+        })
+    }
+
+    pub fn list(&self) -> Vec<ClientInfo> {
+        let entries = self.entries.lock().unwrap();
+        entries.values().map(|e| e.info.clone()).collect()
+    }
+
+    /// Cierra una conexión. `false` si ya no estaba.
+    pub fn kick(&self, id: u64) -> bool {
+        let entries = self.entries.lock().unwrap();
+        entries
+            .get(&id)
+            .map(|e| e.bye.send_replace(Some(Bye::Kicked)))
+            .is_some()
+    }
+
+    // --- Bloqueados ---
+
+    pub fn banned(&self, ip: IpAddr) -> bool {
+        // Desde la misma máquina siempre se puede entrar a corregir un error.
+        if ip.is_loopback() {
+            return false;
+        }
+        let now = crate::decode::wsjt::now_ms();
+        self.bans.lock().unwrap().iter().any(|b| {
+            b.until.is_none_or(|u| u > now) && b.net.parse::<Net>().is_ok_and(|n| n.contains(ip))
+        })
+    }
+
+    pub fn bans(&self) -> Vec<Ban> {
+        let now = crate::decode::wsjt::now_ms();
+        let mut bans = self.bans.lock().unwrap();
+        bans.retain(|b| b.until.is_none_or(|u| u > now));
+        bans.clone()
+    }
+
+    pub fn ban(&self, net: Net, note: &str, hours: Option<u32>) -> std::io::Result<()> {
+        let now = crate::decode::wsjt::now_ms();
+        let name = net.to_string();
+        {
+            let mut bans = self.bans.lock().unwrap();
+            bans.retain(|b| b.net != name);
+            bans.push(Ban {
+                net: name,
+                note: note.trim().chars().take(200).collect(),
+                since: now,
+                until: hours.map(|h| now + i64::from(h) * 3_600_000),
+            });
+        }
+        for e in self.entries.lock().unwrap().values() {
+            if net.contains(e.info.ip) && !e.info.ip.is_loopback() {
+                e.bye.send_replace(Some(Bye::Banned));
+            }
+        }
+        self.save()
+    }
+
+    pub fn unban(&self, net: &str) -> std::io::Result<()> {
+        self.bans.lock().unwrap().retain(|b| b.net != net);
+        self.save()
+    }
+
+    fn save(&self) -> std::io::Result<()> {
+        let Some(path) = &self.path else {
+            return Ok(());
+        };
+        let json = serde_json::to_string_pretty(&self.bans()).expect("serializable");
+        crate::auth::write_private(path, json.as_bytes())
+    }
+
+    // --- Chat ---
+
+    pub fn chat_history(&self) -> Vec<ChatLine> {
+        self.chat.lock().unwrap().iter().cloned().collect()
+    }
+
+    pub fn chat_events(&self) -> broadcast::Receiver<ChatLine> {
+        self.chat_events.subscribe()
+    }
+
+    pub fn clear_chat(&self) {
+        self.chat.lock().unwrap().clear();
+    }
+
+    fn post(&self, line: ChatLine) {
+        let mut chat = self.chat.lock().unwrap();
+        if chat.len() >= CHAT_HISTORY {
+            chat.pop_front();
+        }
+        chat.push_back(line.clone());
+        let _ = self.chat_events.send(line);
+    }
+
+    /// Un aviso de la administración para todos.
+    pub fn announce(&self, user: &str, text: &str) -> bool {
+        let Some(text) = clean(text, CHAT_MAX_CHARS) else {
+            return false;
+        };
+        self.post(ChatLine {
+            time: crate::decode::wsjt::now_ms(),
+            name: user.into(),
+            text,
+            verified: true,
+            notice: true,
+        });
+        true
+    }
+
+    /// Si esa dirección puede mandar otro mensaje ahora.
+    fn may_write(&self, ip: IpAddr) -> bool {
+        let mut all = self.allowance.lock().unwrap();
+        let now = Instant::now();
+        all.retain(|_, (_, at)| now.duration_since(*at) < Duration::from_secs(60));
+        let (left, at) = all.entry(ip).or_insert((CHAT_BURST, now));
+        *left = (*left + now.duration_since(*at).as_secs_f64() / CHAT_EVERY).min(CHAT_BURST);
+        *at = now;
+        let ok = *left >= 1.0;
+        if ok {
+            *left -= 1.0;
+        }
+        ok
+    }
+}
+
+/// Texto en un solo renglón, sin caracteres de control ni los que cambian el sentido de la
+/// escritura. `None` si no queda nada.
+fn clean(s: &str, max: usize) -> Option<String> {
+    let hidden = |c: char| {
+        c.is_control()
+            || matches!(c, '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}' | '\u{FEFF}')
+    };
+    let s: String = s
+        .chars()
+        .map(|c| if c.is_whitespace() { ' ' } else { c })
+        .filter(|c| !hidden(*c))
+        .collect();
+    let s: String = s.trim().chars().take(max).collect();
+    (!s.is_empty()).then_some(s)
+}
+
+impl Seat {
+    pub fn update(&self, f: impl FnOnce(&mut ClientInfo)) {
+        if let Some(e) = self.clients.entries.lock().unwrap().get_mut(&self.id) {
+            f(&mut e.info);
+        }
+    }
+
+    /// Espera hasta que haya que cerrar la conexión.
+    pub async fn dismissed(&mut self) -> Bye {
+        let deadline = self.deadline;
+        let time_up = async {
+            match deadline {
+                Some(d) => tokio::time::sleep_until(d).await,
+                None => std::future::pending().await,
+            }
+        };
+        tokio::select! {
+            _ = time_up => Bye::TimeUp,
+            b = self.bye.wait_for(|b| b.is_some()) => {
+                b.ok().and_then(|b| *b).unwrap_or(Bye::Kicked)
+            }
+        }
+    }
+
+    /// Manda un mensaje al chat, o dice por qué no.
+    pub fn say(&self, name: &str, text: &str) -> Result<(), Text> {
+        let Some(text) = clean(text, CHAT_MAX_CHARS) else {
+            return Ok(());
+        };
+        let name = match &self.user {
+            // Con sesión iniciada va el usuario: nadie más puede llevar la marca de verificado.
+            Some(u) => u.clone(),
+            None => clean(name, NAME_MAX_CHARS).unwrap_or_else(|| format!("#{}", self.id)),
+        };
+        if !self.clients.may_write(self.ip) {
+            return Err(text!(
+                "Estás escribiendo muy rápido. Esperá unos segundos.",
+                "You are writing too fast. Wait a few seconds."
+            ));
+        }
+        self.update(|i| i.name = Some(name.clone()));
+        self.clients.post(ChatLine {
+            time: crate::decode::wsjt::now_ms(),
+            name,
+            text,
+            verified: self.user.is_some(),
+            notice: false,
+        });
+        Ok(())
+    }
+}
+
+/// Quién abre una conexión.
+pub struct Visitor {
+    pub ip: IpAddr,
+    /// Usuario, si inició sesión.
+    pub user: Option<String>,
+}
+
+impl Visitor {
+    pub fn new(app: &crate::AppState, peer: SocketAddr, headers: &axum::http::HeaderMap) -> Self {
+        Self {
+            ip: client_ip(peer, headers, app.live().config.access.trust_proxy),
+            user: crate::admin::session_token(headers).and_then(|t| app.sessions.user(&t)),
+        }
+    }
+}
+
+impl Drop for Seat {
+    fn drop(&mut self) {
+        self.clients.entries.lock().unwrap().remove(&self.id);
+    }
+}
+
+/// Dirección real de quien se conecta. Detrás de un proxy inverso es la última de
+/// `X-Forwarded-For`, que es la que agrega el proxy; las anteriores las puede inventar el visitante.
+pub fn client_ip(peer: SocketAddr, headers: &axum::http::HeaderMap, trust_proxy: bool) -> IpAddr {
+    let forwarded = || {
+        let all = headers.get_all("x-forwarded-for");
+        let last = all.iter().next_back()?.to_str().ok()?;
+        let last = last.rsplit(',').next()?.trim();
+        last.parse::<IpAddr>()
+            .or_else(|_| last.parse::<SocketAddr>().map(|a| a.ip()))
+            .ok()
+    };
+    trust_proxy
+        .then(forwarded)
+        .flatten()
+        .unwrap_or(peer.ip())
+        .to_canonical()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ip(s: &str) -> IpAddr {
+        s.parse().unwrap()
+    }
+
+    fn clients() -> Arc<Clients> {
+        Arc::new(Clients::open(None))
+    }
+
+    #[test]
+    fn networks() {
+        let has = |net: &str, a: &str| net.parse::<Net>().unwrap().contains(ip(a));
+        assert!(has("10.1.2.3", "10.1.2.3") && !has("10.1.2.3", "10.1.2.4"));
+        assert!(has("192.168.4.0/22", "192.168.7.255") && !has("192.168.4.0/22", "192.168.8.0"));
+        assert!(has("2001:db8::/32", "2001:db8:1::5") && !has("2001:db8::/32", "2001:db9::"));
+        // Una IPv4 que llega por un socket IPv6 es la misma.
+        assert!(has("10.1.2.3", "::ffff:10.1.2.3"));
+        for bad in ["", "hola", "10.0.0.0/33", "0.0.0.0/0", "10.0.0.1/x"] {
+            assert!(bad.parse::<Net>().is_err(), "{bad}");
+        }
+        assert_eq!(
+            "10.0.0.0/8".parse::<Net>().unwrap().to_string(),
+            "10.0.0.0/8"
+        );
+    }
+
+    #[tokio::test]
+    async fn limits_do_not_apply_to_admins() {
+        let c = clients();
+        let limits = AccessConfig {
+            max_clients: 2,
+            max_per_ip: 1,
+            ..Default::default()
+        };
+        let a = c.enter(ip("10.0.0.1"), None, &limits).ok().unwrap();
+        assert_eq!(
+            c.enter(ip("10.0.0.1"), None, &limits).err(),
+            Some(Bye::TooMany)
+        );
+        let _b = c.enter(ip("10.0.0.2"), None, &limits).ok().unwrap();
+        assert_eq!(
+            c.enter(ip("10.0.0.3"), None, &limits).err(),
+            Some(Bye::Full)
+        );
+        assert!(c.enter(ip("10.0.0.3"), Some("yo".into()), &limits).is_ok());
+        drop(a);
+        assert!(c.enter(ip("10.0.0.3"), None, &limits).is_ok());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn kick_ban_and_time() {
+        let c = clients();
+        let free = AccessConfig::default();
+        let mut a = c.enter(ip("10.0.0.1"), None, &free).ok().unwrap();
+        assert!(c.kick(a.id) && !c.kick(999));
+        assert_eq!(a.dismissed().await, Bye::Kicked);
+
+        let mut b = c.enter(ip("10.0.0.2"), None, &free).ok().unwrap();
+        c.ban("10.0.0.0/24".parse().unwrap(), "", None).unwrap();
+        assert_eq!(b.dismissed().await, Bye::Banned);
+        assert_eq!(
+            c.enter(ip("10.0.0.9"), None, &free).err(),
+            Some(Bye::Banned)
+        );
+        c.unban("10.0.0.0/24").unwrap();
+        assert!(!c.banned(ip("10.0.0.9")));
+        c.ban("127.0.0.0/8".parse().unwrap(), "", None).unwrap();
+        assert!(
+            !c.banned(ip("127.0.0.1")),
+            "desde la misma máquina siempre se entra"
+        );
+
+        let short = AccessConfig {
+            session_minutes: 5,
+            ..Default::default()
+        };
+        let mut t = c.enter(ip("10.9.0.1"), None, &short).ok().unwrap();
+        assert_eq!(t.dismissed().await, Bye::TimeUp);
+    }
+
+    #[test]
+    fn bans_are_saved() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("bans.json");
+        let c = Clients::open(Some(path.clone()));
+        c.ban("10.0.0.1".parse().unwrap(), " molesto ", Some(1))
+            .unwrap();
+        let again = Clients::open(Some(path));
+        assert!(again.banned(ip("10.0.0.1")));
+        assert_eq!(again.bans()[0].note, "molesto");
+    }
+
+    #[test]
+    fn chat_rules() {
+        let c = clients();
+        let free = AccessConfig::default();
+        let guest = c.enter(ip("10.0.0.1"), None, &free).ok().unwrap();
+        let admin = c
+            .enter(ip("10.0.0.2"), Some("pablo".into()), &free)
+            .ok()
+            .unwrap();
+        guest.say(" ana\n", "ho\u{202E}la\tque tal ").unwrap();
+        admin.say("otro nombre", "buenas").unwrap();
+        guest.say("ana", "   ").unwrap();
+        let h = c.chat_history();
+        assert_eq!(h.len(), 2);
+        assert_eq!(
+            (h[0].name.as_str(), h[0].text.as_str()),
+            ("ana", "hola que tal")
+        );
+        assert!(!h[0].verified);
+        assert_eq!((h[1].name.as_str(), h[1].verified), ("pablo", true));
+        let sent = (0..20).filter(|_| guest.say("ana", "x").is_ok()).count();
+        assert_eq!(sent, 4, "cinco seguidos con el primero");
+        for i in 0..100 {
+            c.announce("pablo", &i.to_string());
+        }
+        assert_eq!(c.chat_history().len(), CHAT_HISTORY);
+    }
+
+    #[test]
+    fn address_behind_a_proxy() {
+        let peer: SocketAddr = "172.17.0.1:5000".parse().unwrap();
+        let mut h = axum::http::HeaderMap::new();
+        h.append("x-forwarded-for", "1.1.1.1, 9.9.9.9".parse().unwrap());
+        assert_eq!(client_ip(peer, &h, false), ip("172.17.0.1"));
+        assert_eq!(client_ip(peer, &h, true), ip("9.9.9.9"));
+        assert_eq!(client_ip(peer, &Default::default(), true), ip("172.17.0.1"));
+    }
+}

@@ -333,6 +333,16 @@ impl Listener {
         }
     }
 
+    /// Le cuenta al administrador qué se está escuchando.
+    pub fn report(&self, seat: &crate::clients::Seat) {
+        seat.update(|i| {
+            i.receiver = self.rx.name.clone();
+            i.freq = self.dial();
+            i.mode = self.mode.name().into();
+            i.audio = self.want_audio;
+        });
+    }
+
     fn remember(&self) {
         if let Some(p) = self.profile {
             let mut tuning = Tuning::from_params(&self.params, self.mode);

@@ -6,6 +6,7 @@ pub mod auth;
 mod background;
 mod bandplan;
 mod bookmarks;
+mod clients;
 pub mod decode;
 mod dsp;
 mod legacy;
@@ -110,6 +111,7 @@ pub struct AppState {
     pub spots: Arc<decode::spots::SpotStore>,
     pub images: Arc<decode::images::ImageStore>,
     pub(crate) bookmarks: bookmarks::BookmarkStore,
+    pub(crate) clients: Arc<clients::Clients>,
     cpu: Arc<stats::CpuSampler>,
     reload: tokio::sync::Mutex<()>,
 }
@@ -227,8 +229,12 @@ pub fn state(mut config: Config, config_path: PathBuf) -> anyhow::Result<AppStat
     ));
     let bookmarks =
         bookmarks::BookmarkStore::open(bookmarks::BookmarkStore::path_for(&config_path));
+    let clients = Arc::new(clients::Clients::open(Some(clients::Clients::path_for(
+        &config_path,
+    ))));
     Ok(AppState {
         bookmarks,
+        clients,
         started: config.server.clone(),
         live: RwLock::new(Arc::new(Live::start(config, &saved, &spots, &images)?)),
         spots,
@@ -258,7 +264,36 @@ pub fn router(state: Arc<AppState>) -> Router {
     if state.started.legacy_protocol {
         app = app.route("/ws/", get(legacy::handler));
     }
-    app.fallback(assets::serve).with_state(state)
+    app.fallback(assets::serve)
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            keep_out_banned,
+        ))
+        .with_state(state)
+}
+
+/// Las direcciones bloqueadas no llegan a nada, ni siquiera a la página.
+async fn keep_out_banned(
+    State(app): State<Arc<AppState>>,
+    req: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> Response {
+    let peer = req
+        .extensions()
+        .get::<axum::extract::ConnectInfo<SocketAddr>>()
+        .map(|c| c.0);
+    if let Some(peer) = peer {
+        let trust = app.live().config.access.trust_proxy;
+        if app
+            .clients
+            .banned(clients::client_ip(peer, req.headers(), trust))
+        {
+            let text = clients::Bye::Banned.text();
+            let both = format!("{}\n{}\n", text.es, text.en);
+            return (StatusCode::FORBIDDEN, both).into_response();
+        }
+    }
+    next.run(req).await
 }
 
 async fn health() -> &'static str {

@@ -4,6 +4,7 @@ import { formatMHz } from '../format';
 import { setVisible, useApp } from '../store';
 import { MODE_LABELS } from '../tuning';
 import { Bookmarks } from './Bookmarks';
+import { Chat } from './Chat';
 import { ViewOptions } from './ViewOptions';
 import { SMeter } from './SMeter';
 import { LangSelect } from './LangSelect';
@@ -87,6 +88,7 @@ export function TopBar() {
       <Bookmarks />
 
       <SMeter />
+      <Chat />
 
       <button
         className={`chip menu-button status-${status}`}

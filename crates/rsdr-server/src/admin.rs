@@ -5,6 +5,7 @@
 
 use crate::AppState;
 use crate::auth::{SESSION_COOKIE, SESSION_TTL, UserError};
+use crate::clients::{Net, client_ip};
 use axum::extract::{ConnectInfo, FromRequestParts, Path, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header, request::Parts};
 use axum::response::{IntoResponse, Response};
@@ -30,6 +31,10 @@ pub fn routes() -> Router<Arc<AppState>> {
         .route("/api/v2/admin/password", post(change_password))
         .route("/api/v2/admin/backup", get(download_backup))
         .route("/api/v2/admin/restore", post(restore_backup))
+        .route("/api/v2/admin/clients", get(list_clients))
+        .route("/api/v2/admin/clients/{id}", delete(kick_client))
+        .route("/api/v2/admin/bans", post(add_ban).delete(remove_ban))
+        .route("/api/v2/admin/chat", post(announce).delete(clear_chat))
         .layer(axum::middleware::from_fn(with_lang))
 }
 
@@ -121,6 +126,100 @@ impl FromRequestParts<Arc<AppState>> for Admin {
             )),
         }
     }
+}
+
+// --- Visitantes ---
+
+fn visitors(app: &AppState) -> Json<Value> {
+    Json(json!({ "clients": app.clients.list(), "bans": app.clients.bans() }))
+}
+
+async fn list_clients(_: Admin, State(app): State<Arc<AppState>>) -> Json<Value> {
+    visitors(&app)
+}
+
+async fn kick_client(
+    admin: Admin,
+    State(app): State<Arc<AppState>>,
+    Path(id): Path<u64>,
+) -> Json<Value> {
+    if app.clients.kick(id) {
+        tracing::info!("{} cerró la conexión {id}", admin.user);
+        // La conexión tarda un instante en irse de la lista.
+        tokio::time::sleep(Duration::from_millis(200)).await;
+    }
+    visitors(&app)
+}
+
+#[derive(Deserialize)]
+struct NewBan {
+    net: String,
+    #[serde(default)]
+    note: String,
+    /// Sin valor, para siempre.
+    #[serde(default)]
+    hours: Option<u32>,
+}
+
+async fn add_ban(
+    admin: Admin,
+    State(app): State<Arc<AppState>>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    Json(b): Json<NewBan>,
+) -> Result<Json<Value>, ApiError> {
+    let Ok(net) = b.net.parse::<Net>() else {
+        let net = b.net.trim();
+        return Err(bad(text!(
+            "{net:?} no es una dirección válida. Ejemplos: 203.0.113.7 o 203.0.113.0/24",
+            "{net:?} is not a valid address. Examples: 203.0.113.7 or 203.0.113.0/24"
+        )));
+    };
+    let mine = client_ip(peer, &headers, app.live().config.access.trust_proxy);
+    if net.contains(mine) {
+        return Err(bad(text!(
+            "Esa es tu propia dirección ({mine}): te quedarías afuera. Si todos los visitantes aparecen con ella, hay un proxy adelante: activá «Hay un proxy inverso».",
+            "That is your own address ({mine}): you would lock yourself out. If every visitor shows up with it, there is a proxy in front: turn on “There is a reverse proxy”."
+        )));
+    }
+    app.clients.ban(net, &b.note, b.hours).map_err(internal)?;
+    tracing::info!("{} bloqueó {net}", admin.user);
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    Ok(visitors(&app))
+}
+
+#[derive(Deserialize)]
+struct OldBan {
+    net: String,
+}
+
+async fn remove_ban(
+    admin: Admin,
+    State(app): State<Arc<AppState>>,
+    Json(b): Json<OldBan>,
+) -> Result<Json<Value>, ApiError> {
+    app.clients.unban(&b.net).map_err(internal)?;
+    tracing::info!("{} desbloqueó {}", admin.user, b.net);
+    Ok(visitors(&app))
+}
+
+#[derive(Deserialize)]
+struct Announcement {
+    text: String,
+}
+
+/// Un aviso para todos los conectados. Llega aunque el chat esté apagado.
+async fn announce(
+    admin: Admin,
+    State(app): State<Arc<AppState>>,
+    Json(a): Json<Announcement>,
+) -> Json<Value> {
+    Json(json!({ "sent": app.clients.announce(&admin.user, &a.text) }))
+}
+
+async fn clear_chat(_: Admin, State(app): State<Arc<AppState>>) -> Json<Value> {
+    app.clients.clear_chat();
+    Json(json!({ "cleared": true }))
 }
 
 /// Conexión directa desde la misma máquina (no a través de un proxy inverso).

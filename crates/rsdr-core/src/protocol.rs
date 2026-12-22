@@ -70,6 +70,11 @@ pub enum ClientMessage {
     Ping {
         t: f64,
     },
+    /// Escribir en el chat. Con sesión iniciada, el nombre es el del usuario.
+    Chat {
+        name: String,
+        text: String,
+    },
 }
 
 fn whole() -> f32 {
@@ -86,6 +91,15 @@ pub enum ServerMessage {
         name: String,
         receivers: Vec<ReceiverInfo>,
         modes: Vec<ModeInfo>,
+        /// Últimos mensajes del chat; `None` si está apagado.
+        #[serde(default)]
+        chat: Option<Vec<ChatLine>>,
+    },
+    /// Mensaje nuevo en el chat.
+    Chat(ChatLine),
+    /// El servidor cierra la conexión y no hay que volver a conectarse solo.
+    Goodbye {
+        message: String,
     },
     /// Estado del receptor elegido; llega tras `hello` y tras cada cambio de perfil.
     ReceiverState {
@@ -174,6 +188,18 @@ pub enum ServerMessage {
         /// Hay con qué decodificar la voz digital (se configuró codecserver).
         voice: bool,
     },
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct ChatLine {
+    /// En milisegundos desde 1970 (UTC).
+    pub time: i64,
+    pub name: String,
+    pub text: String,
+    /// Lo escribió un usuario con sesión iniciada.
+    pub verified: bool,
+    /// Es un aviso de la administración.
+    pub notice: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]

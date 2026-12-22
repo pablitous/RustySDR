@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { connection } from './connection';
+import { useScan } from './scanner';
 import { useApp } from './store';
 
 /** Con el ahorro de datos, le dice al servidor qué parte de la cascada se ve y en cuántos puntos.
  *  `start` y `span` en fracciones de la banda. */
 export function useDataSaver(width: number, start: number, span: number) {
-  const on = useApp((s) => s.dataSaver);
+  // El escáner mira toda la banda: mientras anda hace falta la cascada completa.
+  const scanning = useScan((s) => s.on);
+  const on = useApp((s) => s.dataSaver) && !scanning;
   const open = useApp((s) => s.status === 'open');
   const [hidden, setHidden] = useState(document.hidden);
   /** Si el servidor está mandando la cascada reducida (en cada conexión empieza completa). */

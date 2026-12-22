@@ -8,6 +8,7 @@ import { loadBookmarks } from './bookmarks';
 import { currentLang, useLang } from './i18n';
 import { expandRow } from './reducedRow';
 import { liveImage } from './liveImage';
+import { recorder } from './recorder';
 import {
   AudioFlags,
   FRAME_HEADER_LEN,
@@ -20,6 +21,9 @@ import {
   type ModeName,
   type ServerMessage,
 } from './protocol';
+
+/** Mensajes del chat que se guardan en pantalla. */
+const MAX_CHAT = 200;
 
 type RowListener = (row: Uint8Array) => void;
 
@@ -65,7 +69,7 @@ class Connection {
       }
     };
     ws.onclose = () => {
-      const { image, calls, set } = useApp.getState();
+      const { image, calls, goodbye, set } = useApp.getState();
       // La imagen a medio recibir ya no va a terminar; si se guardó, está en la lista al reabrir.
       set({
         status: 'closed',
@@ -76,9 +80,16 @@ class Connection {
         voiceSlot: null,
         calls: calls.map((c) => (c.end === null ? { ...c, end: Date.now() } : c)),
       });
+      if (goodbye) return;
       const delay = Math.min(10_000, 500 * 2 ** this.retry++);
       setTimeout(() => this.connect(), delay);
     };
+  }
+
+  /** Vuelve a entrar después de que el servidor cerró la conexión. */
+  comeBack() {
+    useApp.getState().set({ goodbye: null });
+    this.connect();
   }
 
   send(msg: ClientMessage) {
@@ -199,7 +210,13 @@ class Connection {
     const app = useApp.getState();
     switch (msg.type) {
       case 'welcome':
-        app.set({ serverName: msg.name, version: msg.version, receivers: msg.receivers, modes: msg.modes });
+        app.set({
+          serverName: msg.name,
+          version: msg.version,
+          receivers: msg.receivers,
+          modes: msg.modes,
+          chat: msg.chat,
+        });
         document.title = `${msg.name} · RustySDR`;
         void this.loadBandplan();
         void loadBookmarks();
@@ -285,6 +302,15 @@ class Connection {
       case 'decoder_status':
         app.set({ decoder: { mode: msg.mode, problem: msg.problem, voice: msg.voice } });
         break;
+      case 'chat': {
+        const { type: _t, ...line } = msg;
+        if (app.chat) app.set({ chat: [...app.chat, line].slice(-MAX_CHAT) });
+        if (line.notice) app.set({ announcement: line.text });
+        break;
+      }
+      case 'goodbye':
+        app.set({ goodbye: msg.message });
+        break;
       case 'pong':
         break;
     }
@@ -298,6 +324,7 @@ class Connection {
       for (const fn of this.rowListeners) fn(row);
     } else if (data[0] === FrameKind.Audio) {
       const samples = data[1] === AudioFlags.Adpcm ? decodeAdpcm(payload) : decodePcm16(payload);
+      recorder.push(samples, this.audioRate);
       audioPlayer.push(samples);
     } else if (data[0] === FrameKind.SecondaryWaterfall) {
       for (const fn of this.audioRowListeners) fn(payload);

@@ -1,15 +1,18 @@
 //! Protocolo v2 (`/api/v2/ws`): JSON tipado para control y frames binarios con cabecera de 8 bytes.
 
 use crate::AppState;
+use crate::clients::Visitor;
 use crate::decode::ListenMode;
 use crate::dsp::DspOutput;
 use crate::listener::Listener;
-use axum::extract::State;
 use axum::extract::ws::{Message, Utf8Bytes, WebSocket, WebSocketUpgrade};
+use axum::extract::{ConnectInfo, State};
+use axum::http::HeaderMap;
 use axum::response::Response;
 use rsdr_core::protocol::*;
 use rsdr_core::{Lang, Text, VERSION, text as tr};
 use rsdr_dsp::adpcm::AdpcmEncoder;
+use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::sync::broadcast::error::RecvError;
@@ -19,9 +22,15 @@ const AUDIO_FFT: usize = 2048;
 /// dBFS que van de 0 a 255 en esa cascada; el contraste lo ajusta la página.
 const AUDIO_DB: (f32, f32) = (-130.0, -10.0);
 
-pub async fn handler(ws: WebSocketUpgrade, State(state): State<Arc<AppState>>) -> Response {
+pub async fn handler(
+    ws: WebSocketUpgrade,
+    State(state): State<Arc<AppState>>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+) -> Response {
+    let who = Visitor::new(&state, peer, &headers);
     ws.on_upgrade(move |socket| async move {
-        if let Err(e) = session(socket, state).await {
+        if let Err(e) = session(socket, state, who).await {
             tracing::debug!("cliente v2 desconectado: {e:#}");
         }
     })
@@ -30,6 +39,12 @@ pub async fn handler(ws: WebSocketUpgrade, State(state): State<Arc<AppState>>) -
 fn error(t: &Text, lang: Lang) -> Message {
     text(&ServerMessage::Error {
         message: t.get(lang).to_string(),
+    })
+}
+
+fn goodbye(why: crate::clients::Bye, lang: Lang) -> Message {
+    text(&ServerMessage::Goodbye {
+        message: why.text().get(lang).to_string(),
     })
 }
 
@@ -50,7 +65,8 @@ fn demod_state(l: &Listener) -> ServerMessage {
     }
 }
 
-async fn session(mut socket: WebSocket, app: Arc<AppState>) -> anyhow::Result<()> {
+async fn session(mut socket: WebSocket, app: Arc<AppState>, who: Visitor) -> anyhow::Result<()> {
+    let clients = app.clients.clone();
     // Configuración vigente al conectar; si se cambia desde la web, la sesión se cierra y el cliente se reconecta.
     let app = app.live();
     // 1. Esperar `hello`.
@@ -82,6 +98,16 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>) -> anyhow::Result<()
         _ => anyhow::bail!("conexión cerrada antes de hello"),
     };
 
+    let mut seat = match clients.enter(who.ip, who.user, &app.config.access) {
+        Ok(seat) => seat,
+        Err(why) => {
+            socket.send(goodbye(why, lang)).await?;
+            return Ok(());
+        }
+    };
+    let chat_on = app.config.access.chat;
+    let mut chat = clients.chat_events();
+
     let modes = crate::decode::mode_list();
     socket
         .send(text(&ServerMessage::Welcome {
@@ -91,6 +117,7 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>) -> anyhow::Result<()
             name: app.config.server.name.clone(),
             receivers: app.receivers.iter().map(|r| r.info()).collect(),
             modes,
+            chat: chat_on.then(|| clients.chat_history()),
         }))
         .await?;
 
@@ -111,6 +138,18 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>) -> anyhow::Result<()
 
     loop {
         tokio::select! {
+            why = seat.dismissed() => {
+                socket.send(goodbye(why, lang)).await?;
+                return Ok(());
+            }
+            line = chat.recv() => {
+                // Los avisos de la administración llegan aunque el chat esté apagado.
+                if let Ok(line) = line
+                    && (chat_on || line.notice)
+                {
+                    socket.send(text(&ServerMessage::Chat(line))).await?;
+                }
+            }
             changed = state.changed() => {
                 changed?;
                 let s = state.borrow_and_update().clone();
@@ -134,6 +173,7 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>) -> anyhow::Result<()
                     socket.send(text(&demod_state(&l))).await?;
                     socket.send(text(&l.decoder_status(lang))).await?;
                 }
+                l.report(&seat);
             }
             row = rows.recv() => {
                 let row = match row {
@@ -279,6 +319,7 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>) -> anyhow::Result<()
                                 if l.digital() != was {
                                     socket.send(text(&l.decoder_status(lang))).await?;
                                 }
+                                l.report(&seat);
                             }
                             Err(_) => {
                                 let msg = tr!("modo desconocido: {mode}", "unknown mode: {mode}");
@@ -293,6 +334,7 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>) -> anyhow::Result<()
                     Ok(ClientMessage::SetNoiseReduction { db }) => l.set_noise_reduction(db),
                     Ok(ClientMessage::Audio { enabled }) => {
                         l.set_audio(enabled);
+                        l.report(&seat);
                         if enabled {
                             audio_rate = 0; // fuerza reenviar el formato
                         }
@@ -308,6 +350,11 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>) -> anyhow::Result<()
                             // Vuelve a mandar los textos que dependen del idioma.
                             state.mark_changed();
                             socket.send(text(&l.decoder_status(lang))).await?;
+                        }
+                    }
+                    Ok(ClientMessage::Chat { name, text }) => {
+                        if chat_on && let Err(e) = seat.say(&name, &text) {
+                            socket.send(error(&e, lang)).await?;
                         }
                     }
                     Ok(ClientMessage::Hello { .. }) => {}

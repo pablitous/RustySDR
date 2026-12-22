@@ -3,14 +3,17 @@ import { api, ApiError, type Config, type ConfigResponse, type Me } from './api'
 import { GeneralSection } from './GeneralSection';
 import { ReceiversSection } from './ReceiversSection';
 import { UsersSection } from './UsersSection';
+import { VisitorsSection } from './VisitorsSection';
 import { BackupSection } from './BackupSection';
 import { Login } from './Login';
 import { LangSelect } from '../components/LangSelect';
 import { useT } from '../i18n';
 
-type Tab = 'general' | 'receivers' | 'users' | 'backup';
+type Tab = 'general' | 'receivers' | 'visitors' | 'users' | 'backup';
 
-const TABS: Tab[] = ['general', 'receivers', 'users', 'backup'];
+const TABS: Tab[] = ['general', 'receivers', 'visitors', 'users', 'backup'];
+/** Las que cambian `config.toml`: llevan la barra para guardar. */
+const CONFIG_TABS: Tab[] = ['general', 'receivers', 'visitors'];
 
 /** Pantalla de configuración (`/settings`): pide iniciar sesión y edita config.toml. */
 export function Settings() {
@@ -159,7 +162,7 @@ function Editor({ onSessionLost }: { onSessionLost: () => void }) {
       </nav>
 
       <div className="settings-content">
-        {loaded.env_overrides.length > 0 && (tab === 'general' || tab === 'receivers') && (
+        {loaded.env_overrides.length > 0 && CONFIG_TABS.includes(tab) && (
           <div className="banner info">{t.settings.envOverrides(loaded.env_overrides.join(', '))}</div>
         )}
         {tab === 'general' && <GeneralSection config={draft} update={update} wsjt={loaded?.wsjt} />}
@@ -172,6 +175,7 @@ function Editor({ onSessionLost }: { onSessionLost: () => void }) {
             onError={handle}
           />
         )}
+        {tab === 'visitors' && <VisitorsSection config={draft} update={update} onError={handle} />}
         {(tab === 'users' || tab === 'backup') && result && (
           <div className={`banner ${result.ok ? 'info' : ''}`}>{result.text}</div>
         )}
@@ -179,7 +183,7 @@ function Editor({ onSessionLost }: { onSessionLost: () => void }) {
         {tab === 'backup' && <BackupSection path={loaded.path} onError={handle} />}
       </div>
 
-      {(tab === 'general' || tab === 'receivers') && (
+      {CONFIG_TABS.includes(tab) && (
         <footer className="savebar">
           <span className="path" title={t.settings.configFile}>
             {loaded.path}

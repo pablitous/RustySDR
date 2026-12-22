@@ -1,0 +1,122 @@
+import { useEffect, useState } from 'react';
+import { recorder, useRecorder } from '../recorder';
+import { scanner, useScan, type ScanSource } from '../scanner';
+import { formatMHz } from '../format';
+import { useApp } from '../store';
+import { useT } from '../i18n';
+
+const clock = (s: number) =>
+  `${s >= 3600 ? `${Math.floor(s / 3600)}:` : ''}${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+
+/** Botones de grabar y de escanear. */
+export function ScanRecord() {
+  const t = useT();
+  const audioOn = useApp((s) => s.audioOn);
+  const { on, seconds } = useRecorder();
+
+  // Sin audio no llega nada que grabar: se cierra el archivo.
+  useEffect(() => {
+    if (!audioOn && on) recorder.stop();
+  }, [audioOn, on]);
+  // Cerrar la página perdería lo grabado.
+  useEffect(() => {
+    if (!on) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [on]);
+
+  return (
+    <div className="group scan-record">
+      <button
+        className={`chip rec ${on ? 'on' : ''}`}
+        disabled={!audioOn}
+        aria-pressed={on}
+        aria-label={t.record.label}
+        title={!audioOn ? t.record.needsAudio : on ? t.record.stop : t.record.start}
+        onClick={() => (on ? recorder.stop() : recorder.start())}
+      >
+        <span className="rec-dot" aria-hidden /> {on ? clock(seconds) : 'REC'}
+      </button>
+      <Scan />
+    </div>
+  );
+}
+
+function Scan() {
+  const t = useT();
+  const t_ = t.scan;
+  const [open, setOpen] = useState(false);
+  const { on, source, threshold, count, holding } = useScan();
+  const center = useApp((s) => s.rx?.center_hz ?? 0);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
+
+  return (
+    <div className="scan">
+      <button
+        className={`chip ${on ? 'active' : ''}`}
+        aria-expanded={open}
+        aria-label={t_.title}
+        title={t_.title}
+        onClick={() => setOpen(!open)}
+      >
+        SCAN
+      </button>
+      {open && (
+        <>
+          <div className="popover-backdrop" onClick={() => setOpen(false)} />
+          <div className="popover" role="dialog" aria-label={t_.title}>
+            <label>
+              {t_.what}
+              <select
+                value={source}
+                onChange={(e) => {
+                  const next = e.target.value as ScanSource;
+                  if (on) scanner.start(next);
+                  else useScan.setState({ source: next });
+                }}
+              >
+                <option value="marks">{t_.marks}</option>
+                <option value="mine">{t_.mine}</option>
+                <option value="channels">{t_.channels}</option>
+              </select>
+            </label>
+            <label>
+              {t_.threshold(threshold)}
+              <input
+                type="range"
+                min={6}
+                max={40}
+                value={threshold}
+                onChange={(e) => scanner.setThreshold(Number(e.target.value))}
+              />
+            </label>
+            {on && (
+              <p className="hint" role="status">
+                {count === 0
+                  ? t_.none
+                  : holding
+                    ? t_.holding(`${formatMHz(center + holding.offset)} MHz${holding.name ? ` · ${holding.name}` : ''}`)
+                    : t_.searching(count)}
+              </p>
+            )}
+            <div className="actions">
+              <button className="play" onClick={() => (on ? scanner.stop() : scanner.start(source))}>
+                <span>{on ? t_.stop : t_.start}</span>
+              </button>
+              <button className="chip" disabled={!holding} onClick={() => scanner.skip()} title={t_.skipHint}>
+                {t_.skip}
+              </button>
+            </div>
+            <p className="hint">{t_.hint}</p>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

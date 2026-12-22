@@ -177,6 +177,27 @@ html, body, #root { height: 100%; margin: 0; background: var(--bg); color: var(-
 /* --- Bookmarks propios --- */
 .bookmarks { position: relative; margin-left: -12px; }
 .chip.star { font-size: 16px; line-height: 1; color: #f472b6; }
+/* --- Chat, grabación y escáner --- */
+.chat, .scan { position: relative; }
+.unread { margin-left: 4px; padding: 0 5px; border-radius: 999px; background: var(--accent); color: #04121c; font-size: 11px; font-weight: 700; }
+.chat .chat-panel { left: auto; right: 0; max-height: none; overflow: visible; }
+.chat-panel ul { height: min(340px, calc(100dvh - 300px)); min-height: 80px; overflow: auto; }
+.chat-panel li { display: block; padding: 5px 2px; border: none; overflow-wrap: anywhere; line-height: 1.4; }
+.chat-panel li strong { color: var(--accent); }
+.chat-panel li.notice { background: rgba(56, 189, 248, 0.1); border-radius: 6px; padding: 5px 8px; }
+.chat-panel time { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.scan .popover { top: auto; bottom: calc(100% + 14px); left: auto; right: 0; }
+.controls .scan input[type='range'] { width: 100%; padding: 0; }
+.scan .value { min-width: 0; }
+.rec { display: inline-flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; }
+.rec-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--bad); }
+.rec.on { border-color: var(--bad); color: var(--bad); }
+.rec.on .rec-dot { animation: blink 1.2s steps(2, jump-none) infinite; }
+@keyframes blink { to { opacity: 0.2; } }
+.goodbye {
+  position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+  padding: 20px; text-align: center; font-size: 17px; background: rgba(11, 15, 20, 0.92);
+}
 .popover-backdrop { position: fixed; inset: 0; z-index: 29; }
 .popover {
   position: absolute; top: calc(100% + 8px); left: 0; z-index: 30; width: 340px; max-height: min(520px, calc(100dvh - 120px));
@@ -318,6 +339,10 @@ code { font-size: 12px; background: rgba(148, 163, 184, 0.12); padding: 1px 5px;
 .chip.danger:hover:not(:disabled) { border-color: var(--bad); color: var(--bad); }
 .user-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .user-list li { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+
+.visitor-list li { gap: 12px; }
+.visitor-list li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.visitor-list small { display: block; }
 
 .savebar {
   grid-column: 1 / -1; position: sticky; bottom: 0; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
@@ -484,6 +509,12 @@ select.chip { padding: 5px 8px; }
   .smeter { min-width: 0; flex: 1 1 100%; order: 5; }
   .bookmarks { position: static; margin: 0; }
   .star { min-width: 44px; min-height: 40px; }
+  .chat, .scan { position: static; }
+  .chat > .chip { min-height: 40px; }
+  .chat .wide-text { display: none; }
+  .chat .chat-panel { left: 0; right: 0; }
+  .controls { position: relative; }
+  .scan .popover { left: 0; right: 0; bottom: 100%; border-radius: 12px 12px 0 0; }
   .popover { left: 0; right: 0; top: 100%; width: auto; max-height: calc(100dvh - 110px); border-radius: 0 0 12px 12px; }
   .popover .chip, .popover .play { min-width: 44px; min-height: 42px; }
   .menu-button { display: flex; align-items: center; gap: 8px; margin-left: auto; min-height: 40px; padding: 6px 14px; font-size: 18px; }
@@ -518,12 +549,12 @@ select.chip { padding: 5px 8px; }
   .controls { gap: 8px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); }
   .controls .chip, .play { min-height: 44px; }
   .play { min-width: 52px; padding: 8px; }
-  .controls .play span { display: none; }
+  .controls > .play span { display: none; }
   .modes { flex: 1; min-width: 0; }
   .modes button { display: none; }
   .controls .modes select { flex: 1; min-width: 0; width: 100%; }
   .controls .tune-buttons { display: flex; order: -1; }
-  .play { order: -2; }
+  .controls > .play { order: -2; }
   .tune-buttons .chip, .more-button { min-width: 48px; }
   .more-button { display: grid; place-items: center; }
   .more-button svg { stroke: currentColor; stroke-width: 1.6; fill: var(--bg); }
@@ -543,6 +574,15 @@ select.chip { padding: 5px 8px; }
   .decoded .chip { min-height: 36px; display: inline-flex; align-items: center; }
 }
 
+/* Que la frecuencia, los botones y el menú entren en un renglón. */
+@media (max-width: 430px) {
+  .topbar { column-gap: 6px; }
+  .freq { gap: 4px; }
+  .freq small { display: none; }
+  .star, .chat > .chip { min-width: 40px; padding: 6px; }
+  .menu-button { padding: 6px 10px; }
+}
+
 /* --- Notebooks y tablets: la barra de arriba y la de controles, siempre en un renglón cada una ---
    Primero se achican los espacios, después se van los textos que repiten lo que dice el ícono (queda
    el cartel al pasar el mouse) y al final los botones de modos, que también están en la lista. */
@@ -560,7 +600,7 @@ select.chip { padding: 5px 8px; }
   .footer span { overflow: hidden; text-overflow: ellipsis; }
   .footer span:first-child { flex: none; }
 }
-@media (min-width: 861px) and (max-width: 1800px) {
+@media (min-width: 861px) and (max-width: 1880px) {
   .topbar { gap: 14px; }
   .bookmarks { margin-left: -4px; }
   .controls, .controls .more { column-gap: 12px; }
@@ -582,25 +622,30 @@ select.chip { padding: 5px 8px; }
 @media (min-width: 861px) and (max-width: 1500px) {
   .topbar .wide-text { display: none; }
 }
-@media (min-width: 861px) and (max-width: 1400px) {
+@media (min-width: 861px) and (max-width: 1470px) {
   .controls input[type='range'] { width: 64px; }
   .play { padding: 8px 14px; }
-  .play span { display: none; }
+  .controls > .play span { display: none; }
   .topbar .status > span { display: none; }
   .topbar .status { flex: none; }
 }
-@media (min-width: 861px) and (max-width: 1240px) {
+@media (min-width: 861px) and (max-width: 1340px) {
   .controls .modes button { display: none; }
   .controls .modes select { width: 150px; }
   .brand > span:last-child { display: none; }
 }
-@media (min-width: 861px) and (max-width: 1040px) {
+@media (min-width: 861px) and (max-width: 1100px) {
   .topbar { gap: 8px; }
   .topbar .freq { font-size: 22px; }
   .smeter-text { display: none; }
   .topbar .smeter { flex-basis: 90px; }
   .controls .modes select { width: 120px; }
   .controls .slider .value { display: none; }
+}
+
+@media (min-width: 861px) and (max-width: 960px) {
+  .controls input[type='range'] { width: 44px; }
+  .controls .modes select { width: 100px; }
 }
 
 /* Celular acostado: el alto es lo que falta. */

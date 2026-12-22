@@ -92,7 +92,19 @@ export type ClientMessage =
   | { type: 'audio'; enabled: boolean }
   | { type: 'voice_slot'; slot: number | null }
   | { type: 'waterfall'; width: number | null; lo?: number; span?: number }
-  | { type: 'ping'; t: number };
+  | { type: 'ping'; t: number }
+  | { type: 'chat'; name: string; text: string };
+
+export interface ChatLine {
+  /** ms desde 1970. */
+  time: number;
+  name: string;
+  text: string;
+  /** Lo escribió un usuario con sesión iniciada. */
+  verified: boolean;
+  /** Es un aviso de la administración. */
+  notice: boolean;
+}
 
 export interface ProfileInfo {
   name: string;
@@ -321,7 +333,11 @@ export type ServerMessage =
       name: string;
       receivers: ReceiverInfo[];
       modes: ModeInfo[];
+      /** Últimos mensajes del chat; `null` si está apagado. */
+      chat: ChatLine[] | null;
     }
+  | ({ type: 'chat' } & ChatLine)
+  | { type: 'goodbye'; message: string }
   | ({ type: 'receiver_state' } & ReceiverState)
   | ({ type: 'demod_state' } & DemodState)
   | { type: 'audio_format'; codec: 'adpcm' | 'pcm16'; sample_rate: number }

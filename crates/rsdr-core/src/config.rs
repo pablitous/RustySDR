@@ -17,6 +17,36 @@ pub struct Config {
     pub receivers: Vec<ReceiverConfig>,
     /// Decodificadores de modos digitales y mapa.
     pub decoders: DecodersConfig,
+    /// Visitantes y chat.
+    pub access: AccessConfig,
+}
+
+/// Límites para los visitantes. En los números, 0 = sin límite; no alcanzan a quien inició sesión.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct AccessConfig {
+    /// Visitantes conectados a la vez, en total y desde una misma dirección.
+    pub max_clients: u32,
+    pub max_per_ip: u32,
+    /// Minutos que dura cada visita.
+    pub session_minutes: u32,
+    /// Chat entre los conectados.
+    pub chat: bool,
+    /// Hay un proxy inverso adelante: la dirección del visitante es la que informa el proxy
+    /// (`X-Forwarded-For`). Sin proxy tiene que quedar apagado, porque cualquiera podría inventarla.
+    pub trust_proxy: bool,
+}
+
+impl Default for AccessConfig {
+    fn default() -> Self {
+        Self {
+            max_clients: 0,
+            max_per_ip: 0,
+            session_minutes: 0,
+            chat: true,
+            trust_proxy: false,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]

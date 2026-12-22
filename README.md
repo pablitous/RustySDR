@@ -209,6 +209,29 @@ El botón **📊 Estado** muestra u oculta, abajo a la izquierda, las estadísti
 espera, muestras reproducidas, tráfico de audio y total de este navegador, CPU del equipo (con temperatura en Linux) y
 oyentes conectados.
 
+## Grabar y escanear
+
+**REC** graba lo que estás escuchando y, al parar, descarga un archivo WAV con la hora UTC, la frecuencia y el modo en el nombre.
+La grabación se arma en tu navegador: no ocupa lugar en el servidor, y el volumen no la afecta.
+
+**SCAN** busca señales en la banda visible y se queda en la primera que encuentra; 3 segundos después de que se corta, sigue. Puede
+recorrer todos los bookmarks, solo los tuyos, o todos los canales según el paso de sintonía. **Saltear** ignora una señal por dos
+minutos. Como mira la cascada, revisa todas las frecuencias a la vez, sin sintonizarlas de a una.
+
+## Visitantes y chat
+
+**💬 Chat** es para los que están conectados. Los usuarios con sesión iniciada aparecen con ✓, y nadie más puede llevar esa marca. Los
+mensajes no se guardan en el disco.
+
+En **Configuración → Visitantes y chat** se ve quién está conectado, desde qué dirección y qué escucha. Desde ahí se puede:
+
+- **desconectar** a alguien o **bloquear** su dirección IP, o una red entera, por un tiempo o para siempre (`bans.json`);
+- poner **límites**: visitantes a la vez, conexiones por dirección y minutos por visita (no alcanzan a quien inició sesión);
+- mandar un **aviso** a todos y apagar o borrar el chat.
+
+Si RustySDR está detrás de un proxy inverso (nginx, Caddy, Cloudflare…), activá **Hay un proxy inverso**: si no, todos los visitantes
+aparecen con la dirección del proxy. No se puede bloquear la dirección propia, y desde la misma máquina siempre se puede entrar.
+
 ## Segundo plano
 
 RustySDR puede seguir decodificando cuando no hay nadie conectado: junta barcos, aviones, FT8, WSPR, APRS y demás, y al entrar

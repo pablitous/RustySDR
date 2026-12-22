@@ -4,24 +4,33 @@
 //! y frames binarios cuyo primer byte es el tipo: 0x01 = FFT en `f32`, 0x02 = audio PCM de 16 bits
 //! a 12 kHz y 0x04 = audio "HD" a 48 kHz (WFM). Todo sin comprimir (`*_compression: none`).
 
+use crate::clients::Visitor;
 use crate::decode::ListenMode;
 use crate::dsp::DspOutput;
 use crate::listener::Listener;
 use crate::{AppState, ReceiverHandle};
 use axum::Json;
-use axum::extract::State;
 use axum::extract::ws::{Message, Utf8Bytes, WebSocket, WebSocketUpgrade};
+use axum::extract::{ConnectInfo, State};
+use axum::http::HeaderMap;
 use axum::response::Response;
 use rsdr_core::VERSION;
 use rsdr_dsp::Mode;
 use serde_json::{Value, json};
+use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::broadcast::error::RecvError;
 
-pub async fn handler(ws: WebSocketUpgrade, State(state): State<Arc<AppState>>) -> Response {
+pub async fn handler(
+    ws: WebSocketUpgrade,
+    State(state): State<Arc<AppState>>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+) -> Response {
+    let who = Visitor::new(&state, peer, &headers);
     ws.on_upgrade(move |socket| async move {
-        if let Err(e) = session(socket, state).await {
+        if let Err(e) = session(socket, state, who).await {
             tracing::debug!("cliente OpenWebRX desconectado: {e:#}");
         }
     })
@@ -86,7 +95,8 @@ fn config_message(rx: &ReceiverHandle) -> Message {
     )
 }
 
-async fn session(mut socket: WebSocket, app: Arc<AppState>) -> anyhow::Result<()> {
+async fn session(mut socket: WebSocket, app: Arc<AppState>, who: Visitor) -> anyhow::Result<()> {
+    let clients = app.clients.clone();
     // Configuración vigente al conectar; si se cambia desde la web, la sesión se cierra y el cliente se reconecta.
     let app = app.live();
     let first = tokio::time::timeout(Duration::from_secs(10), socket.recv()).await?;
@@ -100,6 +110,9 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>) -> anyhow::Result<()
         // type=map y otros llegan en fases posteriores.
         anyhow::bail!("tipo de conexión no soportado todavía: {rest}");
     }
+    let mut seat = clients
+        .enter(who.ip, who.user, &app.config.access)
+        .map_err(|why| anyhow::anyhow!("{}", why.text()))?;
     socket
         .send(Message::Text(Utf8Bytes::from(format!(
             "CLIENT DE SERVER server=RustySDR version={VERSION}"
@@ -149,10 +162,15 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>) -> anyhow::Result<()
 
     loop {
         tokio::select! {
+            why = seat.dismissed() => {
+                tracing::debug!("cliente OpenWebRX: {}", why.text());
+                return Ok(());
+            }
             changed = state.changed() => {
                 changed?;
                 let profile = state.borrow_and_update().profile;
                 l.on_receiver_state(profile);
+                l.report(&seat);
                 socket.send(config_message(&l.rx)).await?;
             }
             out = dsp_out.recv() => {
@@ -214,6 +232,7 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>) -> anyhow::Result<()
                         let high = p["high_cut"].as_f64().map(|x| x as i32);
                         if p.is_object() && (p.get("mod").is_some() || p.get("offset_freq").is_some() || low.is_some() || high.is_some()) {
                             l.tune(offset, mode, low, high);
+                            l.report(&seat);
                         }
                         if let Some(sq) = p["squelch_level"].as_f64() {
                             // OpenWebRX usa -150 para "squelch abierto".
@@ -221,6 +240,7 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>) -> anyhow::Result<()
                         }
                         if v["action"] == "start" {
                             l.set_audio(true);
+                            l.report(&seat);
                         }
                     }
                     // connectionproperties (tasas de audio), chat, etc.: el audio va siempre a 12/48 kHz.

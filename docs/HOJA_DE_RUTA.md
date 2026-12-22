@@ -10,7 +10,7 @@ Una parte del manual se leyó resumida: conviene confirmar los detalles antes de
 1. [x] **Decodificación en segundo plano, con horarios por banda.** El servidor junta barcos, aviones, FT8, WSPR, etc.
    aunque no haya nadie conectado.
 2. [ ] **Reportes a PSKReporter y WSPRnet**, apagados por defecto. Después, APRS-IS y MQTT.
-3. [ ] **Grabación de audio y escáner de bookmarks.**
+3. [x] **Grabación de audio y escáner de bookmarks.**
 4. [ ] **Driver SoapySDR** (ver abajo). Pasa al primer lugar si aparece un equipo para probarlo.
 5. [ ] **HFDL y DSC**, que sirven con un RTL-SDR Blog V4.
 
@@ -27,9 +27,11 @@ Una parte del manual se leyó resumida: conviene confirmar los detalles antes de
 
 ## Funciones que faltan
 
-- [ ] Temas de color y chat
+- [x] Chat
+- [ ] Temas de color
 - [ ] Mapa: emisoras de onda corta según horario (EiBi), repetidoras (RepeaterBook) y otros receptores web
-- [ ] Administración: ver y bloquear IP, límites por visitante, plugins, control de equipos con Hamlib
+- [x] Administración: ver y bloquear IP, límites por visitante
+- [ ] Plugins y control de equipos con Hamlib
 
 ## Otros SDR
 

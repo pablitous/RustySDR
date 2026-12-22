@@ -75,10 +75,35 @@ export interface DecodersCfg {
   map_hours: number;
 }
 
+/** Límites para los visitantes; en los números, 0 = sin límite. */
+export interface AccessCfg {
+  max_clients: number;
+  max_per_ip: number;
+  session_minutes: number;
+  chat: boolean;
+  trust_proxy: boolean;
+}
+
 export interface Config {
   server: ServerCfg;
   receiver: ReceiverCfg[];
   decoders: DecodersCfg;
+  access: AccessCfg;
+}
+
+export interface Visitors {
+  clients: {
+    id: number;
+    ip: string;
+    since: number;
+    user: string | null;
+    name: string | null;
+    receiver: string;
+    freq: number;
+    mode: string;
+    audio: boolean;
+  }[];
+  bans: { net: string; note: string; since: number; until: number | null }[];
 }
 
 export interface ConfigResponse {
@@ -147,6 +172,13 @@ export const api = {
   users: () => call<UserInfo[]>('GET', '/api/v2/admin/users'),
   addUser: (user: string, password: string) => call<UserInfo[]>('POST', '/api/v2/admin/users', { user, password }),
   removeUser: (user: string) => call<UserInfo[]>('DELETE', `/api/v2/admin/users/${encodeURIComponent(user)}`),
+  visitors: () => call<Visitors>('GET', '/api/v2/admin/clients'),
+  kick: (id: number) => call<Visitors>('DELETE', `/api/v2/admin/clients/${id}`),
+  ban: (net: string, note: string, hours: number | null) =>
+    call<Visitors>('POST', '/api/v2/admin/bans', { net, note, hours }),
+  unban: (net: string) => call<Visitors>('DELETE', '/api/v2/admin/bans', { net }),
+  announce: (text: string) => call<unknown>('POST', '/api/v2/admin/chat', { text }),
+  clearChat: () => call<unknown>('DELETE', '/api/v2/admin/chat'),
   restore: (backup: unknown) =>
     call<{ restored: boolean; restart_required: boolean }>('POST', '/api/v2/admin/restore', backup),
   changePassword: (current: string, next: string) =>

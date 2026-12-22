@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { tuningStep } from './tuning';
-import type { Bandplan, Bookmark, CallInfo, CallModeName, Decoded, DigitalMode, ImageInfo, ModeInfo, ModeName, RdsInfo, ReceiverInfo, ReceiverState } from './protocol';
+import type { Bandplan, Bookmark, CallInfo, ChatLine, CallModeName, Decoded, DigitalMode, ImageInfo, ModeInfo, ModeName, RdsInfo, ReceiverInfo, ReceiverState } from './protocol';
 
 /** Letras que se guardan de cada modo de texto. */
 export const MAX_TEXT = 20_000;
@@ -76,6 +76,12 @@ export interface AppStore {
   /** Paso de sintonía elegido a mano (Hz); `null` = el del perfil o del modo. */
   stepOverride: number | null;
   error: string | null;
+  /** Mensajes del chat; `null` si está apagado. */
+  chat: ChatLine[] | null;
+  /** Último aviso de la administración, hasta que se cierra. */
+  announcement: string | null;
+  /** Por qué el servidor cerró la conexión: no se vuelve a conectar solo. */
+  goodbye: string | null;
   set: (patch: Partial<AppStore>) => void;
 }
 
@@ -124,6 +130,9 @@ export const useApp = create<AppStore>((set) => ({
   panelOpen: localStorage.getItem('rustysdr.panel') !== 'closed',
   stepOverride: Number(localStorage.getItem('rustysdr.step')) || null,
   error: null,
+  chat: null,
+  announcement: null,
+  goodbye: null,
   set: (patch) => set(patch),
 }));
 

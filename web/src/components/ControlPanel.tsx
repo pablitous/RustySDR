@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { connection } from '../connection';
 import { audioPlayer } from '../audio';
 import { autoStep, useApp } from '../store';
+import { ScanRecord } from './ScanRecord';
 import { TuneButtons } from './TuneButtons';
 import { MODE_LABELS, STEPS, isDigital, scaleFilter } from '../tuning';
 import { formatShort } from '../format';
@@ -228,6 +229,8 @@ export function ControlPanel() {
             }}
           />
         </div>
+
+        <ScanRecord />
       </div>
     </section>
   );

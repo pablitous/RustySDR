@@ -10,6 +10,7 @@ import { ControlPanel } from './components/ControlPanel';
 import { tuneSteps } from './steps';
 import { isDigital } from './tuning';
 import { DecodedPanel } from './components/DecodedPanel';
+import { scanner, useScan } from './scanner';
 import { audioPlayer } from './audio';
 import { useT } from './i18n';
 
@@ -18,6 +19,8 @@ export function App() {
   const notice = useApp((s) => s.rx?.notice);
   const version = useApp((s) => s.version);
   const set = useApp((s) => s.set);
+  const announcement = useApp((s) => s.announcement);
+  const goodbye = useApp((s) => s.goodbye);
   const digital = useApp((s) => isDigital(s.mode));
   const t = useT();
 
@@ -28,6 +31,7 @@ export function App() {
     const onKey = (ev: KeyboardEvent) => {
       if (ev.target instanceof HTMLInputElement || ev.target instanceof HTMLSelectElement) return;
       const s = useApp.getState();
+      if (ev.key === 'Escape' && useScan.getState().on) return scanner.stop();
       if (ev.key === 'm' || ev.key === 'M') {
         s.set({ muted: !s.muted });
         audioPlayer.setVolume(s.muted ? s.volume : 0);
@@ -46,6 +50,22 @@ export function App() {
     <div className="app">
       <TopBar />
       {notice && <div className="banner info">{notice}</div>}
+      {announcement && (
+        <div className="banner info" role="status">
+          📢 {announcement}
+          <button className="banner-close" onClick={() => set({ announcement: null })} aria-label={t.common.close}>
+            ×
+          </button>
+        </div>
+      )}
+      {goodbye && (
+        <div className="goodbye" role="alertdialog" aria-label={goodbye}>
+          <p>{goodbye}</p>
+          <button className="play" autoFocus onClick={() => connection.comeBack()}>
+            <span>{t.app.comeBack}</span>
+          </button>
+        </div>
+      )}
       {error && (
         <div className="banner" role="alert">
           {error}
