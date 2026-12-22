@@ -73,6 +73,8 @@ pub enum ClientMessage {
         #[serde(default = "whole")]
         span: f32,
     },
+    /// Hay alguien usando la página: la visita no está inactiva.
+    Active,
     Ping {
         t: f64,
     },
@@ -108,6 +110,10 @@ pub enum ServerMessage {
     },
     /// Mensaje nuevo en el chat.
     Chat(ChatLine),
+    /// En `seconds` se cierra la visita por inactividad, si no llega un `active`.
+    Idle {
+        seconds: u32,
+    },
     /// El servidor cierra la conexión y no hay que volver a conectarse solo.
     Goodbye {
         message: String,

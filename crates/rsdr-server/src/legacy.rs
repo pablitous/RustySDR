@@ -4,7 +4,7 @@
 //! y frames binarios cuyo primer byte es el tipo: 0x01 = FFT en `f32`, 0x02 = audio PCM de 16 bits
 //! a 12 kHz y 0x04 = audio "HD" a 48 kHz (WFM). Todo sin comprimir (`*_compression: none`).
 
-use crate::clients::Visitor;
+use crate::clients::{Notice, Visitor};
 use crate::decode::ListenMode;
 use crate::dsp::DspOutput;
 use crate::listener::Listener;
@@ -65,7 +65,7 @@ pub async fn status_json(State(app): State<Arc<AppState>>) -> Json<Value> {
         .collect();
     Json(json!({
         "receiver": receiver,
-        "max_clients": 0,
+        "max_clients": app.config.access.max_clients,
         "version": format!("rsdr-{VERSION}"),
         "sdrs": sdrs,
     }))
@@ -176,7 +176,9 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>, who: Visitor) -> any
 
     loop {
         tokio::select! {
-            why = seat.dismissed() => {
+            notice = seat.notice() => {
+                // Su protocolo no tiene cómo avisar antes.
+                let Notice::Bye(why) = notice else { continue };
                 tracing::debug!("cliente OpenWebRX: {}", why.text());
                 return Ok(());
             }
@@ -226,6 +228,8 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>, who: Visitor) -> any
                 let Some(msg) = msg else { return Ok(()) };
                 let Message::Text(t) = msg? else { continue };
                 let Ok(v) = serde_json::from_str::<Value>(&t) else { continue };
+                // No avisa que hay alguien: vale cualquier cosa que haga.
+                seat.active();
                 match v["type"].as_str() {
                     Some("selectprofile") => {
                         let Some(id) = v["params"]["profile"].as_str() else { continue };

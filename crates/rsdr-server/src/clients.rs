@@ -95,6 +95,16 @@ pub enum Bye {
     Full,
     TooMany,
     TimeUp,
+    Idle,
+}
+
+/// Lo que le pasa a una conexión.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Notice {
+    /// Hay que cerrarla.
+    Bye(Bye),
+    /// Se va a cerrar por inactividad en estos segundos.
+    Idle(u32),
 }
 
 impl Bye {
@@ -119,6 +129,10 @@ impl Bye {
             Bye::TimeUp => text!(
                 "Se terminó el tiempo de esta sesión.",
                 "The time for this session is over."
+            ),
+            Bye::Idle => text!(
+                "La sesión se cerró por inactividad.",
+                "The session was closed due to inactivity."
             ),
         }
     }
@@ -167,6 +181,21 @@ pub struct Seat {
     pub user: Option<String>,
     bye: watch::Receiver<Option<Bye>>,
     deadline: Option<tokio::time::Instant>,
+    idle: Option<Idle>,
+}
+
+/// Cuánto hace que no toca nada.
+struct Idle {
+    limit: Duration,
+    since: tokio::time::Instant,
+    warned: bool,
+}
+
+impl Idle {
+    /// Con cuánto se avisa antes de cerrar.
+    fn margin(&self) -> Duration {
+        Duration::from_secs(60).min(self.limit / 2)
+    }
 }
 
 impl Clients {
@@ -244,6 +273,11 @@ impl Clients {
             bye,
             deadline: (minutes > 0 && user.is_none())
                 .then(|| tokio::time::Instant::now() + Duration::from_secs(minutes * 60)),
+            idle: (limits.idle_minutes > 0 && user.is_none() && !ip.is_loopback()).then(|| Idle {
+                limit: Duration::from_secs(u64::from(limits.idle_minutes) * 60),
+                since: tokio::time::Instant::now(),
+                warned: false,
+            }),
             user,
         })
     }
@@ -399,8 +433,26 @@ impl Seat {
         }
     }
 
-    /// Espera hasta que haya que cerrar la conexión.
-    pub async fn dismissed(&mut self) -> Bye {
+    /// Tocó algo: vuelve a contar desde cero.
+    pub fn active(&mut self) {
+        if let Some(i) = &mut self.idle {
+            i.since = tokio::time::Instant::now();
+            i.warned = false;
+        }
+    }
+
+    /// Espera hasta que haya que cerrar la conexión, o avisar que se va a cerrar por inactividad.
+    pub async fn notice(&mut self) -> Notice {
+        let idle = self.idle.as_ref().map(|i| {
+            let end = i.since + i.limit;
+            if i.warned { end } else { end - i.margin() }
+        });
+        let idle = async {
+            match idle {
+                Some(at) => tokio::time::sleep_until(at).await,
+                None => std::future::pending().await,
+            }
+        };
         let deadline = self.deadline;
         let time_up = async {
             match deadline {
@@ -409,9 +461,16 @@ impl Seat {
             }
         };
         tokio::select! {
-            _ = time_up => Bye::TimeUp,
+            _ = time_up => Notice::Bye(Bye::TimeUp),
             b = self.bye.wait_for(|b| b.is_some()) => {
-                b.ok().and_then(|b| *b).unwrap_or(Bye::Kicked)
+                Notice::Bye(b.ok().and_then(|b| *b).unwrap_or(Bye::Kicked))
+            }
+            _ = idle => match &mut self.idle {
+                Some(i) if !i.warned => {
+                    i.warned = true;
+                    Notice::Idle(i.margin().as_secs() as u32)
+                }
+                _ => Notice::Bye(Bye::Idle),
             }
         }
     }
@@ -542,11 +601,11 @@ mod tests {
         let free = AccessConfig::default();
         let mut a = c.enter(ip("10.0.0.1"), None, &free).ok().unwrap();
         assert!(c.kick(a.id) && !c.kick(999));
-        assert_eq!(a.dismissed().await, Bye::Kicked);
+        assert_eq!(a.notice().await, Notice::Bye(Bye::Kicked));
 
         let mut b = c.enter(ip("10.0.0.2"), None, &free).ok().unwrap();
         c.ban("10.0.0.0/24".parse().unwrap(), "", None).unwrap();
-        assert_eq!(b.dismissed().await, Bye::Banned);
+        assert_eq!(b.notice().await, Notice::Bye(Bye::Banned));
         assert_eq!(
             c.enter(ip("10.0.0.9"), None, &free).err(),
             Some(Bye::Banned)
@@ -564,7 +623,41 @@ mod tests {
             ..Default::default()
         };
         let mut t = c.enter(ip("10.9.0.1"), None, &short).ok().unwrap();
-        assert_eq!(t.dismissed().await, Bye::TimeUp);
+        assert_eq!(t.notice().await, Notice::Bye(Bye::TimeUp));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn idle_visits_are_closed_after_a_warning() {
+        let c = clients();
+        let limits = AccessConfig {
+            idle_minutes: 15,
+            ..Default::default()
+        };
+        let start = tokio::time::Instant::now();
+        let mut a = c.enter(ip("10.0.0.1"), None, &limits).ok().unwrap();
+        assert_eq!(a.notice().await, Notice::Idle(60));
+        assert_eq!(start.elapsed().as_secs(), 14 * 60);
+        // Contestó: empieza de nuevo.
+        a.active();
+        assert_eq!(a.notice().await, Notice::Idle(60));
+        assert_eq!(start.elapsed().as_secs(), 28 * 60);
+        assert_eq!(a.notice().await, Notice::Bye(Bye::Idle));
+        assert_eq!(start.elapsed().as_secs(), 29 * 60);
+
+        // No alcanza a quien inició sesión, a la misma computadora, ni si está apagado.
+        let off = AccessConfig {
+            idle_minutes: 0,
+            ..Default::default()
+        };
+        for (from, user, limits) in [
+            ("10.0.0.1", Some("yo".to_string()), &limits),
+            ("127.0.0.1", None, &limits),
+            ("10.0.0.1", None, &off),
+        ] {
+            let mut s = c.enter(ip(from), user, limits).ok().unwrap();
+            let day = Duration::from_secs(86_400);
+            assert!(tokio::time::timeout(day, s.notice()).await.is_err());
+        }
     }
 
     #[test]

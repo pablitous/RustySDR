@@ -111,6 +111,7 @@ export type ClientMessage =
   | { type: 'audio'; enabled: boolean }
   | { type: 'voice_slot'; slot: number | null }
   | { type: 'waterfall'; width: number | null; lo?: number; span?: number }
+  | { type: 'active' }
   | { type: 'ping'; t: number }
   | { type: 'chat'; name: string; text: string };
 
@@ -384,6 +385,7 @@ export type ServerMessage =
   | ({ type: 'demod_state' } & DemodState)
   | { type: 'audio_format'; codec: 'adpcm' | 'pcm16'; sample_rate: number }
   | { type: 'smeter'; db: number }
+  | { type: 'idle'; seconds: number }
   | { type: 'squelch'; db: number }
   | { type: 'noise_reduction'; db: number }
   | { type: 'pong'; t: number }

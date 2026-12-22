@@ -28,8 +28,9 @@ map_hours = 24                  # horas que queda cada estación en el mapa (spo
 
 # Visitantes. En los números, 0 = sin límite; no alcanzan a quien inició sesión.
 [access]
-max_clients = 0           # visitantes a la vez
+max_clients = 20          # visitantes a la vez
 max_per_ip = 0            # conexiones desde una misma dirección
+idle_minutes = 15         # minutos sin tocar nada hasta que se cierra la visita (avisa un minuto antes)
 session_minutes = 0       # minutos que dura cada visita
 chat = true               # chat entre los conectados
 trust_proxy = false       # true solo si hay un proxy inverso adelante (toma la dirección de X-Forwarded-For)

@@ -145,6 +145,8 @@ pub struct AccessConfig {
     /// Visitantes conectados a la vez, en total y desde una misma dirección.
     pub max_clients: u32,
     pub max_per_ip: u32,
+    /// Minutos sin tocar nada hasta que se cierra la visita. Desde la misma computadora no se aplica.
+    pub idle_minutes: u32,
     /// Minutos que dura cada visita.
     pub session_minutes: u32,
     /// Chat entre los conectados.
@@ -157,8 +159,9 @@ pub struct AccessConfig {
 impl Default for AccessConfig {
     fn default() -> Self {
         Self {
-            max_clients: 0,
+            max_clients: 20,
             max_per_ip: 0,
+            idle_minutes: 15,
             session_minutes: 0,
             chat: true,
             trust_proxy: false,

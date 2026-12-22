@@ -94,6 +94,8 @@ export interface AppStore {
   announcement: string | null;
   /** Por qué el servidor cerró la conexión: no se vuelve a conectar solo. */
   goodbye: string | null;
+  /** Cuándo se cierra la visita por inactividad, si nadie toca nada (ms). */
+  idleEnds: number | null;
   set: (patch: Partial<AppStore>) => void;
 }
 
@@ -151,6 +153,7 @@ export const useApp = create<AppStore>((set) => ({
   station: null,
   announcement: null,
   goodbye: null,
+  idleEnds: null,
   set: (patch) => set(patch),
 }));
 

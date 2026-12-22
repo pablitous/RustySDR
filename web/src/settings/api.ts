@@ -102,6 +102,8 @@ export interface DecodersCfg {
 /** Límites para los visitantes; en los números, 0 = sin límite. */
 export interface AccessCfg {
   max_clients: number;
+  /** Minutos sin tocar nada. */
+  idle_minutes: number;
   max_per_ip: number;
   session_minutes: number;
   chat: boolean;

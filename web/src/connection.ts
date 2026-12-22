@@ -77,6 +77,7 @@ class Connection {
       // La imagen a medio recibir ya no va a terminar; si se guardó, está en la lista al reabrir.
       set({
         status: 'closed',
+        idleEnds: null,
         smeterDb: null,
         rds: null,
         image: image?.done ? image : null,
@@ -349,8 +350,11 @@ class Connection {
         if (line.notice) app.set({ announcement: line.text });
         break;
       }
+      case 'idle':
+        app.set({ idleEnds: Date.now() + msg.seconds * 1000 });
+        break;
       case 'goodbye':
-        app.set({ goodbye: msg.message });
+        app.set({ goodbye: msg.message, idleEnds: null });
         break;
       case 'pong':
         break;

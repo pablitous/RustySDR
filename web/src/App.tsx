@@ -11,6 +11,7 @@ import { tuneSteps } from './steps';
 import { isDigital } from './tuning';
 import { DecodedPanel } from './components/DecodedPanel';
 import { loadPlugins } from './plugins';
+import { watchActivity } from './activity';
 import { listenForLinks } from './link';
 import { listenForTuning } from './tuneLink';
 import { scanner, useScan } from './scanner';
@@ -20,6 +21,7 @@ import { saveView } from './zoom';
 import { useT } from './i18n';
 import { Icon } from './components/Icon';
 import { StationLabel } from './components/StationLabel';
+import { IdlePrompt } from './components/IdlePrompt';
 import { LinkPrompt } from './components/LinkPrompt';
 
 export function App() {
@@ -47,6 +49,7 @@ export function App() {
     window.addEventListener('keydown', reloadOnKey);
     return () => window.removeEventListener('keydown', reloadOnKey);
   }, []);
+  useEffect(() => watchActivity(), []);
   useEffect(() => listenForTuning(), []);
   useEffect(() => listenForLinks(), []);
   useEffect(() => void loadPlugins(), []);
@@ -92,6 +95,7 @@ export function App() {
         </div>
       )}
       <LinkPrompt />
+      <IdlePrompt />
       {error && (
         <div className="banner" role="alert">
           {error}

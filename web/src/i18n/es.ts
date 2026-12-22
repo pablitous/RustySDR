@@ -34,6 +34,11 @@ export const es = {
     stationTitle: 'Ver en el mapa',
     settingsTitle: 'Configuración en otra pestaña (el receptor sigue sonando). Pide usuario y contraseña.',
   },
+  idle: {
+    title: '¿Seguís ahí?',
+    text: (s: number) => `La sesión se cierra en ${n(s, 'segundo', 'segundos')} por inactividad.`,
+    stay: 'Sigo acá',
+  },
   link: {
     share: 'Compartir lo que estoy viendo',
     full: 'Todo como lo veo',
@@ -662,6 +667,8 @@ export const es = {
     limits: 'Límites',
     limitsHint: 'No alcanzan a quien inició sesión.',
     max_clients: 'Visitantes a la vez',
+    idle_minutes: 'Minutos de inactividad',
+    idleHint: 'Sin tocar nada, aunque esté escuchando. Avisa un minuto antes.',
     max_per_ip: 'Conexiones por dirección',
     session_minutes: 'Minutos por visita',
     noLimit: '0 = sin límite',

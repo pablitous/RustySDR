@@ -35,8 +35,8 @@ export function VisitorsSection({
   }, [load]);
 
   const when = (ms: number) => new Date(ms).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' });
-  const limit = (key: 'max_clients' | 'max_per_ip' | 'session_minutes', max: number) => (
-    <Field label={v_[key]} hint={v_.noLimit}>
+  const limit = (key: 'max_clients' | 'idle_minutes' | 'max_per_ip' | 'session_minutes', max: number, hint = '') => (
+    <Field label={v_[key]} hint={`${hint} ${v_.noLimit}`.trim()}>
       <NumberInput
         value={a[key]}
         min={0}
@@ -143,6 +143,7 @@ export function VisitorsSection({
         <p className="hint">{v_.limitsHint}</p>
         <div className="row">
           {limit('max_clients', 1000)}
+          {limit('idle_minutes', 1440, v_.idleHint)}
           {limit('max_per_ip', 100)}
           {limit('session_minutes', 1440)}
         </div>

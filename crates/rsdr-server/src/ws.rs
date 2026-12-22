@@ -1,7 +1,7 @@
 //! Protocolo v2 (`/api/v2/ws`): JSON tipado para control y frames binarios con cabecera de 8 bytes.
 
 use crate::AppState;
-use crate::clients::Visitor;
+use crate::clients::{Notice, Visitor};
 use crate::decode::ListenMode;
 use crate::dsp::DspOutput;
 use crate::listener::Listener;
@@ -140,10 +140,13 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>, who: Visitor) -> any
 
     loop {
         tokio::select! {
-            why = seat.dismissed() => {
-                socket.send(goodbye(why, lang)).await?;
-                return Ok(());
-            }
+            notice = seat.notice() => match notice {
+                Notice::Idle(seconds) => socket.send(text(&ServerMessage::Idle { seconds })).await?,
+                Notice::Bye(why) => {
+                    socket.send(goodbye(why, lang)).await?;
+                    return Ok(());
+                }
+            },
             line = chat.recv() => {
                 // Los avisos de la administración llegan aunque el chat esté apagado.
                 if let Ok(line) = line
@@ -348,6 +351,7 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>, who: Visitor) -> any
                         screen = width.map(|w| (w, lo, span));
                     }
                     Ok(ClientMessage::VoiceSlot { slot }) => l.set_voice_slot(slot),
+                    Ok(ClientMessage::Active) => seat.active(),
                     Ok(ClientMessage::Ping { t }) => socket.send(text(&ServerMessage::Pong { t })).await?,
                     Ok(ClientMessage::SetLang { lang: new }) => {
                         if let Some(new) = Lang::parse(&new) {

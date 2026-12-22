@@ -36,6 +36,11 @@ export const en: Dict = {
     stationTitle: 'See on the map',
     settingsTitle: 'Settings in another tab (the receiver keeps playing). Asks for user and password.',
   },
+  idle: {
+    title: 'Are you still there?',
+    text: (s: number) => `The session closes in ${n(s, 'second', 'seconds')} due to inactivity.`,
+    stay: 'I am here',
+  },
   link: {
     share: 'Share what I am seeing',
     full: 'Everything as I see it',
@@ -661,6 +666,8 @@ export const en: Dict = {
     limits: 'Limits',
     limitsHint: 'They do not apply to signed-in users.',
     max_clients: 'Visitors at once',
+    idle_minutes: 'Minutes of inactivity',
+    idleHint: 'Without touching anything, even while listening. It warns a minute before.',
     max_per_ip: 'Connections per address',
     session_minutes: 'Minutes per visit',
     noLimit: '0 = no limit',

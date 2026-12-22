@@ -328,7 +328,9 @@ mensajes no se guardan en el disco.
 En **Configuración → Visitantes y chat** se ve quién está conectado, desde qué dirección y qué escucha. Desde ahí se puede:
 
 - **desconectar** a alguien o **bloquear** su dirección IP, o una red entera, por un tiempo o para siempre (`bans.json`);
-- poner **límites**: visitantes a la vez, conexiones por dirección y minutos por visita (no alcanzan a quien inició sesión);
+- poner **límites**: visitantes a la vez (20), minutos de inactividad (15), conexiones por dirección y minutos por visita. No alcanzan
+  a quien inició sesión. La inactividad es no tocar nada en la página, aunque se esté escuchando: un minuto antes de cerrar, pregunta
+  si hay alguien. Desde la misma computadora no se aplica;
 - mandar un **aviso** a todos y apagar o borrar el chat.
 
 Si RustySDR está detrás de un proxy inverso (nginx, Caddy, Cloudflare…), activá **Hay un proxy inverso**: si no, todos los visitantes
