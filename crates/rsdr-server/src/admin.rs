@@ -59,7 +59,7 @@ pub(crate) async fn with_lang(
     LANG.scope(lang, next.run(req)).await
 }
 
-pub struct ApiError(StatusCode, Text);
+pub struct ApiError(pub StatusCode, pub Text);
 
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {

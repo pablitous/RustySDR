@@ -14,6 +14,10 @@
   width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--line);
   border-radius: 8px; padding: 6px 8px; font: inherit;
 }
+.map-side input[type='search'] {
+  width: 100%; box-sizing: border-box; margin-top: 6px; background: var(--bg); color: var(--text);
+  border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font: inherit;
+}
 .map-side .check { padding: 2px 0; color: var(--text); }
 .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
 .seg { display: flex; gap: 6px; }
@@ -52,3 +56,17 @@
 .map-icon { display: inline-flex; vertical-align: middle; }
 .icon-key { display: inline-flex; align-items: center; gap: 5px; }
 .spot-popup strong svg { vertical-align: -4px; }
+/* Plantas de onda corta: cuántas emisoras transmiten desde ahí. */
+.tower-marker span {
+  display: grid; place-items: center; width: 22px; height: 22px; box-sizing: border-box; border-radius: 6px;
+  background: #bae6fd; border: 2px solid #0c4a6e; color: #0c4a6e; font-size: 11px; font-weight: 700;
+}
+.tower-popup ul { list-style: none; margin: 6px 0 0; padding: 0; max-height: 260px; overflow: auto; }
+.tower-popup li { padding: 4px 0; border-top: 1px solid #e2e8f0; }
+.tower-popup li button {
+  border: 1px solid #0c4a6e; border-radius: 6px; background: #e0f2fe; color: #0c4a6e; font: inherit; font-size: 12px;
+  padding: 1px 6px; cursor: pointer;
+}
+.map-note { margin: 6px 0 0; font-size: 12px; color: var(--muted); }
+.map-note.bad { color: var(--warn); }
+.map-note a { color: var(--accent); }

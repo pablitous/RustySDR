@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { byChannel, useStations, useStationText, type Channel, type Station } from '../broadcasts';
 import { connection } from '../connection';
 import { dragFilter, nudgeFilter, resetFilter, type Grip } from '../filter';
 import { formatMHz, formatShort } from '../format';
@@ -16,6 +17,7 @@ export function Ruler() {
   const width = useWidth(box);
   const showBands = useApp((s) => s.showBands);
   const showMarks = useApp((s) => s.showMarks);
+  const showStations = useApp((s) => s.showStations);
 
   // Rueda: corre el filtro, o zoom con Ctrl (listener no pasivo para cancelar el scroll).
   useEffect(() => {
@@ -41,7 +43,7 @@ export function Ruler() {
       }}
     >
       {showBands && <Bands />}
-      {showMarks && <Marks width={width} />}
+      {(showMarks || showStations) && <Marks width={width} />}
       <FilterCurve width={width} />
       <FrequencyScale />
     </div>
@@ -88,7 +90,7 @@ function Bands() {
   );
 }
 
-type Mark = BandplanMark | Bookmark;
+type Mark = BandplanMark | Bookmark | Channel;
 const MARK_ROWS = 2;
 const markWidth = (m: Mark) => Math.min(76, 12 + 6.5 * m.name.length);
 
@@ -96,35 +98,48 @@ function Marks({ width }: { width: number }) {
   const t = useT();
   const plan = useApp((s) => s.bandplan);
   const personal = useApp((s) => s.bookmarks);
+  const showMarks = useApp((s) => s.showMarks);
+  const showStations = useApp((s) => s.showStations);
+  const stations = useStations(showStations);
+  const text = useStationText();
   const v = useVisible();
   if (!v || !width) return <div className="marks" />;
   // Cada etiqueta va en la primera fila con lugar; si no hay, se encima en la última (se ve al pasar el mouse).
   const ends = new Array<number>(MARK_ROWS).fill(-Infinity);
-  const all: Mark[] = [...personal, ...(plan?.marks ?? [])];
+  const all: Mark[] = [
+    ...(showMarks ? [...personal, ...(plan?.marks ?? [])] : []),
+    ...byChannel(stations ?? [], v.lo, v.lo + v.span),
+  ];
+  const describe = (s: Station) =>
+    [s.station, text.languages(s), text.site(s.site), text.target(s), text.hours(s)]
+      .filter(Boolean)
+      .join(' · ');
   const placed = all
     .filter((m) => m.freq_hz >= v.lo && m.freq_hz <= v.lo + v.span)
     .sort((a, b) => a.freq_hz - b.freq_hz)
-    .map((m) => {
+    .flatMap((m) => {
       const x = ((m.freq_hz - v.lo) / v.span) * width;
       const w = markWidth(m);
       const free = ends.findIndex((e) => x - w / 2 >= e);
+      // Las emisoras son muchas: las que no entran aparecen al acercar el zoom.
+      if (free < 0 && 'stations' in m) return [];
       const row = free < 0 ? MARK_ROWS - 1 : free;
       ends[row] = x + w / 2 + 2;
-      return { m, x, row };
+      return [{ m, x, row }];
     });
   return (
     <div className="marks">
       {placed.map(({ m, x, row }, i) => (
         <button
           key={`${m.freq_hz}${m.name}${i}`}
-          className={`mark ${'id' in m ? 'personal' : m.dial ? 'dial' : ''}`}
+          className={`mark ${'stations' in m ? 'station' : 'id' in m ? 'personal' : m.dial ? 'dial' : ''}`}
           // La fila 0 es la de abajo, pegada a la escala.
           style={{ left: x, bottom: row * 18, maxWidth: markWidth(m) }}
           title={[
-            m.name,
+            !('stations' in m) && m.name,
             `${formatMHz(m.freq_hz)} MHz · ${MODE_LABELS[m.mode]}`,
             'signal' in m && m.signal !== m.mode && t.ruler.notDecoded(m.signal.toUpperCase(), MODE_LABELS[m.mode]),
-            m.description,
+            'stations' in m ? m.stations.map(describe).join('\n') : m.description,
           ]
             .filter(Boolean)
             .join('\n')}

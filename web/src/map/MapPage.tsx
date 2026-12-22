@@ -10,6 +10,9 @@ import { aprsSymbol } from '../aprsSymbols';
 import { type Dict, useT } from '../i18n';
 import { aisKind, aisShipType, aisStatus } from '../aisText';
 import { ICON_KINDS, iconKind, kindIcon, spotIcon } from './icons';
+import { useBroadcasts, useStations, useStationText } from '../broadcasts';
+import { tuneElsewhere } from '../tuneLink';
+import { drawStations } from './stationsLayer';
 import { LangSelect } from '../components/LangSelect';
 
 interface Init {
@@ -182,6 +185,7 @@ export function MapPage() {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const layer = useRef<L.LayerGroup | null>(null);
+  const towers = useRef<L.LayerGroup | null>(null);
   const home = useRef<L.Layer | null>(null);
   const focused = useRef(false);
   const [info, setInfo] = useState<Omit<Init, 'spots' | 'type'> | null>(null);
@@ -193,6 +197,13 @@ export function MapPage() {
   const [colorBy, setColorBy] = useState<'mode' | 'band'>('band');
   const [now, setNow] = useState(() => Date.now());
   const [background, setBackground] = useState<Background[]>([]);
+  const [showStations, setShowStations] = useState(() => localStorage.getItem('rustysdr.map.stations') === 'on');
+  const [search, setSearch] = useState('');
+  /** Cómo salió el pedido de sintonizar una emisora. */
+  const [tuned, setTuned] = useState<{ ok: boolean; text: string } | null>(null);
+  const stations = useStations(showStations);
+  const problem = useBroadcasts((s) => s.error);
+  const text = useStationText();
   const t = useT();
 
   useEffect(() => {
@@ -268,6 +279,7 @@ export function MapPage() {
       maxZoom: 18,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
     }).addTo(m);
+    towers.current = L.layerGroup().addTo(m);
     layer.current = L.layerGroup().addTo(m);
     map.current = m;
     return () => {
@@ -294,6 +306,37 @@ export function MapPage() {
     const q = new URLSearchParams(location.search);
     if (!q.get('locator') && !q.get('call')) m.setView([lat, lon], 4);
   }, [info, t]);
+
+  // Emisoras de onda corta: las que coinciden con lo que se busca.
+  const found = useMemo(() => {
+    const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    return (stations ?? []).filter((s) => {
+      if (words.length === 0) return true;
+      const all = `${s.station} ${text.languages(s)} ${text.site(s.site)} ${text.target(s)}`.toLowerCase();
+      // Un número es el comienzo de la frecuencia, en MHz o en kHz.
+      const freq = (w: string) =>
+        /^\d/.test(w) && [1e6, 1e3].some((unit) => String(s.freq_hz / unit).startsWith(w.replace(',', '.')));
+      return words.every((w) => all.includes(w) || freq(w));
+    });
+    // `text` cambia en cada dibujo, pero depende solo del idioma.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stations, search, t]);
+  useEffect(() => {
+    if (!towers.current) return;
+    const far = (at: { lat: number; lon: number }) =>
+      info?.location ? ` · ${Math.round(distanceKm(info.location, at)).toLocaleString()} km` : '';
+    drawStations(towers.current, found, text, t, far, (freq, mode) =>
+      tuneElsewhere(freq, mode, (ok) =>
+        setTuned({ ok, text: ok ? t.stations.tuned((freq / 1e6).toFixed(3)) : t.bookmarks.noProfile(freq / 1e6) }),
+      ),
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [found, info, t]);
+  useEffect(() => {
+    if (!tuned) return;
+    const id = setTimeout(() => setTuned(null), 5000);
+    return () => clearTimeout(id);
+  }, [tuned]);
 
   const bands = useMemo(
     () =>
@@ -510,6 +553,46 @@ export function MapPage() {
                 <span className="swatch" style={{ background: MODE_COLORS[m] }} /> {MODE_LABELS[m]}
               </label>
             ))}
+          </section>
+          <section>
+            <h3>{t.stations.label}</h3>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={showStations}
+                onChange={(e) => {
+                  setShowStations(e.target.checked);
+                  localStorage.setItem('rustysdr.map.stations', e.target.checked ? 'on' : 'off');
+                }}
+              />
+              {t.stations.show}
+            </label>
+            {showStations && (
+              <>
+                <input
+                  type="search"
+                  value={search}
+                  placeholder={t.stations.search}
+                  aria-label={t.stations.search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+                {stations ? (
+                  <p className="map-note">
+                    {t.stations.found(found.length, found.filter((s) => s.site.lat === null).length)}{' '}
+                    <a href="http://www.eibispace.de/" target="_blank" rel="noreferrer">
+                      EiBi
+                    </a>
+                  </p>
+                ) : (
+                  <p className={`map-note ${problem ? 'bad' : ''}`}>{problem ?? t.settings.loading}</p>
+                )}
+                {tuned && (
+                  <p className={`map-note ${tuned.ok ? '' : 'bad'}`} role="status">
+                    {tuned.ok ? '✓' : '✗'} {tuned.text}
+                  </p>
+                )}
+              </>
+            )}
           </section>
           <section>
             <h3>{t.map.band}</h3>

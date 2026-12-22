@@ -36,6 +36,7 @@ html, body, #root { height: 100%; margin: 0; background: var(--bg); color: var(-
 .rds-head small { color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
 .rds-head small.on { background: var(--warn); border-radius: 4px; padding: 0 3px; }
 .rds-text { overflow-wrap: anywhere; }
+.stations-here > div + div { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
 .profile { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
 .profile select {
   background: var(--bg); color: var(--text); border: 1px solid var(--line);
@@ -164,6 +165,7 @@ html, body, #root { height: 100%; margin: 0; background: var(--bg); color: var(-
   cursor: pointer;
 }
 .mark.dial { background: #4ade80; border-color: #14532d; }
+.mark.station { background: #bae6fd; border-color: #0c4a6e; }
 .mark.personal { background: #f472b6; border-color: #831843; }
 .mark:hover, .mark:focus-visible { z-index: 2; max-width: none !important; outline: 2px solid var(--text); }
 /* --- Bookmarks propios --- */

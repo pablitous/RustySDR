@@ -41,6 +41,8 @@ export interface AppStore {
   /** Qué partes se muestran (se recuerda en este navegador). */
   showSpectrum: boolean;
   showBands: boolean;
+  /** Emisoras de onda corta al aire (EiBi). */
+  showStations: boolean;
   showMarks: boolean;
   /** Panel de estado (estadísticas de la conexión y del servidor). */
   showStatus: boolean;
@@ -106,6 +108,7 @@ export const useApp = create<AppStore>((set) => ({
   bookmarks: [],
   user: null,
   showSpectrum: localStorage.getItem('rustysdr.spectrum') !== 'off',
+  showStations: localStorage.getItem('rustysdr.stations') === 'on',
   showBands: localStorage.getItem('rustysdr.bands') !== 'off',
   showMarks: localStorage.getItem('rustysdr.marks') !== 'off',
   showStatus: localStorage.getItem('rustysdr.status') === 'on',
@@ -136,13 +139,16 @@ export const useApp = create<AppStore>((set) => ({
   set: (patch) => set(patch),
 }));
 
-/** Muestra u oculta el espectro, las bandas, los bookmarks o el estado, y lo recuerda en este navegador. */
-export function setVisible(patch: Partial<Pick<AppStore, 'showSpectrum' | 'showBands' | 'showMarks' | 'showStatus'>>) {
+/** Muestra u oculta el espectro, las bandas, los bookmarks, las emisoras o el estado, y lo recuerda en este navegador. */
+export function setVisible(
+  patch: Partial<Pick<AppStore, 'showSpectrum' | 'showBands' | 'showMarks' | 'showStations' | 'showStatus'>>,
+) {
   useApp.getState().set(patch);
   const s = useApp.getState();
   localStorage.setItem('rustysdr.spectrum', s.showSpectrum ? 'on' : 'off');
   localStorage.setItem('rustysdr.bands', s.showBands ? 'on' : 'off');
   localStorage.setItem('rustysdr.marks', s.showMarks ? 'on' : 'off');
+  localStorage.setItem('rustysdr.stations', s.showStations ? 'on' : 'off');
   localStorage.setItem('rustysdr.status', s.showStatus ? 'on' : 'off');
 }
 

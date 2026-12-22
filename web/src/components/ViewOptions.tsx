@@ -1,4 +1,5 @@
 import { useT } from '../i18n';
+import { useBroadcasts } from '../broadcasts';
 import { setDataSaver, setVisible, useApp } from '../store';
 
 /** Contraste automático y qué partes se muestran. En el celular van en el menú. */
@@ -7,6 +8,8 @@ export function ViewOptions() {
   const showSpectrum = useApp((s) => s.showSpectrum);
   const showBands = useApp((s) => s.showBands);
   const showMarks = useApp((s) => s.showMarks);
+  const showStations = useApp((s) => s.showStations);
+  const problem = useBroadcasts((s) => s.error);
   const dataSaver = useApp((s) => s.dataSaver);
   const set = useApp((s) => s.set);
   const t = useT();
@@ -31,6 +34,11 @@ export function ViewOptions() {
       <label className="check" title={t.ruler.marksTitle}>
         <input type="checkbox" checked={showMarks} onChange={(e) => setVisible({ showMarks: e.target.checked })} />
         {t.ruler.marks}
+      </label>
+      <label className="check" title={(showStations && problem) || t.stations.title}>
+        <input type="checkbox" checked={showStations} onChange={(e) => setVisible({ showStations: e.target.checked })} />
+        {t.stations.label}
+        {showStations && problem && <span className="bad"> ⚠</span>}
       </label>
       <label className="check saver" title={t.waterfall.saverTitle}>
         <input type="checkbox" checked={dataSaver} onChange={(e) => setDataSaver(e.target.checked)} />

@@ -94,6 +94,19 @@ Las casillas **Bandas** y **Bookmarks** muestran u ocultan el plan de bandas y l
 bookmarks; verde: modos digitales); un clic en una la sintoniza. Son los que trae OpenWebRX+
 ([origen](crates/rsdr-server/data/openwebrxplus/README.md)), según la región ITU de la ubicación configurada.
 
+### Emisoras de onda corta
+
+La casilla **Emisoras** marca en celeste las que están al aire en este momento, y sobre la cascada dice cuáles transmiten en la
+frecuencia sintonizada: nombre, idioma, desde dónde, hacia dónde y hasta qué hora. En el **🗺 Mapa** se ven las plantas
+transmisoras, con un buscador por nombre, idioma, país o frecuencia; al tocar una frecuencia se sintoniza en el receptor. El escáner
+también las recorre, si están a la vista.
+
+Los horarios son los de [EiBi](http://www.eibispace.de/), que son de uso libre. El servidor los baja la primera vez que alguien
+prende la casilla y después una vez por semana (`eibi.csv`, junto a `config.toml`). Que una emisora figure no asegura que se
+la reciba. El modo no viene en la lista: es AM en radiodifusión y USB en las bandas de barcos y aviones.
+
+También se puede abrir el receptor en una frecuencia con una dirección como `/?freq=9420000&mode=am`.
+
 ### Bookmarks propios
 
 El botón **★**, al lado de la frecuencia, guarda lo que estás escuchando con un nombre y una nota. Los tuyos se ven en rosa

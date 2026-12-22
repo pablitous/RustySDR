@@ -11,6 +11,7 @@ mod wsprnet;
 
 use crate::decode::locator;
 use crate::decode::spots::{Heard, SpotStore};
+use crate::http::connect;
 use rsdr_core::Config;
 use rsdr_core::config::{Location, ReportsConfig};
 use rsdr_core::i18n::Text;
@@ -22,9 +23,6 @@ use std::time::Duration;
 use tokio::sync::broadcast::Receiver;
 use tokio::sync::broadcast::error::RecvError;
 use tokio::task::JoinHandle;
-
-/// Nombre y versión del programa, como lo ven los servicios.
-const SOFTWARE: &str = concat!("RustySDR ", env!("CARGO_PKG_VERSION"));
 
 /// Cómo le va a un servicio, para la pantalla de configuración.
 #[derive(Clone, Debug, Default, Serialize)]
@@ -198,16 +196,8 @@ impl Backoff {
     }
 }
 
+/// Cuánto se espera la respuesta al saludo.
 const CONNECT: Duration = Duration::from_secs(20);
-
-/// Abre una conexión TCP con `equipo:puerto`.
-async fn connect(server: &str) -> std::io::Result<tokio::net::TcpStream> {
-    let s = tokio::time::timeout(CONNECT, tokio::net::TcpStream::connect(server))
-        .await
-        .map_err(|_| std::io::Error::from(std::io::ErrorKind::TimedOut))??;
-    s.set_nodelay(true)?;
-    Ok(s)
-}
 
 fn no_connection(server: &str, e: impl std::fmt::Display) -> Text {
     text!(

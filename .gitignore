@@ -12,6 +12,9 @@ users.json
 state.json
 sessions.json
 spots.jsonl
+eibi.csv
+bans.json
+bookmarks.json
 /images/
 backups/
 /data/

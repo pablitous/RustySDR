@@ -3,9 +3,10 @@
 //! <https://pskreporter.info/pskdev.html>. El sitio pide mandar como mucho un paquete cada cinco
 //! minutos, sin coincidir con el reloj, y cada estación lo ideal es una vez por hora si no cambió.
 
-use super::{Log, SOFTWARE, Station, next};
+use super::{Log, Station, next};
 use crate::decode::band;
 use crate::decode::spots::Heard;
+use crate::http::SOFTWARE;
 use rsdr_core::text;
 use std::collections::HashMap;
 use std::sync::Arc;

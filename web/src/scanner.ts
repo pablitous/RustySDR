@@ -2,6 +2,7 @@
 //
 // No hace falta sintonizar cada uno: la cascada ya trae el nivel de toda la banda, así que se miran
 // todos a la vez, y solo se sintoniza el que tiene señal.
+import { useBroadcasts } from './broadcasts';
 import { create } from 'zustand';
 import { connection } from './connection';
 import { currentStep, useApp } from './store';
@@ -122,7 +123,7 @@ class Scanner {
       for (let f = first; f <= center + rate * 0.47 && list.length < 5000; f += step)
         list.push({ name: '', offset: f - center, mode, ...filter(mode) });
     } else {
-      const known = source === 'mine' ? s.bookmarks : [...s.bookmarks, ...(s.bandplan?.marks ?? [])];
+      const known = source === 'mine' ? s.bookmarks : [...s.bookmarks, ...(s.bandplan?.marks ?? []), ...broadcasters()];
       for (const b of known) {
         const offset = b.freq_hz - center;
         // Los digitales tienen señal siempre: el escáner es para lo que se escucha.
@@ -191,6 +192,12 @@ class Scanner {
       return;
     }
   }
+}
+
+/** Las emisoras al aire, si se están mostrando. */
+function broadcasters() {
+  const list = useApp.getState().showStations ? useBroadcasts.getState().stations : null;
+  return (list ?? []).map((s) => ({ name: s.station, freq_hz: s.freq_hz, mode: s.mode }));
 }
 
 export const scanner = new Scanner();

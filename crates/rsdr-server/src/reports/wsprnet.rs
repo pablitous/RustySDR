@@ -1,11 +1,11 @@
 //! WSPRnet: cada baliza WSPR oída, con un formulario por HTTP (como `wsprd` y OpenWebRX).
 
-use super::{Log, SOFTWARE, Station, connect, next};
+use super::{Log, Station, next};
 use crate::decode::spots::Heard;
+use crate::http::{SOFTWARE, post};
 use rsdr_core::text;
 use std::sync::Arc;
 use std::time::Duration;
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::sync::broadcast::Receiver;
 
 /// Recibe por HTTP sin cifrar: no lleva claves, y lo que se manda es público.
@@ -62,16 +62,7 @@ fn escape(s: &str) -> String {
 fn utc(ms: i64) -> (String, String) {
     let min = ms.div_euclid(60_000);
     let (days, min) = (min.div_euclid(1440), min.rem_euclid(1440));
-    // Días desde 1970 → fecha (algoritmo de Howard Hinnant).
-    let z = days + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z.rem_euclid(146_097);
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let day = doy - (153 * mp + 2) / 5 + 1;
-    let month = if mp < 10 { mp + 3 } else { mp - 9 };
-    let year = yoe + era * 400 + i64::from(month <= 2);
+    let (year, month, day) = crate::http::civil(days);
     (
         format!("{:02}{month:02}{day:02}", year % 100),
         format!("{:02}{:02}", min / 60, min % 60),
@@ -83,9 +74,9 @@ pub async fn run(me: Station, server: String, mut heard: Receiver<Arc<Heard>>, l
     let (tx, mut rx) = tokio::sync::mpsc::channel::<String>(200);
     let upload = async {
         while let Some(body) = rx.recv().await {
-            match tokio::time::timeout(TIMEOUT, post(&server, &body)).await {
-                Ok(Ok(200..=299)) => log.sent(1),
-                Ok(Ok(code)) => log.failed(text!(
+            match tokio::time::timeout(TIMEOUT, post(&server, "/post/", &body)).await {
+                Ok(Ok((200..=299, _))) => log.sent(1),
+                Ok(Ok((code, _))) => log.failed(text!(
                     "{server} contestó {code}",
                     "{server} answered {code}"
                 )),
@@ -104,31 +95,12 @@ pub async fn run(me: Station, server: String, mut heard: Receiver<Arc<Heard>>, l
     tokio::select! { _ = upload => {}, _ = collect => {} }
 }
 
-/// Manda el formulario y devuelve el código de la respuesta.
-async fn post(server: &str, body: &str) -> std::io::Result<u16> {
-    let mut s = connect(server).await?;
-    let host = server.strip_suffix(":80").unwrap_or(server);
-    let request = format!(
-        "POST /post/ HTTP/1.1\r\nHost: {host}\r\nUser-Agent: {SOFTWARE}\r\n\
-         Content-Type: application/x-www-form-urlencoded\r\nContent-Length: {}\r\n\
-         Connection: close\r\n\r\n{body}",
-        body.len()
-    );
-    s.write_all(request.as_bytes()).await?;
-    let mut answer = Vec::new();
-    s.take(64 * 1024).read_to_end(&mut answer).await?;
-    String::from_utf8_lossy(&answer)
-        .split_whitespace()
-        .nth(1)
-        .and_then(|c| c.parse().ok())
-        .ok_or_else(|| std::io::ErrorKind::InvalidData.into())
-}
-
 #[cfg(test)]
 mod tests {
     use super::super::tests::{heard, log, station, status, store};
     use super::*;
     use rsdr_core::protocol::Decoded;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
     fn beacon() -> Decoded {
         // 2021-01-14 17:32 UTC.
@@ -186,7 +158,7 @@ mod tests {
                 let n = s.read(&mut buf).await.unwrap();
                 got.push_str(&String::from_utf8_lossy(&buf[..n]));
             }
-            assert!(got.starts_with("POST /post/ HTTP/1.1\r\n"));
+            assert!(got.starts_with("POST /post/ HTTP/1.0\r\n"));
             let answer = format!("HTTP/1.1 {code}\r\nContent-Length: 0\r\n\r\n");
             s.write_all(answer.as_bytes()).await.unwrap();
             drop(s);

@@ -37,7 +37,11 @@ Una parte del manual se leyó resumida: conviene confirmar los detalles antes de
 
 - [x] Chat
 - [x] Temas de color, para la página y para la cascada
-- [ ] Mapa: emisoras de onda corta según horario (EiBi), repetidoras (RepeaterBook) y otros receptores web
+- [x] Emisoras de onda corta según horario (EiBi), en el mapa y en la regla
+- Repetidoras (RepeaterBook): no se hace por ahora. Desde marzo de 2026 su API es solo para programas aprobados, con una
+  clave por programa: habría que pedirla.
+- Otros receptores web en el mapa: no se hace. La lista de WebSDR prohíbe reusarla sin permiso, la de KiwiSDR está puesta
+  detrás de un botón para que no la lean programas, y receiverbook.de no ofrece una para descargar.
 - [x] Administración: ver y bloquear IP, límites por visitante
 - [ ] Plugins y control de equipos con Hamlib
 

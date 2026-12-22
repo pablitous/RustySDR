@@ -6,9 +6,11 @@ pub mod auth;
 mod background;
 mod bandplan;
 mod bookmarks;
+mod broadcasts;
 mod clients;
 pub mod decode;
 mod dsp;
+mod http;
 mod legacy;
 mod listener;
 pub mod persist;
@@ -111,6 +113,7 @@ pub struct AppState {
     pub saved: Arc<persist::StateFile>,
     pub spots: Arc<decode::spots::SpotStore>,
     pub images: Arc<decode::images::ImageStore>,
+    pub(crate) broadcasts: broadcasts::Broadcasts,
     pub(crate) reports: reports::Reports,
     pub(crate) bookmarks: bookmarks::BookmarkStore,
     pub(crate) clients: Arc<clients::Clients>,
@@ -238,6 +241,7 @@ pub fn state(mut config: Config, config_path: PathBuf) -> anyhow::Result<AppStat
     let reports = reports::Reports::default();
     reports.configure(&config, &spots);
     Ok(AppState {
+        broadcasts: broadcasts::Broadcasts::new(broadcasts::Broadcasts::path_for(&config_path)),
         reports,
         bookmarks,
         clients,
@@ -260,6 +264,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v2/status", get(status))
         .route("/api/v2/stats", get(server_stats))
         .route("/api/v2/bandplan", get(bandplan))
+        .route("/api/v2/broadcasts", get(broadcasts::now))
         .route("/api/v2/images", get(images))
         .route("/api/v2/images/{file}", get(image))
         .route("/status.json", get(legacy::status_json))

@@ -11,6 +11,7 @@ import { zoomAround, zoomAt, zoomTo } from '../zoom';
 import { useT } from '../i18n';
 import { useDataSaver } from '../useDataSaver';
 import { RdsInfo } from './RdsInfo';
+import { StationInfo } from './StationInfo';
 import { ViewOptions } from './ViewOptions';
 
 /** Ancho mínimo en pantalla (px) para poder agarrar el filtro; con menos hay que acercar el zoom. */
@@ -236,6 +237,7 @@ export function Waterfall() {
       </div>
       <div className="tune-marker" style={{ left: `${pos(tunedOffset)}%` }} />
       <RdsInfo />
+      <StationInfo />
       <div className="zoom-bar" role="group" aria-label={t.waterfall.zoom}>
         <button className="chip" onClick={() => zoomAround(0.5)} disabled={zoom <= 1} title={t.waterfall.zoomOut}>
           −
