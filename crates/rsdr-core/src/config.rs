@@ -6,6 +6,7 @@ use crate::{Hz, text};
 use figment::Figment;
 use figment::providers::{Env, Format, Serialized, Toml};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::path::Path;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
@@ -127,6 +128,15 @@ pub struct ReceiverConfig {
     /// Alimentar el LNA o la antena activa por el coaxial (RTL-SDR Blog V3/V4).
     #[serde(default)]
     pub bias_tee: bool,
+    /// Entrada de antena, en los equipos de SoapySDR que tienen varias.
+    #[serde(default)]
+    pub antenna: Option<String>,
+    /// Ganancia de cada etapa (dB), en los equipos de SoapySDR. Pisa a `gain`.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub gains: BTreeMap<String, f32>,
+    /// Opciones propias del equipo, como las llama su módulo de SoapySDR.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub settings: BTreeMap<String, String>,
     /// Qué decodificar cuando no hay nadie conectado.
     #[serde(default)]
     pub background: Background,
@@ -846,6 +856,9 @@ impl Config {
                 gain: None,
                 ppm: 0,
                 bias_tee: false,
+                antenna: None,
+                gains: Default::default(),
+                settings: Default::default(),
                 background: Background::default(),
                 profiles: Vec::new(),
             });
@@ -892,11 +905,11 @@ impl Config {
                 ));
             }
             if let Some(g) = r.gain
-                && !(0.0..=60.0).contains(&g)
+                && !(-60.0..=120.0).contains(&g)
             {
                 return bad(text!(
-                    "receptor {id:?}: la ganancia debe estar entre 0 y 60 dB",
-                    "receiver {id:?}: the gain must be between 0 and 60 dB"
+                    "receptor {id:?}: la ganancia debe estar entre -60 y 120 dB",
+                    "receiver {id:?}: the gain must be between -60 and 120 dB"
                 ));
             }
             if !ids.insert(id) {
@@ -959,11 +972,11 @@ impl Config {
                     ));
                 }
                 if let Some(Gain::Db(g)) = p.gain
-                    && !(0.0..=60.0).contains(&g)
+                    && !(-60.0..=120.0).contains(&g)
                 {
                     return bad(text!(
-                        "perfil {name:?} de {id:?}: la ganancia debe estar entre 0 y 60 dB",
-                        "profile {name:?} of {id:?}: the gain must be between 0 and 60 dB"
+                        "perfil {name:?} de {id:?}: la ganancia debe estar entre -60 y 120 dB",
+                        "profile {name:?} of {id:?}: the gain must be between -60 and 120 dB"
                     ));
                 }
                 let (lo, hi) = p.waterfall_levels();
@@ -1138,6 +1151,9 @@ mod tests {
             gain: None,
             ppm: 0,
             bias_tee: false,
+            antenna: None,
+            gains: Default::default(),
+            settings: Default::default(),
             background: Background::default(),
             profiles: default_profiles(),
         });

@@ -301,17 +301,23 @@ html, body, #root { height: 100%; margin: 0; background: var(--bg); color: var(-
 .align-end { align-self: flex-end; margin-bottom: 2px; }
 
 .field { display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: var(--muted); }
-.field input:not([type='range']):not([type='checkbox']), .field select, .profile-row input, .profile-row select {
+.field input:not([type='range']):not([type='checkbox']), .field select, .field textarea, .profile-row input, .profile-row select {
   font: inherit; font-size: 14px; color: var(--text); background: var(--bg);
   border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; min-width: 0;
 }
-.field input:focus, .field select:focus, .profile-row input:focus, .profile-row select:focus { outline: none; border-color: var(--accent); }
+.field input:focus, .field select:focus, .field textarea:focus, .profile-row input:focus, .profile-row select:focus { outline: none; border-color: var(--accent); }
 .field input[type='range'] { accent-color: var(--accent); max-width: 420px; }
 input.bad { border-color: var(--bad) !important; }
 .hint { color: var(--muted); font-size: 12px; line-height: 1.4; margin: 0; }
 .field .hint { font-weight: 400; }
 .toggle { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; align-items: center; font-size: 14px; cursor: pointer; }
 .row > .toggle { flex: 1 1 260px; }
+.stages { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px 20px; }
+.stages > .hint { grid-column: 1 / -1; }
+.stage { display: grid; gap: 4px; font-size: 14px; }
+.stage label { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+.stage input { accent-color: var(--accent); margin: 0; }
+.stage input[type='range'] { width: 100%; }
 .toggle input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
 .toggle .hint { grid-column: 2; }
 .badge { font-style: normal; font-size: 11px; padding: 1px 6px; margin-left: 6px; border-radius: 999px; background: rgba(250, 204, 21, 0.14); color: var(--warn); white-space: nowrap; }

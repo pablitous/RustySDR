@@ -9,6 +9,9 @@ rust-version.workspace = true
 [dependencies]
 num-complex.workspace = true
 rsdr-core.workspace = true
+rsdr-dsp.workspace = true
+# SoapySDR se busca al usarla: no hace falta para compilar.
+libloading = "0.8"
 # Driver RTL-SDR en Rust puro (USB con nusb, sin librtlsdr); soporta el RTL-SDR Blog V4.
 rtl-sdr-rs = "0.4.5"
 thiserror.workspace = true

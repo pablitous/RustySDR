@@ -11,7 +11,7 @@ Una parte del manual se leyó resumida: conviene confirmar los detalles antes de
    aunque no haya nadie conectado.
 2. [ ] **Reportes a PSKReporter y WSPRnet**, apagados por defecto. Después, APRS-IS y MQTT.
 3. [x] **Grabación de audio y escáner de bookmarks.**
-4. [ ] **Driver SoapySDR** (ver abajo). Pasa al primer lugar si aparece un equipo para probarlo.
+4. [x] **Driver SoapySDR** (ver abajo). Falta probarlo con un equipo real.
 5. [ ] **HFDL y DSC**, que sirven con un RTL-SDR Blog V4.
 
 ## Modos que faltan
@@ -35,10 +35,11 @@ Una parte del manual se leyó resumida: conviene confirmar los detalles antes de
 
 ## Otros SDR
 
-Hoy andan los RTL-SDR por USB o por red con `rtl_tcp`. Un solo driver para **SoapySDR** cubre SDRplay, Airspy, HackRF,
+Los RTL-SDR andan por USB o por red con `rtl_tcp`. Un solo driver para **SoapySDR** cubre SDRplay, Airspy, HackRF,
 LimeSDR, PlutoSDR, BladeRF y USRP, entre otros. Hermes Lite 2, Red Pitaya, Perseus y FiFi SDR necesitan uno propio.
 
-- `SdrDevice` (crate `rsdr-device`) ya separa los drivers; falta elegir antena, varias ganancias y los anchos de banda de
-  cada equipo.
+- [x] El driver (`crates/rsdr-device/src/soapy.rs`) carga la biblioteca al usarla, con elección de antena, ganancia por
+  etapa, opciones propias y anchos de banda de cada equipo.
+- [ ] Probarlo con la biblioteca real y un equipo:
+  `RSDR_SOAPY_ARGS="driver=..." cargo test -p rsdr-device receives_from_a_device -- --ignored --nocapture`.
 - SDRplay necesita además su API, que es cerrada. En Windows, SoapySDR se instala aparte.
-- Sin los equipos solo se puede probar con simulaciones.

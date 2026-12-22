@@ -35,11 +35,16 @@ name = "RTL-SDR"
 # auto       = el primer RTL-SDR conectado; si no hay ninguno, un receptor simulado
 # rtlsdr     = el primer RTL-SDR (rtlsdr:1 = el segundo, rtlsdr:00000001 = por número de serie)
 # rtl_tcp:192.168.1.50:1234 = un RTL-SDR compartido con rtl_tcp en otra máquina
+# soapy:driver=airspy = cualquier equipo con módulo de SoapySDR (sdrplay, airspy, hackrf, lime, plutosdr, bladerf, uhd…)
 # simulated  = señales de prueba, sin hardware
 device = "auto"
 # gain = 30.0             # dB; sin esta línea la ganancia es automática
 ppm = 0                   # corrección del cristal
 bias_tee = false          # alimentar un LNA o antena activa por el coaxial
+# Solo para SoapySDR (la pantalla de Configuración muestra lo que ofrece cada equipo):
+# antenna = "Antenna B"
+# gains = { LNA = 20.0, IF = 30.0 }     # ganancia por etapa
+# settings = { rfnotch_ctrl = "true" }  # opciones propias del equipo
 
 # Segundo plano: qué decodificar cuando no hay nadie conectado. Las estaciones van al mapa.
 # [receiver.background]

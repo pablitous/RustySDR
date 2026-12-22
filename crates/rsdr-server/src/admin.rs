@@ -6,7 +6,7 @@
 use crate::AppState;
 use crate::auth::{SESSION_COOKIE, SESSION_TTL, UserError};
 use crate::clients::{Net, client_ip};
-use axum::extract::{ConnectInfo, FromRequestParts, Path, State};
+use axum::extract::{ConnectInfo, FromRequestParts, Path, Query, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header, request::Parts};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{delete, get, post};
@@ -26,6 +26,7 @@ pub fn routes() -> Router<Arc<AppState>> {
         .route("/api/v2/auth/setup", post(setup))
         .route("/api/v2/admin/config", get(get_config).put(put_config))
         .route("/api/v2/admin/devices", get(devices))
+        .route("/api/v2/admin/devices/soapy", get(soapy_devices))
         .route("/api/v2/admin/users", get(list_users).post(add_user))
         .route("/api/v2/admin/users/{name}", delete(remove_user))
         .route("/api/v2/admin/password", post(change_password))
@@ -414,6 +415,42 @@ async fn devices(_: Admin) -> Json<Value> {
         .await
         .unwrap_or(0);
     Json(json!({ "rtlsdr": rtlsdr }))
+}
+
+#[derive(Deserialize)]
+struct SoapyQuery {
+    /// Qué equipo describir; sin esto, la lista de los conectados.
+    args: Option<String>,
+}
+
+async fn soapy_devices(_: Admin, Query(q): Query<SoapyQuery>) -> Result<Json<Value>, ApiError> {
+    let bad = |t: Text| ApiError(StatusCode::BAD_GATEWAY, t);
+    let out = tokio::task::spawn_blocking(move || match q.args {
+        Some(args) => rsdr_device::soapy::abilities(&args).map(|a| {
+            let stages: Vec<_> = a
+                .stages
+                .iter()
+                .map(|(name, min, max)| json!({ "name": name, "min": min, "max": max }))
+                .collect();
+            json!({
+                "hardware": a.hardware,
+                "antennas": a.antennas,
+                "gain": [a.gain.0, a.gain.1],
+                "stages": stages,
+                "agc": a.agc,
+                "rates": a.rates,
+            })
+        }),
+        None => rsdr_device::soapy::find().map(|list| {
+            list.iter()
+                .map(|f| json!({ "label": f.label, "args": f.args }))
+                .collect()
+        }),
+    })
+    .await
+    .map_err(internal)?
+    .map_err(bad)?;
+    Ok(Json(out))
 }
 
 async fn list_users(_: Admin, State(app): State<Arc<AppState>>) -> Json<Value> {

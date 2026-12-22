@@ -2,6 +2,7 @@ import { Fragment, useEffect, useState } from 'react';
 import { api, formatHz, parseHz, type Config, type ProfileCfg, type ReceiverCfg } from './api';
 import { BackgroundCard } from './BackgroundCard';
 import { Field, NumberInput, Toggle } from './fields';
+import { SoapyDevice, SoapyExtras, soapyRates, useSoapy } from './SoapyFields';
 import { MODE_LABELS } from '../tuning';
 import type { ModeName } from '../protocol';
 import { t as tNow, useT } from '../i18n';
@@ -13,8 +14,8 @@ const RTL_RATES = [
 const STEPS = [10, 50, 100, 500, 1_000, 2_500, 5_000, 6_250, 8_330, 9_000, 10_000, 12_500, 25_000, 50_000, 100_000];
 const MAX_GAIN = 49.6;
 
-type DeviceKind = 'auto' | 'rtlsdr' | 'rtl_tcp' | 'simulated';
-const DEVICE_KINDS: DeviceKind[] = ['auto', 'rtlsdr', 'rtl_tcp', 'simulated'];
+type DeviceKind = 'auto' | 'rtlsdr' | 'rtl_tcp' | 'soapy' | 'simulated';
+const DEVICE_KINDS: DeviceKind[] = ['auto', 'rtlsdr', 'rtl_tcp', 'soapy', 'simulated'];
 
 function splitDevice(d: string): { kind: DeviceKind; arg: string } {
   const i = d.indexOf(':');
@@ -22,12 +23,13 @@ function splitDevice(d: string): { kind: DeviceKind; arg: string } {
   const arg = i < 0 ? '' : d.slice(i + 1);
   if (k === 'rtlsdr' || k === 'rtl-sdr' || k === 'rtl_sdr') return { kind: 'rtlsdr', arg };
   if (k === 'rtl_tcp' || k === 'rtltcp') return { kind: 'rtl_tcp', arg };
+  if (k === 'soapy' || k === 'soapysdr') return { kind: 'soapy', arg };
   if (k === 'simulated' || k === 'simulado') return { kind: 'simulated', arg };
   return { kind: 'auto', arg };
 }
 
 function joinDevice(kind: DeviceKind, arg: string) {
-  return arg.trim() && (kind === 'rtlsdr' || kind === 'rtl_tcp') ? `${kind}:${arg.trim()}` : kind;
+  return arg.trim() && kind !== 'auto' && kind !== 'simulated' ? `${kind}:${arg.trim()}` : kind;
 }
 
 function newId(existing: ReceiverCfg[]) {
@@ -138,6 +140,10 @@ function ReceiverCard({
   const set = (fn: (r: ReceiverCfg) => void) => update((c) => fn(c.receiver[index]));
   const dev = splitDevice(r.device);
   const isRtl = dev.kind !== 'simulated';
+  const isSoapy = dev.kind === 'soapy';
+  const soapy = useSoapy(isSoapy ? dev.arg.trim() : null);
+  const [minGain, maxGain] = isSoapy ? (soapy.abilities?.gain ?? [0, 100]) : [0, MAX_GAIN];
+  const rates = isSoapy ? soapyRates(soapy.abilities) : RTL_RATES;
 
   return (
     <section className={`card receiver ${r.enabled ? '' : 'disabled'}`}>
@@ -197,6 +203,7 @@ function ReceiverCard({
           </Field>
         )}
       </div>
+      {isSoapy && <SoapyDevice r={r} args={dev.arg} soapy={soapy} set={set} />}
 
       {isRtl && (
         <>
@@ -212,8 +219,8 @@ function ReceiverCard({
             <Field label={x_.gain(r.gain.toFixed(1))} hint={x_.gainHint}>
               <input
                 type="range"
-                min={0}
-                max={MAX_GAIN}
+                min={minGain}
+                max={maxGain}
                 step={0.1}
                 value={r.gain}
                 onChange={(e) => set((x) => void (x.gain = Number(e.target.value)))}
@@ -237,6 +244,7 @@ function ReceiverCard({
               hint={x_.biasTHint}
             />
           </div>
+          {isSoapy && <SoapyExtras r={r} soapy={soapy} set={set} />}
         </>
       )}
 
@@ -257,6 +265,8 @@ function ReceiverCard({
             key={pi}
             p={p}
             modes={modes}
+            rates={rates}
+            gainRange={[minGain, maxGain]}
             first={pi === 0}
             last={pi === r.profile.length - 1}
             only={r.profile.length === 1}
@@ -305,6 +315,8 @@ function ReceiverCard({
 function ProfileRow({
   p,
   modes,
+  rates: offered,
+  gainRange,
   first,
   last,
   only,
@@ -314,6 +326,8 @@ function ProfileRow({
 }: {
   p: ProfileCfg;
   modes: string[];
+  rates: number[];
+  gainRange: [number, number];
   first: boolean;
   last: boolean;
   only: boolean;
@@ -328,7 +342,7 @@ function ProfileRow({
     p.start_freq !== null &&
     p.start_freq !== '' &&
     (start === null || (center !== null && Math.abs(start - center) > rate / 2));
-  const rates = RTL_RATES.includes(rate) ? RTL_RATES : [...RTL_RATES, rate].sort((a, b) => a - b);
+  const rates = offered.includes(rate) ? offered : [...offered, rate].sort((a, b) => a - b);
   const [open, setOpen] = useState(false);
   const t = useT();
   const x_ = t.rx;
@@ -439,13 +453,21 @@ function ProfileRow({
           </button>
         </span>
       </div>
-      {open && <ProfileExtras p={p} set={set} />}
+      {open && <ProfileExtras p={p} gainRange={gainRange} set={set} />}
     </Fragment>
   );
 }
 
 /** Opciones avanzadas de un perfil, como en OpenWebRX: ganancia propia, niveles de la cascada y squelch. */
-function ProfileExtras({ p, set }: { p: ProfileCfg; set: (fn: (p: ProfileCfg) => void) => void }) {
+function ProfileExtras({
+  p,
+  gainRange,
+  set,
+}: {
+  p: ProfileCfg;
+  gainRange: [number, number];
+  set: (fn: (p: ProfileCfg) => void) => void;
+}) {
   const t = useT();
   const x_ = t.rx;
   const gainKind = p.gain === null ? 'inherit' : p.gain === 'auto' ? 'auto' : 'fixed';
@@ -470,8 +492,8 @@ function ProfileExtras({ p, set }: { p: ProfileCfg; set: (fn: (p: ProfileCfg) =>
         <Field label={x_.gain(p.gain.toFixed(1))}>
           <input
             type="range"
-            min={0}
-            max={MAX_GAIN}
+            min={gainRange[0]}
+            max={gainRange[1]}
             step={0.1}
             value={p.gain}
             onChange={(e) => set((x) => void (x.gain = Number(e.target.value)))}

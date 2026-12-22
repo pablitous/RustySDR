@@ -35,6 +35,9 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       libfftw3-single3 libgfortran5 libgomp1 libqt5core5t64 \
       rtl-433 \
+      libsoapysdr0.8 soapysdr-tools \
+      soapysdr0.8-module-airspy soapysdr0.8-module-bladerf soapysdr0.8-module-hackrf \
+      soapysdr0.8-module-lms7 soapysdr0.8-module-redpitaya soapysdr0.8-module-remote \
  && rm -rf /var/lib/apt/lists/*
 COPY --from=wsjtx /out/jt9 /out/wsprd /usr/local/bin/
 RUN useradd --system --uid 1000 --home /data rustysdr \

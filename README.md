@@ -13,7 +13,7 @@ La misma aplicación funciona como **servidor web en Docker** y como **app de es
 | --- | --- |
 | `crates/rsdr-core` | Configuración (`config.toml`), frecuencias legibles y protocolo v2 |
 | `crates/rsdr-dsp` | FFT de la cascada, filtros, demoduladores, AGC y códec ADPCM |
-| `crates/rsdr-device` | Drivers: RTL-SDR por USB (Rust puro), rtl_tcp y simulado |
+| `crates/rsdr-device` | Drivers: RTL-SDR por USB (Rust puro), rtl_tcp, SoapySDR y simulado |
 | `crates/rsdr-server` | Servidor HTTP/WebSocket con la web embebida y compatibilidad con OpenWebRX+ en `/ws/` |
 | `apps/rustysdr` | Binario del servidor |
 | `apps/desktop` | App de escritorio con Tauri 2 |
@@ -59,6 +59,26 @@ incluido su upconverter para HF. Con `device = "auto"` usa el primero que encuen
 - **macOS:** funciona sin instalar nada.
 
 Si el RTL-SDR está en otra máquina, compartilo con `rtl_tcp` y usá `device = "rtl_tcp:IP:1234"`.
+
+## Usar otros SDR (SoapySDR)
+
+Con [SoapySDR](https://github.com/pothosware/SoapySDR) 0.8 se pueden usar SDRplay, Airspy, HackRF, LimeSDR, PlutoSDR,
+BladeRF, USRP y cualquier otro equipo que tenga un módulo. RustySDR busca la biblioteca al usarla: no hace falta para
+compilar ni para el RTL-SDR.
+
+1. Instalá SoapySDR y el módulo de tu equipo, y comprobá que `SoapySDRUtil --find` lo vea.
+   - **Linux (Debian/Ubuntu):** `apt install libsoapysdr0.8 soapysdr-tools soapysdr0.8-module-airspy` (o el tuyo).
+   - **Windows:** el instalador de [PothosSDR](https://downloads.myriadrf.org/builds/PothosSDR/).
+   - **macOS:** `brew install soapysdr` y el módulo del equipo.
+   - **Docker:** la imagen ya trae Airspy, BladeRF, HackRF, LimeSDR, Red Pitaya y SoapyRemote.
+   - **SDRplay:** necesita además su API, que es cerrada y se baja de su sitio, y el módulo SoapySDRPlay3.
+2. En Configuración → Receptores, elegí **SoapySDR** y después el equipo. Aparecen sus antenas, sus etapas de ganancia y
+   sus anchos de banda.
+
+Si el equipo no tiene el ancho de banda de un perfil, RustySDR usa el siguiente más grande y lo convierte. Si la
+biblioteca está en otra carpeta, indicala con la variable `RSDR_SOAPY_LIB`.
+
+Este driver está probado contra una biblioteca simulada, todavía no con equipos reales.
 
 ## Filtro, bandas y bookmarks
 

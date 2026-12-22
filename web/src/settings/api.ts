@@ -46,8 +46,29 @@ export interface ReceiverCfg {
   gain: number | null;
   ppm: number;
   bias_tee: boolean;
+  /** Lo que sigue es solo para los equipos de SoapySDR. */
+  antenna?: string | null;
+  gains?: Record<string, number>;
+  settings?: Record<string, string>;
   background: BackgroundCfg;
   profile: ProfileCfg[];
+}
+
+export interface SoapyFound {
+  label: string;
+  /** Lo que va después de `soapy:`. */
+  args: string;
+}
+
+/** Lo que ofrece un equipo de SoapySDR. */
+export interface SoapyAbilities {
+  hardware: string;
+  antennas: string[];
+  gain: [number, number];
+  stages: { name: string; min: number; max: number }[];
+  agc: boolean;
+  /** Anchos de banda: de tanto a tanto (iguales = ese solo). */
+  rates: [number, number][];
 }
 
 /** Qué decodificar cuando no hay nadie conectado. */
@@ -169,6 +190,9 @@ export const api = {
   getConfig: () => call<ConfigResponse>('GET', '/api/v2/admin/config'),
   putConfig: (c: Config) => call<{ saved: boolean; restart_required: boolean }>('PUT', '/api/v2/admin/config', c),
   devices: () => call<{ rtlsdr: number }>('GET', '/api/v2/admin/devices'),
+  soapyFind: () => call<SoapyFound[]>('GET', '/api/v2/admin/devices/soapy'),
+  soapyAbilities: (args: string) =>
+    call<SoapyAbilities>('GET', `/api/v2/admin/devices/soapy?args=${encodeURIComponent(args)}`),
   users: () => call<UserInfo[]>('GET', '/api/v2/admin/users'),
   addUser: (user: string, password: string) => call<UserInfo[]>('POST', '/api/v2/admin/users', { user, password }),
   removeUser: (user: string) => call<UserInfo[]>('DELETE', `/api/v2/admin/users/${encodeURIComponent(user)}`),

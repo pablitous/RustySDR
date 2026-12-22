@@ -1,21 +1,25 @@
-//! Drivers de receptores: RTL-SDR por USB (V4 incluido), rtl_tcp por red y uno simulado.
+//! Drivers de receptores: RTL-SDR por USB (V4 incluido), rtl_tcp por red, cualquiera que tenga SoapySDR y
+//! uno simulado.
 
 mod rtl_tcp;
 mod rtlsdr;
 mod simulated;
+pub mod soapy;
 
 pub use num_complex::Complex32;
 pub use rtl_tcp::RtlTcpDevice;
 pub use rtlsdr::RtlSdrDevice;
 pub use simulated::SimulatedDevice;
+pub use soapy::SoapyDevice;
 
 use rsdr_core::config::ReceiverConfig;
 use rsdr_core::{Hz, Text};
+use std::collections::BTreeMap;
 
 #[derive(Debug, thiserror::Error)]
 pub enum DeviceError {
     #[error(
-        "tipo de dispositivo desconocido: {0:?} (usá auto, simulated, rtlsdr, rtlsdr:<índice o serie> o rtl_tcp:<host:puerto>)"
+        "tipo de dispositivo desconocido: {0:?} (usá auto, simulated, rtlsdr, rtlsdr:<índice o serie>, rtl_tcp:<host:puerto> o soapy:<equipo>)"
     )]
     Unknown(String),
     #[error("no se encontró ningún RTL-SDR conectado")]
@@ -29,8 +33,8 @@ impl DeviceError {
     pub fn text(&self) -> Text {
         match self {
             DeviceError::Unknown(s) => rsdr_core::text!(
-                "tipo de dispositivo desconocido: {s:?} (usá auto, simulated, rtlsdr, rtlsdr:<índice o serie> o rtl_tcp:<host:puerto>)",
-                "unknown device type: {s:?} (use auto, simulated, rtlsdr, rtlsdr:<index or serial> or rtl_tcp:<host:port>)"
+                "tipo de dispositivo desconocido: {s:?} (usá auto, simulated, rtlsdr, rtlsdr:<índice o serie>, rtl_tcp:<host:puerto> o soapy:<equipo>)",
+                "unknown device type: {s:?} (use auto, simulated, rtlsdr, rtlsdr:<index or serial>, rtl_tcp:<host:port> or soapy:<device>)"
             ),
             DeviceError::NotFound => rsdr_core::text!(
                 "no se encontró ningún RTL-SDR conectado",
@@ -63,6 +67,10 @@ pub struct DeviceOptions {
     pub gain_db: Option<f32>,
     pub ppm: i32,
     pub bias_tee: bool,
+    /// Lo que sigue es solo para SoapySDR.
+    pub antenna: Option<String>,
+    pub gains: BTreeMap<String, f32>,
+    pub settings: BTreeMap<String, String>,
 }
 
 impl From<&ReceiverConfig> for DeviceOptions {
@@ -71,6 +79,9 @@ impl From<&ReceiverConfig> for DeviceOptions {
             gain_db: r.gain,
             ppm: r.ppm,
             bias_tee: r.bias_tee,
+            antenna: r.antenna.clone(),
+            gains: r.gains.clone(),
+            settings: r.settings.clone(),
         }
     }
 }
@@ -93,6 +104,7 @@ pub fn open(spec: &str, opts: DeviceOptions) -> Result<Opened, DeviceError> {
         "simulated" | "simulado" => Box::new(SimulatedDevice::new()),
         "rtlsdr" | "rtl-sdr" | "rtl_sdr" => Box::new(RtlSdrDevice::new(arg, opts)),
         "rtl_tcp" | "rtltcp" => Box::new(RtlTcpDevice::new(arg, opts)),
+        "soapy" | "soapysdr" => Box::new(SoapyDevice::new(arg, opts)),
         "auto" => {
             if rtlsdr::count() > 0 {
                 Box::new(RtlSdrDevice::new("", opts))
