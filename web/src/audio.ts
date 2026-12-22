@@ -71,6 +71,16 @@ export class AudioPlayer {
   /** Muestras reproducidas desde que se abrió la página (sin contar los silencios por falta de datos). */
   played = 0;
 
+  /** Si el navegador deja sonar sin un clic. Algunos lo permiten al recargar una página que ya se estaba usando. */
+  async allowed(): Promise<boolean> {
+    const ctx = new AudioContext();
+    // Si no lo permite, `resume` no contesta nunca.
+    await Promise.race([ctx.resume().catch(() => {}), new Promise((done) => setTimeout(done, 700))]);
+    const ok = ctx.state === 'running';
+    void ctx.close().catch(() => {});
+    return ok;
+  }
+
   /** Debe llamarse desde un clic (política de reproducción automática de los navegadores). */
   async start(rate: number) {
     if (this.ctx && this.rate === rate) {

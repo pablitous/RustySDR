@@ -7,7 +7,7 @@ import { canShiftFilter, maxZoom, snapOffset, viewRange } from '../tuning';
 import { dragFilter, nudgeFilter, resetFilter, type Grip } from '../filter';
 import { useWidth } from '../useWidth';
 import { tuneSteps } from '../steps';
-import { zoomAround, zoomAt, zoomTo } from '../zoom';
+import { zoomAround, zoomAt, zoomTo, justRestored, startView, viewKey } from '../zoom';
 import { useT } from '../i18n';
 import { useDataSaver } from '../useDataSaver';
 import { RdsInfo } from './RdsInfo';
@@ -35,7 +35,7 @@ export function Waterfall() {
   const viewCenter = useApp((s) => s.viewCenter);
   const set = useApp((s) => s.set);
   const t = useT();
-  const rxKey = rx ? `${rx.receiver}/${rx.profile}/${rx.fft_size}` : '';
+  const rxKey = viewKey(rx);
   // Vista actual en fracciones de la banda, para el dibujo (fuera de React).
   const viewRef = useRef({ start: 0, span: 1 });
   const drag = useRef<{
@@ -109,12 +109,12 @@ export function Waterfall() {
   }, [rxKey, set]);
 
   // Al cambiar de perfil se vuelve a ver toda la banda.
-  useEffect(() => set({ zoom: 1, viewCenter: 0 }), [rxKey, set]);
+  useEffect(startView, [rxKey]);
 
   // Si la sintonía sale de la vista (flechas, frecuencia escrita), la vista la sigue.
   useEffect(() => {
     const s = useApp.getState();
-    if (!s.rx || s.zoom === 1) return;
+    if (!s.rx || s.zoom === 1 || justRestored()) return;
     const v = viewRange(s.rx.sample_rate, s.zoom, s.viewCenter);
     if (s.tunedOffset < v.lo || s.tunedOffset > v.lo + v.span) s.set({ viewCenter: s.tunedOffset });
   }, [tunedOffset]);

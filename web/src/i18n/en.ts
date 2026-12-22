@@ -52,6 +52,7 @@ export const en: Dict = {
     yes: 'Change it',
     no: 'Stay here',
     listen: 'Someone shared what they were listening to.',
+    again: 'You were listening. Click anywhere to go on.',
     silent: 'Just watch',
   },
   bookmarks: {

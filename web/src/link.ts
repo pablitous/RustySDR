@@ -23,10 +23,11 @@ const PARTS = {
 interface LinkStore {
   /** Cambiar de perfil afecta a otros: qué perfil, a cuántos, y qué hacer con la respuesta. */
   ask: { profile: string; others: number; answer: (yes: boolean) => void } | null;
-  /** El enlace es para escuchar, y el navegador pide un clic antes de dejar salir sonido. */
-  listen: boolean;
+  /** Hay que escuchar, por un enlace o porque se recargó la página, y el navegador pide un clic antes de dejar
+   *  salir sonido. */
+  listen: 'shared' | 'again' | null;
 }
-export const useLink = create<LinkStore>(() => ({ ask: null, listen: false }));
+export const useLink = create<LinkStore>(() => ({ ask: null, listen: null }));
 
 const isMode = (m: string | null): m is ModeName => m !== null && Object.hasOwn(MODE_LABELS, m);
 
@@ -242,7 +243,7 @@ function applyAudio(q: URLSearchParams) {
   if (q.get('play') === 'off' && audioOn) void connection.setAudio(false);
   if (q.get('play') !== 'on' || audioOn) return;
   if (navigator.userActivation?.hasBeenActive) void connection.setAudio(true);
-  else useLink.setState({ listen: true });
+  else useLink.setState({ listen: 'shared' });
 }
 
 /** El enlace que se está aplicando: uno nuevo deja sin efecto al anterior. */

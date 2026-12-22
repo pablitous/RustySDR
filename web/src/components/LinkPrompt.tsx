@@ -33,10 +33,11 @@ export function LinkPrompt() {
     );
   }
   if (!listen || audioOn) return null;
-  const close = () => useLink.setState({ listen: false });
+  const text = listen === 'again' ? t.link.again : t.link.listen;
+  const close = () => useLink.setState({ listen: null });
   return (
-    <div className="link-prompt" role="dialog" aria-label={t.link.listen} onKeyDown={(e) => e.key === 'Escape' && close()}>
-      <p>{t.link.listen}</p>
+    <div className="link-prompt" role="dialog" aria-label={text} onKeyDown={(e) => e.key === 'Escape' && close()}>
+      <p>{text}</p>
       <div className="actions">
         <button
           className="play"

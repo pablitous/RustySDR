@@ -50,6 +50,7 @@ export const es = {
     yes: 'Cambiar',
     no: 'Quedarme acá',
     listen: 'Te compartieron lo que estaban escuchando.',
+    again: 'Estabas escuchando. Para seguir, hacé clic en cualquier parte.',
     silent: 'Solo mirar',
   },
   bookmarks: {

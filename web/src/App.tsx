@@ -15,6 +15,8 @@ import { listenForLinks } from './link';
 import { listenForTuning } from './tuneLink';
 import { scanner, useScan } from './scanner';
 import { audioPlayer } from './audio';
+import { reloadOnKey, resumeAudio, saveAudio } from './resume';
+import { saveView } from './zoom';
 import { useT } from './i18n';
 import { Icon } from './components/Icon';
 import { StationLabel } from './components/StationLabel';
@@ -32,9 +34,18 @@ export function App() {
 
   useEffect(() => {
     connection.connect();
-    const leave = () => connection.leave();
+    const leave = () => {
+      saveView();
+      saveAudio();
+      connection.leave();
+    };
     window.addEventListener('pagehide', leave);
     return () => window.removeEventListener('pagehide', leave);
+  }, []);
+  useEffect(() => {
+    void resumeAudio();
+    window.addEventListener('keydown', reloadOnKey);
+    return () => window.removeEventListener('keydown', reloadOnKey);
   }, []);
   useEffect(() => listenForTuning(), []);
   useEffect(() => listenForLinks(), []);
