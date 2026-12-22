@@ -1,4 +1,5 @@
 // Tipos del protocolo v2. Espejo de crates/rsdr-core/src/protocol.rs.
+import type { RecordFormat } from './encoders';
 
 export const PROTOCOL_VERSION = 2;
 
@@ -357,6 +358,7 @@ export type ServerMessage =
       modes: ModeInfo[];
       /** Últimos mensajes del chat; `null` si está apagado. */
       chat: ChatLine[] | null;
+      record_format: RecordFormat;
     }
   | ({ type: 'chat' } & ChatLine)
   | { type: 'goodbye'; message: string }

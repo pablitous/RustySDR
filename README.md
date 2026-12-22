@@ -290,8 +290,10 @@ oyentes conectados.
 
 ## Grabar y escanear
 
-**REC** graba lo que estás escuchando y, al parar, descarga un archivo WAV con la hora UTC, la frecuencia y el modo en el nombre.
-La grabación se arma en tu navegador: no ocupa lugar en el servidor, y el volumen no la afecta.
+**REC** graba lo que estás escuchando y, al parar, descarga un archivo con la hora UTC, la frecuencia y el modo en el nombre.
+La grabación se arma en tu navegador: no ocupa lugar en el servidor, y el volumen no la afecta. El formato se elige en
+**Configuración → General → Grabaciones**: WAV, MP3, FLAC (igual al WAV, pero más chico) u Opus (el que menos ocupa). Si el navegador
+no puede grabar en el elegido, guarda en WAV y avisa.
 
 **SCAN** busca señales en la banda visible y se queda en la primera que encuentra; 3 segundos después de que se corta, sigue. Puede
 recorrer todos los bookmarks, solo los tuyos, o todos los canales según el paso de sintonía. **Saltear** ignora una señal por dos

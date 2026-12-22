@@ -1,5 +1,6 @@
 import type { Config, ConfigResponse } from './api';
 import { Field, NumberInput, RestartBadge, Toggle } from './fields';
+import { RECORD_FORMATS, type RecordFormat } from '../encoders';
 import { LANGS, type Lang, locale, useT } from '../i18n';
 
 const FFT_SIZES = [1024, 2048, 4096, 8192, 16384, 32768];
@@ -91,6 +92,23 @@ export function GeneralSection({
             />
           </Field>
         </div>
+      </section>
+
+      <section className="card">
+        <h2>{g.recording}</h2>
+        <Field label={g.recordFormat} hint={g.recordHints[s.record_format]}>
+          <select
+            value={s.record_format}
+            onChange={(e) => update((c) => void (c.server.record_format = e.target.value as RecordFormat))}
+          >
+            {RECORD_FORMATS.map((f) => (
+              <option key={f} value={f}>
+                {g.recordFormats[f]}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <p className="hint">{g.recordingHint}</p>
       </section>
 
       <section className="card">

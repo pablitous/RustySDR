@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { RecordFormat } from './encoders';
 import { tuningStep } from './tuning';
 import type { Bandplan, Bookmark, CallInfo, ChatLine, CallModeName, Decoded, DigitalMode, ImageInfo, ModeInfo, ModeName, RdsInfo, ReceiverInfo, ReceiverState } from './protocol';
 
@@ -80,6 +81,8 @@ export interface AppStore {
   error: string | null;
   /** Mensajes del chat; `null` si está apagado. */
   chat: ChatLine[] | null;
+  /** Formato de las grabaciones, según la configuración del servidor. */
+  recordFormat: RecordFormat;
   /** Último aviso de la administración, hasta que se cierra. */
   announcement: string | null;
   /** Por qué el servidor cerró la conexión: no se vuelve a conectar solo. */
@@ -134,6 +137,7 @@ export const useApp = create<AppStore>((set) => ({
   stepOverride: Number(localStorage.getItem('rustysdr.step')) || null,
   error: null,
   chat: null,
+  recordFormat: 'wav',
   announcement: null,
   goodbye: null,
   set: (patch) => set(patch),

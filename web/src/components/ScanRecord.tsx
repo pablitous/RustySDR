@@ -13,6 +13,7 @@ const clock = (s: number) =>
 export function ScanRecord() {
   const t = useT();
   const audioOn = useApp((s) => s.audioOn);
+  const format = useApp((s) => s.recordFormat);
   const { on, seconds } = useRecorder();
 
   // Sin audio no llega nada que grabar: se cierra el archivo.
@@ -34,8 +35,8 @@ export function ScanRecord() {
         disabled={!audioOn}
         aria-pressed={on}
         aria-label={t.record.label}
-        title={!audioOn ? t.record.needsAudio : on ? t.record.stop : t.record.start}
-        onClick={() => (on ? recorder.stop() : recorder.start())}
+        title={!audioOn ? t.record.needsAudio : on ? t.record.stop : t.record.start(format.toUpperCase())}
+        onClick={() => (on ? recorder.stop() : void recorder.start(format))}
       >
         <span className="rec-dot" aria-hidden /> {on ? clock(seconds) : 'REC'}
       </button>

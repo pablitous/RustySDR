@@ -214,6 +214,19 @@ pub struct ServerConfig {
     /// navegador. Cada visitante lo puede cambiar.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub language: Option<Lang>,
+    /// En qué formato se descargan las grabaciones (REC).
+    pub record_format: RecordFormat,
+}
+
+/// Formato de las grabaciones. Las arma el navegador de quien escucha.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum RecordFormat {
+    #[default]
+    Wav,
+    Mp3,
+    Flac,
+    Opus,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -456,6 +469,7 @@ impl Default for ServerConfig {
             fft_fps: 25,
             legacy_protocol: true,
             language: None,
+            record_format: RecordFormat::default(),
         }
     }
 }
@@ -1269,6 +1283,15 @@ mod tests {
         assert_eq!(c.receivers.len(), 1);
         assert_eq!(c.receivers[0].device, "auto");
         assert_eq!(c.receivers[0].profiles, default_profiles());
+    }
+
+    #[test]
+    fn record_format_is_chosen_by_name() {
+        let read = |s: &str| Config::from_toml_str(s).map(|c| c.server.record_format);
+        assert_eq!(read("").unwrap(), RecordFormat::Wav);
+        let opus = "[server]\nrecord_format = 'opus'";
+        assert_eq!(read(opus).unwrap(), RecordFormat::Opus);
+        assert!(read("[server]\nrecord_format = 'ogg'").is_err());
     }
 
     #[test]

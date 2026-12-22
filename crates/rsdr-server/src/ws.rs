@@ -118,6 +118,7 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>, who: Visitor) -> any
             receivers: app.receivers.iter().map(|r| r.info()).collect(),
             modes,
             chat: chat_on.then(|| clients.chat_history()),
+            record_format: app.config.server.record_format,
         }))
         .await?;
 

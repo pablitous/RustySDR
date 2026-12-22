@@ -4,6 +4,7 @@
 //! - Mensajes binarios: cabecera de 8 bytes ([`FrameHeader`]) seguida del contenido.
 
 use crate::Text;
+use crate::config::RecordFormat;
 use serde::{Deserialize, Serialize};
 
 /// Versión del protocolo; el cliente la envía en `hello`.
@@ -95,6 +96,9 @@ pub enum ServerMessage {
         /// Últimos mensajes del chat; `None` si está apagado.
         #[serde(default)]
         chat: Option<Vec<ChatLine>>,
+        /// En qué formato se guardan las grabaciones.
+        #[serde(default)]
+        record_format: RecordFormat,
     },
     /// Mensaje nuevo en el chat.
     Chat(ChatLine),

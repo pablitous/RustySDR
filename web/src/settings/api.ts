@@ -1,6 +1,7 @@
 // API de la pantalla de configuración (`/api/v2/auth/*` y `/api/v2/admin/*`).
 // La sesión va en una cookie HttpOnly que pone el servidor.
 
+import type { RecordFormat } from '../encoders';
 import { currentLang, type Lang } from '../i18n';
 
 export interface Location {
@@ -18,6 +19,8 @@ export interface ServerCfg {
   legacy_protocol: boolean;
   /** Idioma predeterminado de la interfaz; null o ausente = el del navegador. */
   language?: Lang | null;
+  /** Formato de las grabaciones. */
+  record_format: RecordFormat;
 }
 
 export interface ProfileCfg {

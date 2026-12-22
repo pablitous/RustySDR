@@ -1,10 +1,12 @@
-// Grabación de lo que se escucha, en este navegador: al terminar se descarga un WAV.
+// Grabación de lo que se escucha, en este navegador: al terminar se descarga un archivo.
 import { create } from 'zustand';
+import { prepareEncoder, type Encoder, type MakeEncoder, type RecordFormat } from './encoders';
+import { t as tNow } from './i18n';
 import { useApp } from './store';
 import { MODE_LABELS } from './tuning';
 
 /** Con más que esto se cierra el archivo y se empieza otro (unas 8 horas, o 2 en FM comercial). */
-const MAX_BYTES = 700e6;
+const MAX_SAMPLES = 350e6;
 
 interface RecorderStore {
   on: boolean;
@@ -14,34 +16,24 @@ interface RecorderStore {
 
 export const useRecorder = create<RecorderStore>(() => ({ on: false, seconds: 0 }));
 
-/** Archivo WAV de un canal y 16 bits. */
-export function wavFile(chunks: Int16Array[], rate: number): Blob {
-  const bytes = chunks.reduce((n, c) => n + c.byteLength, 0);
-  const v = new DataView(new ArrayBuffer(44));
-  const text = (at: number, s: string) => [...s].forEach((c, i) => v.setUint8(at + i, c.charCodeAt(0)));
-  text(0, 'RIFF');
-  v.setUint32(4, 36 + bytes, true);
-  text(8, 'WAVEfmt ');
-  v.setUint32(16, 16, true);
-  v.setUint16(20, 1, true);
-  v.setUint16(22, 1, true);
-  v.setUint32(24, rate, true);
-  v.setUint32(28, rate * 2, true);
-  v.setUint16(32, 2, true);
-  v.setUint16(34, 16, true);
-  text(36, 'data');
-  v.setUint32(40, bytes, true);
-  return new Blob([v.buffer, ...(chunks as Int16Array<ArrayBuffer>[])], { type: 'audio/wav' });
-}
-
 class Recorder {
-  private chunks: Int16Array[] = [];
+  private make: MakeEncoder | null = null;
+  private encoder: Encoder | null = null;
   private samples = 0;
   private rate = 0;
   private name = '';
+  private starting = false;
 
-  start() {
-    this.reset();
+  async start(format: RecordFormat) {
+    if (this.starting) return;
+    this.starting = true;
+    try {
+      this.make = await prepareEncoder(format);
+    } catch {
+      useApp.getState().set({ error: tNow().record.fallback(format.toUpperCase()) });
+      this.make = await prepareEncoder('wav');
+    }
+    this.starting = false;
     useRecorder.setState({ on: true, seconds: 0 });
   }
 
@@ -52,45 +44,46 @@ class Recorder {
 
   /** Llega audio (−1 a 1), antes del volumen: el silencio de la página no afecta la grabación. */
   push(audio: Float32Array, rate: number) {
-    if (!useRecorder.getState().on) return;
-    // Un WAV tiene una sola tasa: al pasar a FM comercial, o volver, sigue en otro archivo.
-    if (this.samples && (rate !== this.rate || this.samples * 2 > MAX_BYTES)) this.save();
-    if (!this.samples) {
+    if (!useRecorder.getState().on || !this.make) return;
+    // Un archivo tiene una sola tasa: al pasar a FM comercial, o volver, sigue en otro.
+    if (this.encoder && (rate !== this.rate || this.samples > MAX_SAMPLES)) this.save();
+    if (!this.encoder) {
       this.rate = rate;
       this.name = fileName();
+      this.encoder = this.make(rate);
     }
     const out = new Int16Array(audio.length);
     for (let i = 0; i < audio.length; i++) out[i] = Math.max(-1, Math.min(1, audio[i])) * 32767;
-    this.chunks.push(out);
+    this.encoder.push(out);
     this.samples += out.length;
     const seconds = Math.floor(this.samples / rate);
     if (seconds !== useRecorder.getState().seconds) useRecorder.setState({ seconds });
   }
 
   private save() {
-    if (this.samples) {
-      const url = URL.createObjectURL(wavFile(this.chunks, this.rate));
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = this.name;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    }
-    this.reset();
-  }
-
-  private reset() {
-    this.chunks = [];
+    const { encoder, name } = this;
+    this.encoder = null;
     this.samples = 0;
+    encoder?.finish().then(
+      (file) => {
+        const url = URL.createObjectURL(file);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${name}.${encoder.extension}`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      },
+      () => useApp.getState().set({ error: tNow().record.failed }),
+    );
   }
 }
 
-/** Hora UTC, frecuencia y modo: `RustySDR_20261222_031500Z_14074.0kHz_USB.wav`. */
+/** Hora UTC, frecuencia y modo: `RustySDR_20261222_031500Z_14074.0kHz_USB`. */
 function fileName() {
   const { rx, tunedOffset, mode } = useApp.getState();
   const time = new Date().toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '_');
   const khz = (((rx?.center_hz ?? 0) + tunedOffset) / 1e3).toFixed(1);
-  return `RustySDR_${time}Z_${khz}kHz_${MODE_LABELS[mode].replace(/[^\w-]+/g, '-')}.wav`;
+  return `RustySDR_${time}Z_${khz}kHz_${MODE_LABELS[mode].replace(/[^\w-]+/g, '-')}`;
 }
 
 export const recorder = new Recorder();
