@@ -201,9 +201,9 @@ llegan en partes se muestran enteros cuando llega la última.
 Los mensajes van sin cifrar y pueden traer datos personales, por ejemplo de hospitales o emergencias. En muchos países no
 se pueden divulgar: tenelo en cuenta si tu RustySDR está abierto a otras personas.
 
-## Aviones: ADS-B, ACARS y VDL2
+## Aviones: ADS-B, ACARS, VDL2 y HFDL
 
-Los tres se decodifican dentro de RustySDR, sin programas aparte.
+Los cuatro se decodifican dentro de RustySDR, sin programas aparte.
 
 - **ADS-B** (1090 MHz; perfil «ADS-B (aviones)», de 2,4 MHz) lee la posición, la altura, la velocidad, el rumbo, el vuelo
   y el código de cada avión, y lo muestra en la lista y en el mapa, apuntando hacia donde va. Los aviones salen del mapa a
@@ -212,8 +212,20 @@ Los tres se decodifican dentro de RustySDR, sin programas aparte.
   dañadas se corrigen si son pocas; si no, el mensaje no se muestra.
 - **VDL2** es la versión digital, más rápida (136,975 MHz y vecinas). Se ven los mensajes ACARS que lleva adentro y los
   avisos de conexión, que a veces traen la posición del avión. Los demás datos de la red no se interpretan.
+- **HFDL** es lo mismo en onda corta, y por eso llega de aviones a miles de kilómetros, sobre todo cruzando océanos. Los
+  bookmarks traen las frecuencias de cada estación de tierra; cada una transmite un aviso cada 32 segundos, así que en
+  menos de un minuto se sabe si llega. Muchos mensajes traen la posición, que se ve en el mapa.
 
-En ACARS y VDL2 el botón «Sin texto» muestra también los mensajes que son solo pruebas de enlace.
+En ACARS, VDL2 y HFDL el botón «Sin texto» muestra también las pruebas de enlace y los avisos de las estaciones.
+
+## Llamadas y alertas: DSC, SELCAL, tonos y EAS
+
+- **DSC HF** (por ejemplo 8.414,5 kHz) y **DSC VHF** (canal 70, 156,525 MHz) son las llamadas digitales de los barcos:
+  quién llama a quién, en qué canal van a hablar, y los pedidos de socorro, que salen resaltados y con su posición en el
+  mapa.
+- **SELCAL AM** y **SELCAL USB** muestran el código de cuatro letras con el que las torres llaman a cada avión en HF.
+- **DTMF/ZVEI** lee los tonos de teléfono y las llamadas de cinco tonos que usan algunos handys (ZVEI, CCIR, EEA y EIA).
+- **EAS** lee las alertas de emergencia de las radios de Estados Unidos y Canadá: el tipo, las zonas y hasta cuándo valen.
 
 ## Sensores: ISM
 

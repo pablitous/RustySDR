@@ -19,6 +19,7 @@ export type SpotMode =
   | 'ais'
   | 'adsb'
   | 'vdl2'
+  | 'hfdl'
   | 'dsc'
   | 'dscvhf';
 /** Modos que dan texto corrido. */
@@ -203,7 +204,7 @@ export interface Decoded {
   /** Mensaje de un avión o para un avión (`callsign` es la matrícula). */
   acars?: {
     flight?: string | null;
-    /** Tipo de mensaje: dos caracteres, o `XID` si es un aviso de conexión de VDL2. */
+    /** Tipo de mensaje: dos caracteres, o un nombre propio en VDL2 y HFDL (`XID`, `POS`, `SPDU`…). */
     label: string;
     /** Del avión a tierra. */
     downlink: boolean;

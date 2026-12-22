@@ -223,6 +223,58 @@ pub fn viterbi(bits: &[bool], states: usize, convolve: Convolve) -> (Vec<bool>, 
     (data, cost[0])
 }
 
+/// Viterbi con bits blandos (positivo = 1) para un código de largo `k`, con un bit de salida por
+/// polinomio (el bit más nuevo es el 0). Empieza en ceros y termina en cualquier estado.
+pub fn viterbi_soft(soft: &[f32], k: usize, polys: &[u32]) -> Vec<bool> {
+    let states = 1usize << (k - 1);
+    // Los bits que manda cada transición: el estado anterior y el bit que entra.
+    let sent: Vec<u32> = (0..2 * states as u32)
+        .map(|r| {
+            polys
+                .iter()
+                .enumerate()
+                .fold(0, |v, (i, p)| v | ((r & p).count_ones() & 1) << i)
+        })
+        .collect();
+    let mut score = vec![f32::MIN / 4.0; states];
+    score[0] = 0.0;
+    let mut from = Vec::with_capacity(soft.len() / polys.len());
+    let mut gain = vec![0.0f32; 1 << polys.len()];
+    for step in soft.chunks_exact(polys.len()) {
+        for (c, g) in gain.iter_mut().enumerate() {
+            *g = step
+                .iter()
+                .enumerate()
+                .map(|(i, s)| if c >> i & 1 == 1 { *s } else { -*s })
+                .sum();
+        }
+        let mut next = vec![0.0f32; states];
+        let mut back = vec![false; states];
+        for to in 0..states {
+            let (a, b) = (to >> 1, (to >> 1) | (states / 2));
+            let via = |old: usize| score[old] + gain[sent[old << 1 | to & 1] as usize];
+            let (va, vb) = (via(a), via(b));
+            (next[to], back[to]) = if vb > va { (vb, true) } else { (va, false) };
+        }
+        score = next;
+        from.push(back);
+    }
+    let mut state = (0..states)
+        .max_by(|&a, &b| score[a].total_cmp(&score[b]))
+        .unwrap_or(0);
+    let mut data: Vec<bool> = from
+        .iter()
+        .rev()
+        .map(|back| {
+            let bit = state & 1 == 1;
+            state = (state >> 1) | (usize::from(back[state]) * states / 2);
+            bit
+        })
+        .collect();
+    data.reverse();
+    data
+}
+
 /// Quita (o pone) el blanqueo: una secuencia seudoaleatoria de 9 bits.
 pub fn whiten(bits: &mut [bool]) {
     let mut register = 0b1_1100_1001u16;

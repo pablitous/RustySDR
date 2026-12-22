@@ -655,7 +655,7 @@ export const es = {
     onlyEmpty: (count: number) => `Llegaron ${count} sin texto.`,
     listening: 'Esperando mensajes. Son cortos y salteados: puede pasar un rato entre uno y otro.',
     labelTitle: 'Tipo de mensaje',
-    labels: { _d: 'acuse', Q0: 'prueba de enlace', SQ: 'aviso de estación', XID: 'conexión', TXT: 'texto' } as Record<string, string>,
+    labels: { _d: 'acuse', Q0: 'prueba de enlace', SQ: 'aviso de estación', XID: 'conexión', TXT: 'texto', LINK: 'conexión', POS: 'posición', SPDU: 'aviso de estación' } as Record<string, string>,
     down: 'Del avión a tierra',
     up: 'De tierra al avión',
     more: 'sigue en otro mensaje',

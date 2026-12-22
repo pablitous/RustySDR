@@ -54,6 +54,7 @@ export const DIGITAL: Record<
   adsb: { label: 'ADS-B', panel: 'plane', step: 100_000 },
   acars: { label: 'ACARS', panel: 'acars', step: 25_000 },
   vdl2: { label: 'VDL2', panel: 'acars', step: 25_000 },
+  hfdl: { label: 'HFDL', panel: 'acars', step: 1000 },
   ism: { label: 'ISM', panel: 'sensor', step: 10_000 },
   cwdecoder: { label: 'CW Decoder', panel: 'text', step: 10 },
   rtty170: { label: 'RTTY 45/170', panel: 'text', step: 10 },
@@ -123,6 +124,7 @@ function filterLimits(mode: ModeName): [number, number] {
     case 'fax':
     case 'sstv':
     case 'selcalusb':
+    case 'hfdl':
       return [0, 5_000];
     case 'cw':
     case 'cwdecoder':

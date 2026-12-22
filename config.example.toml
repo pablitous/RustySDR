@@ -394,6 +394,22 @@ start_freq = "8.6751 MHz"
 waterfall_auto = true
 
 [[receiver.profile]]
+name = "DSC onda corta (barcos)"
+center = "8.6 MHz"
+sample_rate = "1.024 MHz"
+mode = "dsc"
+start_freq = "8.4145 MHz"
+waterfall_auto = true
+
+[[receiver.profile]]
+name = "HFDL (aviones)"
+center = "8.9 MHz"
+sample_rate = "1.024 MHz"
+mode = "hfdl"
+start_freq = "8.957 MHz"
+waterfall_auto = true
+
+[[receiver.profile]]
 name = "2 m"
 center = "145 MHz"
 sample_rate = "2.4 MHz"
@@ -416,6 +432,15 @@ center = "157 MHz"
 sample_rate = "2.4 MHz"
 mode = "nfm"
 start_freq = "156.8 MHz"
+tuning_step = 25000
+waterfall_auto = true
+
+[[receiver.profile]]
+name = "DSC VHF (barcos)"
+center = "157 MHz"
+sample_rate = "2.4 MHz"
+mode = "dscvhf"
+start_freq = "156.525 MHz"
 tuning_step = 25000
 waterfall_auto = true
 

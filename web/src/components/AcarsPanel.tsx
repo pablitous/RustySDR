@@ -6,7 +6,7 @@ import { MODE_LABELS } from '../tuning';
 
 const utc = (ms: number) => new Date(ms).toISOString().slice(11, 19);
 
-/** Mensajes de los aviones (ACARS por AM o VDL2), el más nuevo arriba. */
+/** Mensajes de los aviones (ACARS por AM, VDL2 o HFDL), el más nuevo arriba. */
 export function AcarsPanel() {
   const mode = useApp((s) => s.mode);
   const decoded = useApp((s) => s.decoded);
@@ -19,6 +19,8 @@ export function AcarsPanel() {
   const all = useMemo(() => decoded.filter((d) => d.mode === mode), [decoded, mode]);
   const rows = useMemo(() => all.filter((d) => empty || d.msg || d.lat !== undefined).reverse(), [all, empty]);
   const hidden = all.length - rows.length;
+  // Los avisos de las estaciones de tierra no son de ningún avión.
+  const planes = new Set(all.filter((d) => d.acars?.label !== 'SPDU').map((d) => d.callsign)).size;
 
   return (
     <aside className="decoded" aria-label={t.acars.label}>
@@ -26,7 +28,7 @@ export function AcarsPanel() {
         <div>
           <strong>{MODE_LABELS[mode]}</strong>
           <span className="muted"> · {formatMHz(dial)} MHz</span>
-          <div className="muted small">{t.acars.counts(all.length, new Set(all.map((d) => d.callsign)).size)}</div>
+          <div className="muted small">{t.acars.counts(all.length, planes)}</div>
         </div>
         <div className="decoded-actions">
           <button
@@ -61,7 +63,7 @@ export function AcarsPanel() {
                 <div className="aprs-line">
                   <span className="num muted">{utc(d.time)}</span>
                   <b>{d.callsign ?? '—'}</b>
-                  {d.acars?.flight && <span>{d.acars.flight}</span>}
+                  {d.acars?.flight && d.acars.flight !== d.callsign && <span>{d.acars.flight}</span>}
                   <span className="badge" title={t.acars.labelTitle}>
                     {(d.acars && t.acars.labels[d.acars.label]) ?? d.acars?.label}
                   </span>

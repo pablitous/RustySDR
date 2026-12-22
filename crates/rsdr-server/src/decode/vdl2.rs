@@ -84,7 +84,7 @@ fn read(f: &Vdl2Frame, freq: u64, now: i64) -> Option<Decoded> {
     let (to, from) = (Address::parse(&b[..4]), Address::parse(&b[4..8]));
     let (control, info) = (b[8], &b[9..]);
     let mut d = if control & 1 == 0 && info.starts_with(&[0xFF, 0xFF, 0x01]) {
-        acars(&info[3..], freq, now)?
+        acars(&info[3..], DigitalMode::Vdl2, freq, now)?
     } else if control & 0xEF == 0xAF {
         connection(info, freq, now)?
     } else if control & 1 == 0 && readable(info) {
@@ -120,13 +120,13 @@ fn readable(info: &[u8]) -> bool {
 }
 
 /// Un bloque de ACARS, igual que en AM pero sin los caracteres del comienzo.
-fn acars(b: &[u8], freq: u64, now: i64) -> Option<Decoded> {
+pub fn acars(b: &[u8], mode: DigitalMode, freq: u64, now: i64) -> Option<Decoded> {
     let b = b.strip_suffix(&[0x7F]).unwrap_or(b);
     if b.len() < 3 || crc(b.iter().copied()) != 0 {
         return None;
     }
     let body: Vec<u8> = b[..b.len() - 2].iter().map(|c| c & 0x7F).collect();
-    Some(Block::parse(&body)?.decoded(DigitalMode::Vdl2, freq, now))
+    Some(Block::parse(&body)?.decoded(mode, freq, now))
 }
 
 /// Un aviso de conexión (XID): cada dato viene con un número y su largo.

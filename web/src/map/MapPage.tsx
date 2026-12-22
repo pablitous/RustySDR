@@ -43,13 +43,14 @@ const MODES: SpotMode[] = [
   'ais',
   'adsb',
   'vdl2',
+  'hfdl',
   'dsc',
   'dscvhf',
 ];
 /** Los que tienen una posición exacta (o casi), y no un cuadro. */
 /** En DSC también son barcos: la posición la manda quien llama o pide socorro. */
 const isShip = (s: Spot) => s.mode === 'ais' || s.mode === 'dsc' || s.mode === 'dscvhf';
-const isPlane = (s: Spot) => s.mode === 'adsb' || s.mode === 'vdl2';
+const isPlane = (s: Spot) => s.mode === 'adsb' || s.mode === 'vdl2' || s.mode === 'hfdl';
 const MODE_COLORS: Record<SpotMode, string> = {
   ft8: '#38bdf8',
   ft4: '#a78bfa',
@@ -65,6 +66,7 @@ const MODE_COLORS: Record<SpotMode, string> = {
   ais: '#f59e0b',
   adsb: '#60a5fa',
   vdl2: '#22d3ee',
+  hfdl: '#818cf8',
   dsc: '#f87171',
   dscvhf: '#ef4444',
 };

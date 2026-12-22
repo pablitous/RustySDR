@@ -282,7 +282,7 @@ function color(s: Spot, kind: IconKind): string {
   if (s.ais?.kind === 'sar_aircraft') return SHAPES.rescue.color;
   if (s.adsb?.squawk && ALERTS.includes(s.adsb.squawk)) return '#ef4444';
   if (s.adsb?.on_ground && SHAPES[kind].color === SHAPES.jet.color) return '#94a3b8';
-  if (s.mode === 'vdl2') return '#22d3ee';
+  if (s.mode === 'vdl2' || s.mode === 'hfdl') return '#22d3ee';
   return SHAPES[kind].color;
 }
 

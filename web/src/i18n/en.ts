@@ -654,7 +654,7 @@ export const en: Dict = {
     onlyEmpty: (count: number) => `${count} arrived without text.`,
     listening: 'Waiting for messages. They are short and sparse: it can take a while between one and the next.',
     labelTitle: 'Message type',
-    labels: { _d: 'acknowledgement', Q0: 'link test', SQ: 'station notice', XID: 'connection', TXT: 'text' } as Record<string, string>,
+    labels: { _d: 'acknowledgement', Q0: 'link test', SQ: 'station notice', XID: 'connection', TXT: 'text', LINK: 'connection', POS: 'position', SPDU: 'station notice' } as Record<string, string>,
     down: 'From the aircraft to the ground',
     up: 'From the ground to the aircraft',
     more: 'continues in another message',

@@ -38,6 +38,7 @@ pub mod fax;
 pub mod fec;
 pub mod flex;
 pub mod fsk;
+pub mod hfdl;
 pub mod images;
 pub mod iq;
 pub mod ism;
@@ -90,6 +91,8 @@ pub enum DigitalMode {
     Adsb,
     /// VDL modo 2: el ACARS digital, en 136,975 MHz.
     Vdl2,
+    /// HFDL: el ACARS de onda corta.
+    Hfdl,
     /// Sensores de 433, 868 y 915 MHz, con `rtl_433`.
     Ism,
     /// ACARS: mensajes de los aviones, sobre AM.
@@ -148,7 +151,7 @@ struct Spec {
     interval_ms: u64,
 }
 
-const SPECS: [Spec; 38] = {
+const SPECS: [Spec; 39] = {
     use DigitalMode::*;
     const fn spec(
         mode: DigitalMode,
@@ -183,6 +186,7 @@ const SPECS: [Spec; 38] = {
         spec(Adsb, "adsb", "ADS-B", Mode::Am, (-4000, 4000), 0),
         spec(Vdl2, "vdl2", "VDL2", Mode::Am, (-9_000, 9_000), 0),
         spec(Acars, "acars", "ACARS", Mode::Am, (-4000, 4000), 0),
+        spec(Hfdl, "hfdl", "HFDL", Mode::Usb, (200, 2700), 0),
         spec(Ism, "ism", "ISM", Mode::Am, (-10_000, 10_000), 0),
         spec(Rtty170, "rtty170", "RTTY 45/170", Mode::Cw, (-170, 170), 0),
         spec(Rtty450, "rtty450", "RTTY 50/450", Mode::Cw, (-320, 320), 0),
@@ -272,6 +276,7 @@ impl DigitalMode {
             DigitalMode::Packet => Some(Box::new(aprs::AprsDecoder::new(ctx))),
             DigitalMode::Ais => Some(Box::new(ais::AisDecoder::spawn(&ctx.rx, ctx.tx.clone()))),
             DigitalMode::Acars => Some(Box::new(acars::AcarsDecoder::new(ctx))),
+            DigitalMode::Hfdl => Some(Box::new(hfdl::HfdlDecoder::new(ctx))),
             DigitalMode::Vdl2 => Some(Box::new(iq::IqDecoder::spawn(
                 ctx,
                 self,
@@ -352,7 +357,13 @@ impl DigitalMode {
         self.interval_ms() > 0
             || matches!(
                 self,
-                Self::Packet | Self::Ais | Self::Adsb | Self::Vdl2 | Self::Dsc | Self::DscVhf
+                Self::Packet
+                    | Self::Ais
+                    | Self::Adsb
+                    | Self::Vdl2
+                    | Self::Hfdl
+                    | Self::Dsc
+                    | Self::DscVhf
             )
     }
 

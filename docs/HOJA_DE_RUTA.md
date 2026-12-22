@@ -12,11 +12,11 @@ Una parte del manual se leyó resumida: conviene confirmar los detalles antes de
 2. [ ] **Reportes a PSKReporter y WSPRnet**, apagados por defecto. Después, APRS-IS y MQTT.
 3. [x] **Grabación de audio y escáner de bookmarks.**
 4. [x] **Driver SoapySDR** (ver abajo). Falta probarlo con un equipo real.
-5. [ ] **HFDL y DSC**, que sirven con un RTL-SDR Blog V4.
+5. [x] **HFDL y DSC**, que sirven con un RTL-SDR Blog V4.
 
 ## Modos que faltan
 
-- [ ] HFDL (aviones en onda corta)
+- [x] HFDL (aviones en onda corta)
 - [x] DSC (llamadas y socorro de barcos, en HF y VHF)
 - [ ] NXDN, M17, FreeDV
 - [ ] DRM, DAB, HD Radio
