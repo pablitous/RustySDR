@@ -32,7 +32,7 @@ export const DIGITAL: Record<
   {
     label: string;
     /** Con qué panel se muestran los mensajes. */
-    panel: 'wsjt' | 'aprs' | 'ais' | 'text' | 'image' | 'call' | 'pager' | 'plane' | 'acars' | 'sensor';
+    panel: 'wsjt' | 'aprs' | 'ais' | 'text' | 'image' | 'call' | 'pager' | 'plane' | 'acars' | 'sensor' | 'report';
     /** Paso de sintonía (Hz). */
     step: number;
     /** Duración del ciclo (ms), en los modos que decodifican por ciclos. */
@@ -71,6 +71,12 @@ export const DIGITAL: Record<
   dstar: { label: 'D-Star', panel: 'call', step: 2_500 },
   pocsag: { label: 'POCSAG', panel: 'pager', step: 12_500 },
   flex: { label: 'FLEX', panel: 'pager', step: 12_500 },
+  dsc: { label: 'DSC HF', panel: 'report', step: 100 },
+  dscvhf: { label: 'DSC VHF', panel: 'report', step: 25_000 },
+  selcal: { label: 'SELCAL AM', panel: 'report', step: 25_000 },
+  selcalusb: { label: 'SELCAL USB', panel: 'report', step: 1_000 },
+  tones: { label: 'DTMF/ZVEI', panel: 'report', step: 5_000 },
+  eas: { label: 'EAS', panel: 'report', step: 25_000 },
 };
 
 const ANALOG_LABELS: Record<AnalogMode, string> = {
@@ -116,6 +122,7 @@ function filterLimits(mode: ModeName): [number, number] {
     case 'js8':
     case 'fax':
     case 'sstv':
+    case 'selcalusb':
       return [0, 5_000];
     case 'cw':
     case 'cwdecoder':
@@ -125,10 +132,12 @@ function filterLimits(mode: ModeName): [number, number] {
     case 'bpsk31':
     case 'bpsk63':
     case 'navtex':
+    case 'dsc':
       return [-650, 3_000];
     case 'am':
     case 'sam':
     case 'acars':
+    case 'selcal':
       return [-5_000, 5_000];
     case 'wfm':
       return [-120_000, 120_000];

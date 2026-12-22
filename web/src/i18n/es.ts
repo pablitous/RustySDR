@@ -147,6 +147,18 @@ export const es = {
       'Prueba de alarma', 'Alarma',
     ],
   },
+  report: {
+    label: 'Avisos',
+    count: (n: number) => `Avisos: ${n}`,
+    listening: {
+      dsc: 'Escuchando llamadas de barcos. Frecuencias: 2187,5 · 4207,5 · 6312 · 8414,5 · 12577 y 16804,5 kHz.',
+      dscvhf: 'Escuchando llamadas de barcos en el canal 70 (156,525 MHz).',
+      selcal: 'Escuchando llamadas a aviones.',
+      selcalusb: 'Escuchando llamadas a aviones. Se usan en las frecuencias oceánicas de onda corta.',
+      tones: 'Escuchando tonos: teclas de teléfono (DTMF) y llamadas de cinco tonos (ZVEI, CCIR, EEA, EIA).',
+      eas: 'Escuchando avisos de emergencia de Estados Unidos y Canadá (162,400 a 162,550 MHz).',
+    },
+  },
   pager: {
     label: 'Mensajes de pagers',
     counts: (messages: number, pagers: number) => `Mensajes: ${messages} · pagers: ${pagers}`,

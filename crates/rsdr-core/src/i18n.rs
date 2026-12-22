@@ -55,7 +55,7 @@ impl Lang {
 }
 
 /// Un texto en todos los idiomas.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Text {
     pub es: String,
     pub en: String,

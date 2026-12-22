@@ -149,6 +149,18 @@ export const en: Dict = {
       'Oldies', 'Folk music', 'Documentary', 'Alarm test', 'Alarm',
     ],
   },
+  report: {
+    label: 'Notices',
+    count: (n: number) => `Notices: ${n}`,
+    listening: {
+      dsc: 'Listening for ship calls. Frequencies: 2187.5 · 4207.5 · 6312 · 8414.5 · 12577 and 16804.5 kHz.',
+      dscvhf: 'Listening for ship calls on channel 70 (156.525 MHz).',
+      selcal: 'Listening for calls to aircraft.',
+      selcalusb: 'Listening for calls to aircraft. Used on the shortwave oceanic frequencies.',
+      tones: 'Listening for tones: telephone keys (DTMF) and five-tone calls (ZVEI, CCIR, EEA, EIA).',
+      eas: 'Listening for emergency alerts from the United States and Canada (162.400 to 162.550 MHz).',
+    },
+  },
   pager: {
     label: 'Pager messages',
     counts: (messages: number, pagers: number) => `Messages: ${messages} · pagers: ${pagers}`,

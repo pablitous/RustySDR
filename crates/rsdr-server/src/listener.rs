@@ -357,7 +357,7 @@ impl Listener {
         let mut p = self.params.clone();
         if let Some(d) = self.mode.digital {
             p.squelch_db = None;
-            p.slow_agc = d.gives_text();
+            p.slow_agc = d.underlying() == Mode::Cw;
         } else {
             p.noise_reduction_db = self.noise_reduction_db;
         }

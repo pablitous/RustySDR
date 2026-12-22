@@ -43,8 +43,12 @@ const MODES: SpotMode[] = [
   'ais',
   'adsb',
   'vdl2',
+  'dsc',
+  'dscvhf',
 ];
 /** Los que tienen una posición exacta (o casi), y no un cuadro. */
+/** En DSC también son barcos: la posición la manda quien llama o pide socorro. */
+const isShip = (s: Spot) => s.mode === 'ais' || s.mode === 'dsc' || s.mode === 'dscvhf';
 const isPlane = (s: Spot) => s.mode === 'adsb' || s.mode === 'vdl2';
 const MODE_COLORS: Record<SpotMode, string> = {
   ft8: '#38bdf8',
@@ -61,6 +65,8 @@ const MODE_COLORS: Record<SpotMode, string> = {
   ais: '#f59e0b',
   adsb: '#60a5fa',
   vdl2: '#22d3ee',
+  dsc: '#f87171',
+  dscvhf: '#ef4444',
 };
 const BAND_ORDER = [
   '2200 m',
@@ -306,7 +312,7 @@ export function MapPage() {
     const wantCall = params.get('call')?.toUpperCase();
     // APRS: marcador en la posición exacta, con su símbolo.
     // AIS: la silueta del tipo de barco, girada según el rumbo (de costado si no se sabe).
-    for (const s of visible.filter((s) => s.mode === 'ais')) {
+    for (const s of visible.filter(isShip)) {
       const moving = (s.speed_kmh ?? 0) >= 1 && s.course != null;
       const label = s.name ?? s.callsign;
       const marker = L.marker([s.lat, s.lon], {
@@ -322,8 +328,8 @@ export function MapPage() {
       const course = moving ? ` · ${t.ais.course(Math.round(s.course!))}` : '';
       marker.bindPopup(
         `<div class="spot-popup"><strong>${spotIcon(s, 18)} ${esc(label)}</strong><span class="muted"> MMSI ${esc(s.callsign)}${dist}</span>` +
-          `<div>${esc(shipText(s, t))}</div><div>${esc(speed + course)}</div>` +
-          `<div class="muted">AIS · ${esc(ago(s.time, now, t))}</div></div>`,
+          (s.ais ? `<div>${esc(shipText(s, t))}</div><div>${esc(speed + course)}</div>` : '') +
+          `<div class="muted">${MODE_LABELS[s.mode]} · ${esc(ago(s.time, now, t))}</div></div>`,
       );
       marker.addTo(g);
       if (wantCall && s.callsign === wantCall && !focused.current && map.current) {
@@ -393,7 +399,7 @@ export function MapPage() {
       }
     }
     const bySquare = new Map<string, Spot[]>();
-    for (const s of visible.filter((s) => !s.symbol && s.mode !== 'ais' && !isPlane(s))) {
+    for (const s of visible.filter((s) => !s.symbol && !isShip(s) && !isPlane(s))) {
       const k = s.locator.toUpperCase();
       bySquare.set(k, [...(bySquare.get(k) ?? []), s]);
     }

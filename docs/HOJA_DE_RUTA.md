@@ -17,11 +17,12 @@ Una parte del manual se leyó resumida: conviene confirmar los detalles antes de
 ## Modos que faltan
 
 - [ ] HFDL (aviones en onda corta)
-- [ ] DSC (llamadas de barcos)
+- [x] DSC (llamadas y socorro de barcos, en HF y VHF)
 - [ ] NXDN, M17, FreeDV
 - [ ] DRM, DAB, HD Radio
-- [ ] SELCALL y DTMF
-- [ ] EAS y aviones en 978 MHz (UAT), que se usan en Estados Unidos
+- [x] SELCALL (cinco tonos), DTMF y SELCAL de aviones
+- [x] EAS
+- [ ] Aviones en 978 MHz (UAT), que se usan en Estados Unidos
 - [ ] Satélites meteorológicos (OpenWebRX+ usa SatDump)
 - [ ] Decodificar todos los CW o RTTY de la banda a la vez (skimmer)
 

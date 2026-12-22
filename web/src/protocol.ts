@@ -18,7 +18,9 @@ export type SpotMode =
   | 'packet'
   | 'ais'
   | 'adsb'
-  | 'vdl2';
+  | 'vdl2'
+  | 'dsc'
+  | 'dscvhf';
 /** Modos que dan texto corrido. */
 export type TextModeName = 'cwdecoder' | 'rtty170' | 'rtty450' | 'rtty85' | 'bpsk31' | 'bpsk63' | 'navtex';
 /** Modos que dan imágenes. */
@@ -29,7 +31,9 @@ export type CallModeName = 'dmr' | 'ysf' | 'dstar';
 export type PagerModeName = 'pocsag' | 'flex';
 /** Mensajes de aparatos sin posición: aviones por ACARS, y sensores. */
 export type DeviceModeName = 'acars' | 'ism';
-export type DigitalMode = SpotMode | TextModeName | ImageModeName | CallModeName | PagerModeName | DeviceModeName;
+/** Modos que dan avisos sueltos, ya redactados por el servidor. */
+export type ReportModeName = 'dsc' | 'dscvhf' | 'selcal' | 'selcalusb' | 'tones' | 'eas';
+export type DigitalMode = SpotMode | ReportModeName | TextModeName | ImageModeName | CallModeName | PagerModeName | DeviceModeName;
 
 /** Una llamada de radio digital. */
 export interface CallInfo {
@@ -177,7 +181,7 @@ export interface BookmarksResponse {
 
 /** Un mensaje decodificado (FT8, FT4, WSPR). */
 export interface Decoded {
-  mode: SpotMode | PagerModeName | DeviceModeName;
+  mode: SpotMode | PagerModeName | DeviceModeName | ReportModeName;
   /** Inicio del ciclo, ms desde 1970 (UTC). */
   time: number;
   db?: number;
@@ -218,7 +222,11 @@ export interface Decoded {
     /** A quiénes va un mensaje de grupo (FLEX). */
     group?: string[];
   };
+  /** Un aviso ya redactado: título, y nombre y valor de cada dato, en cada idioma. */
+  report?: { title: Localized; fields: [Localized, Localized][]; alert: boolean };
 }
+
+export type Localized = Record<'es' | 'en', string>;
 
 /** Qué emite: barco clase A o B, estación base, ayuda a la navegación, emergencia, aeronave SAR. */
 export type AisKind = 'vessel' | 'class_b' | 'base' | 'aton' | 'sart' | 'sar_aircraft' | 'unknown';

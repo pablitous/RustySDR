@@ -3,6 +3,7 @@
 //! - Mensajes de texto: JSON con un campo `type` (ver [`ClientMessage`] y [`ServerMessage`]).
 //! - Mensajes binarios: cabecera de 8 bytes ([`FrameHeader`]) seguida del contenido.
 
+use crate::Text;
 use serde::{Deserialize, Serialize};
 
 /// Versión del protocolo; el cliente la envía en `hello`.
@@ -149,7 +150,7 @@ pub enum ServerMessage {
         message: String,
     },
     /// Mensaje decodificado en el modo digital del oyente.
-    Decoded(Decoded),
+    Decoded(Box<Decoded>),
     /// Texto corrido del modo digital del oyente (RTTY, PSK31, NAVTEX): se agrega a lo anterior.
     DecodedText {
         mode: String,
@@ -294,6 +295,19 @@ pub struct Decoded {
     /// Detalle del mensaje de pager (tipo, función y velocidad); la dirección va en `callee`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pager: Option<serde_json::Value>,
+    /// Un aviso ya redactado (DSC, SELCAL, EAS…).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub report: Option<Report>,
+}
+
+/// Un aviso: de qué se trata y sus datos, con nombre y valor.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+pub struct Report {
+    pub title: Text,
+    pub fields: Vec<(Text, Text)>,
+    /// Hay una emergencia.
+    #[serde(default)]
+    pub alert: bool,
 }
 
 /// Una llamada de radio digital (DMR, YSF, D-Star).

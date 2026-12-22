@@ -8,7 +8,7 @@
 //! La señal llega centrada en 700 Hz: se sintoniza el medio de los dos tonos.
 
 use super::text::TextDecoder;
-use super::tone::ToneFilter;
+use super::tone::FskBits;
 use std::collections::VecDeque;
 
 const BAUD: f32 = 100.0;
@@ -36,13 +36,7 @@ const FIGURES_SHIFT: u8 = 54;
 const PHASING: (u8, u8) = (15, 102);
 
 pub struct Navtex {
-    mark: ToneFilter,
-    space: ToneFilter,
-    /// Muestras por bit.
-    bit: f32,
-    /// Muestras desde el último bit tomado.
-    clock: f32,
-    prev: f32,
+    input: FskBits,
     /// Últimos bits, de −1 (0) a 1 (1).
     bits: VecDeque<f32>,
     /// Posición del bit dentro de un par de caracteres.
@@ -57,14 +51,9 @@ pub struct Navtex {
 
 impl Navtex {
     pub fn new(rate: f32, center: f32) -> Self {
-        let bit = rate / BAUD;
-        let tone = |f| ToneFilter::new(rate, f, bit.round() as usize);
+        let half = SHIFT_HZ / 2.0;
         Self {
-            mark: tone(center + SHIFT_HZ / 2.0),
-            space: tone(center - SHIFT_HZ / 2.0),
-            bit,
-            clock: 0.0,
-            prev: 0.0,
+            input: FskBits::new(rate, center + half, center - half, BAUD),
             bits: vec![0.0; HISTORY].into(),
             pos: 0,
             score: [0.0; SLOT],
@@ -160,17 +149,8 @@ impl Navtex {
 impl TextDecoder for Navtex {
     fn process(&mut self, audio: &[f32], out: &mut String) {
         for &x in audio {
-            let (m, s) = (self.mark.push(x), self.space.push(x));
-            let d = (m - s) / (m + s + 1e-9);
-            // Los cambios de tono tienen que caer a mitad de camino entre dos bits.
-            if (d > 0.0) != (self.prev > 0.0) {
-                self.clock -= (self.clock - self.bit / 2.0) * 0.08;
-            }
-            self.prev = d;
-            self.clock += 1.0;
-            if self.clock >= self.bit {
-                self.clock -= self.bit;
-                self.push_bit(d, out);
+            if let Some(bit) = self.input.push(x) {
+                self.push_bit(bit, out);
             }
         }
     }
@@ -267,6 +247,24 @@ mod tests {
 
     fn decode(audio: &[f32]) -> String {
         run(&mut Navtex::new(RATE, 700.0), audio)
+    }
+
+    /// Cuánto texto llega bien con cada nivel de ruido.
+    #[test]
+    #[ignore = "mide sensibilidad"]
+    fn sensitivity() {
+        let clean = modulate(&TEXT.repeat(8), 700.0);
+        for sigma in [0.45f32, 0.6, 0.7, 0.8, 0.9] {
+            let mut n = noise(sigma);
+            let x: Vec<f32> = clean.iter().map(|v| v + n()).collect();
+            let got = decode(&x);
+            let good: usize = got
+                .split('\n')
+                .filter(|l| !l.is_empty() && TEXT.contains(l))
+                .map(|l| l.len() + 1)
+                .sum();
+            println!("ruido {sigma}: {good} de {}", TEXT.len() * 8);
+        }
     }
 
     #[test]

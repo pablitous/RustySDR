@@ -261,6 +261,7 @@ const PLANES: Record<string, IconKind> = {
 };
 
 export function iconKind(s: Spot): IconKind {
+  if (s.mode === 'dsc' || s.mode === 'dscvhf') return shipKind(undefined);
   if (s.mode !== 'ais') return PLANES[s.adsb?.category ?? ''] ?? 'jet';
   switch (s.ais?.kind) {
     case 'base':

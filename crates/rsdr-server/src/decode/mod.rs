@@ -15,10 +15,12 @@
 //! - DMR, YSF y D-Star tampoco usan el audio: del IQ sacan quién habla y a quién. La voz la decodifica un
 //!   programa aparte, codecserver (ver [`codec`]).
 //! - POCSAG y FLEX (mensajes de pagers) también salen del IQ.
+//! - DSC (barcos), SELCAL (aviones), DTMF y cinco tonos (radios) y EAS (emergencias) dan avisos ya
+//!   redactados (ver [`report`]).
 //! - SSTV (sobre USB, LSB o FM) recibe imágenes, que se guardan en `images/`.
 //!
 //! Para sumar un modo: una variante en [`DigitalMode`], su fila en [`SPECS`] y su decodificador
-//! en [`DigitalMode::start`], o en [`text::decoder`] si es de texto. En la web, su fila en `DIGITAL` (`web/src/tuning.ts`).
+//! en [`DigitalMode::start`], o en [`text::decoder`] si es de texto y [`report::decoder`] si da avisos. En la web, su fila en `DIGITAL` (`web/src/tuning.ts`).
 
 pub mod acars;
 pub mod adsb;
@@ -29,7 +31,9 @@ pub mod band;
 pub mod codec;
 pub mod cw;
 pub mod dmr;
+pub mod dsc;
 pub mod dstar;
+pub mod eas;
 pub mod fax;
 pub mod fec;
 pub mod flex;
@@ -42,11 +46,14 @@ pub mod locator;
 pub mod navtex;
 pub mod pocsag;
 pub mod psk;
+pub mod report;
 pub mod rtty;
+pub mod selcal;
 pub mod spots;
 pub mod sstv;
 pub mod text;
 pub mod tone;
+pub mod tones;
 pub mod vdl2;
 pub mod voice;
 pub mod wsjt;
@@ -116,6 +123,16 @@ pub enum DigitalMode {
     /// POCSAG y FLEX: mensajes de pagers.
     Pocsag,
     Flex,
+    /// DSC: llamadas y alertas de socorro de los barcos, en MF y HF, y en VHF (canal 70).
+    Dsc,
+    DscVhf,
+    /// SELCAL: llamadas a un avión, en VHF (AM) y en HF (USB).
+    Selcal,
+    SelcalUsb,
+    /// Llamadas por tonos en FM: DTMF y las de cinco tonos.
+    Tones,
+    /// Avisos de emergencia de Estados Unidos y Canadá.
+    Eas,
 }
 
 /// Lo que distingue a un modo, aparte de su decodificador.
@@ -131,7 +148,7 @@ struct Spec {
     interval_ms: u64,
 }
 
-const SPECS: [Spec; 32] = {
+const SPECS: [Spec; 38] = {
     use DigitalMode::*;
     const fn spec(
         mode: DigitalMode,
@@ -190,6 +207,19 @@ const SPECS: [Spec; 32] = {
         spec(Dstar, "dstar", "D-Star", Mode::Nfm, (-4000, 4000), 0),
         spec(Pocsag, "pocsag", "POCSAG", Mode::Nfm, (-7500, 7500), 0),
         spec(Flex, "flex", "FLEX", Mode::Nfm, (-7500, 7500), 0),
+        spec(Dsc, "dsc", "DSC HF", Mode::Cw, (-200, 200), 0),
+        spec(DscVhf, "dscvhf", "DSC VHF", Mode::Nfm, (-7500, 7500), 0),
+        spec(Selcal, "selcal", "SELCAL AM", Mode::Am, (-4000, 4000), 0),
+        spec(
+            SelcalUsb,
+            "selcalusb",
+            "SELCAL USB",
+            Mode::Usb,
+            (200, 1700),
+            0,
+        ),
+        spec(Tones, "tones", "DTMF/ZVEI", Mode::Nfm, (-6000, 6000), 0),
+        spec(Eas, "eas", "EAS", Mode::Nfm, (-7500, 7500), 0),
     ]
 };
 
@@ -292,6 +322,10 @@ impl DigitalMode {
             DigitalMode::SstvUsb | DigitalMode::SstvLsb | DigitalMode::SstvFm => {
                 Some(Box::new(sstv::SstvDecoder::new(self, ctx)))
             }
+            _ if self.gives_notices() => {
+                let decoder = report::decoder(self, CW_TONE)?;
+                Some(Box::new(report::NoticeMode::new(self, decoder, ctx)))
+            }
             _ => {
                 let decoder = text::decoder(self, CW_TONE)?;
                 Some(Box::new(text::TextMode::new(self, decoder, ctx)))
@@ -315,12 +349,24 @@ impl DigitalMode {
 
     /// Sus mensajes pueden traer la posición de la estación.
     pub fn maps(self) -> bool {
-        self.interval_ms() > 0 || matches!(self, Self::Packet | Self::Ais | Self::Adsb | Self::Vdl2)
+        self.interval_ms() > 0
+            || matches!(
+                self,
+                Self::Packet | Self::Ais | Self::Adsb | Self::Vdl2 | Self::Dsc | Self::DscVhf
+            )
     }
 
     /// Entrega texto corrido (los modos sobre CW).
     pub fn gives_text(self) -> bool {
-        self.underlying() == Mode::Cw
+        self.underlying() == Mode::Cw && !self.gives_notices()
+    }
+
+    /// Entrega avisos sueltos ya redactados.
+    pub fn gives_notices(self) -> bool {
+        matches!(
+            self,
+            Self::Dsc | Self::DscVhf | Self::Selcal | Self::SelcalUsb | Self::Tones | Self::Eas
+        )
     }
 
     pub fn name(self) -> &'static str {
@@ -448,6 +494,8 @@ mod tests {
         for s in &SPECS {
             let text = text::decoder(s.mode, CW_TONE).is_some();
             assert_eq!(text, s.mode.gives_text(), "{}", s.name);
+            let notices = report::decoder(s.mode, CW_TONE).is_some();
+            assert_eq!(notices, s.mode.gives_notices(), "{}", s.name);
         }
     }
 

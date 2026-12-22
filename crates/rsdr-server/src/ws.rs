@@ -243,7 +243,7 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>, who: Visitor) -> any
                     }
                     Some(DspOutput::Decoded(d)) => {
                         app.spots.add(&d, &l.rx.id);
-                        socket.send(text(&ServerMessage::Decoded(*d))).await?;
+                        socket.send(text(&ServerMessage::Decoded(d))).await?;
                     }
                     Some(DspOutput::Text { mode, text: t }) => {
                         let mode = mode.name().into();
