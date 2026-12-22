@@ -3,6 +3,7 @@
 mod admin;
 mod assets;
 pub mod auth;
+mod background;
 mod bandplan;
 mod bookmarks;
 pub mod decode;
@@ -37,6 +38,8 @@ pub struct Live {
     pub tools: Arc<decode::wsjt::Tools>,
     pub spots: Arc<decode::spots::SpotStore>,
     pub images: Arc<decode::images::ImageStore>,
+    /// Qué se está decodificando sin oyentes, por receptor.
+    background: BTreeMap<String, background::Status>,
 }
 
 impl Live {
@@ -65,10 +68,26 @@ impl Live {
             None => tracing::info!("rtl_433 no encontrado: los sensores (ISM) no se decodifican"),
         }
         spots.set_hours(d.map_hours);
+        let tools = Arc::new(tools);
+        let background = config
+            .enabled_receivers()
+            .zip(&receivers)
+            .filter_map(|(cfg, rx)| {
+                let shared = background::Shared {
+                    rx: rx.clone(),
+                    tools: tools.clone(),
+                    images: images.clone(),
+                    spots: spots.clone(),
+                };
+                let status = background::start(&cfg.background, &config.server, shared)?;
+                Some((rx.id.clone(), status))
+            })
+            .collect();
         Ok(Self {
+            background,
             config,
             receivers,
-            tools: Arc::new(tools),
+            tools,
             spots: spots.clone(),
             images: images.clone(),
         })
@@ -259,6 +278,10 @@ async fn status(State(state): State<Arc<AppState>>) -> Json<serde_json::Value> {
         // Idioma predeterminado de la interfaz (`null` = el del navegador).
         "language": live.config.server.language,
         "listeners": receivers,
+        // Qué se está decodificando sin oyentes (`null` = nada en este momento).
+        "background": live.background.iter()
+            .map(|(id, s)| (id.clone(), s.borrow().clone()))
+            .collect::<BTreeMap<_, _>>(),
     }))
 }
 

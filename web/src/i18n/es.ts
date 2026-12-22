@@ -397,6 +397,24 @@ export const es = {
     restoring: 'Restaurando…',
     restore: 'Restaurar desde un archivo…',
   },
+  background: {
+    title: 'Segundo plano',
+    enable: 'Decodificar cuando no hay nadie conectado',
+    enableHint:
+      'El receptor queda encendido y las estaciones van al mapa. Empieza medio minuto después de que se va la última persona, y cuando alguien entra vuelve al perfil de siempre.',
+    profile: 'Perfil',
+    allDay: 'Todo el día',
+    from: 'Desde (UTC)',
+    to: 'Hasta (UTC)',
+    local: (time: string) => `${time} en tu hora`,
+    wholeBand: 'Todos los modos de la banda',
+    remove: 'Quitar',
+    decodes: (modes: string) => `Decodifica ${modes}`,
+    nothing: 'En este perfil no hay nada para decodificar.',
+    add: 'Agregar perfil',
+    minutes: 'Minutos por turno',
+    minutesHint: 'Si hay varios perfiles a la misma hora, se turnan. Para WSPR conviene un número par, desde 10.',
+  },
   rx: {
     newProfile: 'Nuevo perfil',
     newReceiver: 'Nuevo receptor',
@@ -655,6 +673,7 @@ export const es = {
   },
   map: {
     icons: 'Íconos',
+    background: 'En segundo plano',
     iconKinds: {
       ship: 'Barco',
       cargo: 'Carga',

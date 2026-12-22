@@ -397,6 +397,24 @@ export const en: Dict = {
     restoring: 'Restoring…',
     restore: 'Restore from a file…',
   },
+  background: {
+    title: 'Background',
+    enable: 'Decode when nobody is connected',
+    enableHint:
+      'The receiver stays on and the stations go to the map. It starts half a minute after the last person leaves, and goes back to the usual profile when someone comes in.',
+    profile: 'Profile',
+    allDay: 'All day',
+    from: 'From (UTC)',
+    to: 'To (UTC)',
+    local: (time: string) => `${time} your time`,
+    wholeBand: 'All the modes in the band',
+    remove: 'Remove',
+    decodes: (modes: string) => `Decodes ${modes}`,
+    nothing: 'There is nothing to decode in this profile.',
+    add: 'Add profile',
+    minutes: 'Minutes per turn',
+    minutesHint: 'Profiles scheduled at the same time take turns. For WSPR use an even number, 10 or more.',
+  },
   rx: {
     newProfile: 'New profile',
     newReceiver: 'New receiver',
@@ -644,6 +662,7 @@ export const en: Dict = {
   },
   map: {
     icons: 'Icons',
+    background: 'In the background',
     iconKinds: {
       ship: 'Ship',
       cargo: 'Cargo',

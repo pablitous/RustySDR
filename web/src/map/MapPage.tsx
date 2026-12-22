@@ -20,6 +20,12 @@ interface Init {
   spots: Spot[];
 }
 
+/** Lo que decodifica un receptor sin oyentes. */
+interface Background {
+  profile: string;
+  modes: string[];
+}
+
 /** Cuánto queda un avión en el mapa (ms). */
 const PLANE_KEEP = 10 * 60_000;
 const MODES: SpotMode[] = [
@@ -174,6 +180,7 @@ export function MapPage() {
   const [hours, setHours] = useState(24);
   const [colorBy, setColorBy] = useState<'mode' | 'band'>('band');
   const [now, setNow] = useState(() => Date.now());
+  const [background, setBackground] = useState<Background[]>([]);
   const t = useT();
 
   useEffect(() => {
@@ -182,6 +189,23 @@ export function MapPage() {
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    let stopped = false;
+    const poll = () =>
+      fetch('/api/v2/status')
+        .then((r) => r.json())
+        .then((s: { background?: Record<string, Background | null> }) => {
+          if (!stopped) setBackground(Object.values(s.background ?? {}).filter((b) => b !== null));
+        })
+        .catch(() => {});
+    void poll();
+    const id = setInterval(() => void poll(), 15_000);
+    return () => {
+      stopped = true;
+      clearInterval(id);
+    };
   }, []);
 
   // Conexión con reconexión automática.
@@ -455,6 +479,17 @@ export function MapPage() {
       </header>
       <div className="map-body">
         <aside className="map-side">
+          {background.length > 0 && (
+            <section>
+              <h3>{t.map.background}</h3>
+              {background.map((b) => (
+                <div key={b.profile}>
+                  {b.profile}
+                  <div className="muted">{b.modes.join(', ')}</div>
+                </div>
+              ))}
+            </section>
+          )}
           <section>
             <h3>{t.map.modes}</h3>
             {MODES.filter((m) => m === 'ft8' || modesSeen.has(m)).map((m) => (

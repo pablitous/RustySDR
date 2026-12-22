@@ -289,13 +289,22 @@ html, body, #root { height: 100%; margin: 0; background: var(--bg); color: var(-
 input.bad { border-color: var(--bad) !important; }
 .hint { color: var(--muted); font-size: 12px; line-height: 1.4; margin: 0; }
 .field .hint { font-weight: 400; }
-.toggle { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; align-items: center; font-size: 14px; cursor: pointer; flex: 1 1 260px; }
+.toggle { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; align-items: center; font-size: 14px; cursor: pointer; }
+.row > .toggle { flex: 1 1 260px; }
 .toggle input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
 .toggle .hint { grid-column: 2; }
 .badge { font-style: normal; font-size: 11px; padding: 1px 6px; margin-left: 6px; border-radius: 999px; background: rgba(250, 204, 21, 0.14); color: var(--warn); white-space: nowrap; }
 code { font-size: 12px; background: rgba(148, 163, 184, 0.12); padding: 1px 5px; border-radius: 4px; }
 
 .profiles { display: flex; flex-direction: column; gap: 6px; overflow-x: auto; }
+.slots { display: flex; flex-direction: column; gap: 10px; }
+.slot {
+  display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 16px; padding: 10px 12px;
+  border: 1px solid var(--line); border-radius: 10px;
+}
+.slot > .toggle { align-self: center; }
+.slot > .chip { align-self: center; margin-left: auto; }
+.slot-modes { flex: 1 1 100%; }
 .profile-row {
   display: grid; gap: 6px; align-items: start; min-width: 860px;
   grid-template-columns: 1.3fr 1.4fr 1fr 0.9fr 1.1fr 1fr auto;

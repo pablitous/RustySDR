@@ -33,6 +33,16 @@ device = "auto"
 ppm = 0                   # corrección del cristal
 bias_tee = false          # alimentar un LNA o antena activa por el coaxial
 
+# Segundo plano: qué decodificar cuando no hay nadie conectado. Las estaciones van al mapa.
+# [receiver.background]
+# enabled = true
+# minutes = 10              # si hay varios perfiles a la misma hora, se turnan
+# [[receiver.background.slot]]
+# profile = "FT8 20 m"      # nombre de uno de los perfiles de abajo
+# from = "10:00"            # horario UTC; sin estas dos líneas, todo el día
+# to = "22:00"
+# whole_band = true         # también FT4, WSPR, JS8 y demás modos de esa banda
+
 # Perfiles: los mismos que trae RustySDR. Si no ponés ninguno, se usan todos estos.
 [[receiver.profile]]
 name = "FM comercial"

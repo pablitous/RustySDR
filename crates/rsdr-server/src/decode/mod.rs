@@ -304,6 +304,20 @@ impl DigitalMode {
         self.interval_ms() > 0 && self != DigitalMode::Js8
     }
 
+    /// Sirve en segundo plano: manda estaciones al mapa o guarda imágenes.
+    pub fn works_unattended(self) -> bool {
+        self.maps()
+            || matches!(
+                self,
+                Self::SstvUsb | Self::SstvLsb | Self::SstvFm | Self::Fax
+            )
+    }
+
+    /// Sus mensajes pueden traer la posición de la estación.
+    pub fn maps(self) -> bool {
+        self.interval_ms() > 0 || matches!(self, Self::Packet | Self::Ais | Self::Adsb | Self::Vdl2)
+    }
+
     /// Entrega texto corrido (los modos sobre CW).
     pub fn gives_text(self) -> bool {
         self.underlying() == Mode::Cw

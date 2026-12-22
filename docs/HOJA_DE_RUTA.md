@@ -1,0 +1,42 @@
+# Hoja de ruta: comparación con OpenWebRX+
+
+Comparación hecha en diciembre de 2026 entre el código de RustySDR, el
+[README](https://github.com/luarvique/openwebrx) y el [manual](https://fms.komkon.org/OWRX/) de OpenWebRX+, y la
+[lista de hardware](https://github.com/jketterl/openwebrx/wiki/Supported-Hardware) del OpenWebRX original (de 2022).
+Una parte del manual se leyó resumida: conviene confirmar los detalles antes de empezar cada punto.
+
+## Orden de trabajo
+
+1. [x] **Decodificación en segundo plano, con horarios por banda.** El servidor junta barcos, aviones, FT8, WSPR, etc.
+   aunque no haya nadie conectado.
+2. [ ] **Reportes a PSKReporter y WSPRnet**, apagados por defecto. Después, APRS-IS y MQTT.
+3. [ ] **Grabación de audio y escáner de bookmarks.**
+4. [ ] **Driver SoapySDR** (ver abajo). Pasa al primer lugar si aparece un equipo para probarlo.
+5. [ ] **HFDL y DSC**, que sirven con un RTL-SDR Blog V4.
+
+## Modos que faltan
+
+- [ ] HFDL (aviones en onda corta)
+- [ ] DSC (llamadas de barcos)
+- [ ] NXDN, M17, FreeDV
+- [ ] DRM, DAB, HD Radio
+- [ ] SELCALL y DTMF
+- [ ] EAS y aviones en 978 MHz (UAT), que se usan en Estados Unidos
+- [ ] Satélites meteorológicos (OpenWebRX+ usa SatDump)
+- [ ] Decodificar todos los CW o RTTY de la banda a la vez (skimmer)
+
+## Funciones que faltan
+
+- [ ] Temas de color y chat
+- [ ] Mapa: emisoras de onda corta según horario (EiBi), repetidoras (RepeaterBook) y otros receptores web
+- [ ] Administración: ver y bloquear IP, límites por visitante, plugins, control de equipos con Hamlib
+
+## Otros SDR
+
+Hoy andan los RTL-SDR por USB o por red con `rtl_tcp`. Un solo driver para **SoapySDR** cubre SDRplay, Airspy, HackRF,
+LimeSDR, PlutoSDR, BladeRF y USRP, entre otros. Hermes Lite 2, Red Pitaya, Perseus y FiFi SDR necesitan uno propio.
+
+- `SdrDevice` (crate `rsdr-device`) ya separa los drivers; falta elegir antena, varias ganancias y los anchos de banda de
+  cada equipo.
+- SDRplay necesita además su API, que es cerrada. En Windows, SoapySDR se instala aparte.
+- Sin los equipos solo se puede probar con simulaciones.

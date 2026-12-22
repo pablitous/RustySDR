@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useState } from 'react';
 import { api, formatHz, parseHz, type Config, type ProfileCfg, type ReceiverCfg } from './api';
+import { BackgroundCard } from './BackgroundCard';
 import { Field, NumberInput, Toggle } from './fields';
 import { MODE_LABELS } from '../tuning';
 import type { ModeName } from '../protocol';
@@ -104,6 +105,7 @@ export function ReceiversSection({ config, update, modes, defaults, onError }: P
               gain: null,
               ppm: 0,
               bias_tee: false,
+              background: { enabled: false, minutes: 10, slot: [] },
               profile: structuredClone(defaults),
             }),
           )
@@ -258,14 +260,26 @@ function ReceiverCard({
             first={pi === 0}
             last={pi === r.profile.length - 1}
             only={r.profile.length === 1}
-            set={(fn) => set((x) => fn(x.profile[pi]))}
+            set={(fn) =>
+              set((x) => {
+                const before = x.profile[pi].name;
+                fn(x.profile[pi]);
+                // El segundo plano nombra a los perfiles: si cambia el nombre, lo sigue.
+                for (const s of x.background.slot) if (s.profile === before) s.profile = x.profile[pi].name;
+              })
+            }
             move={(d) =>
               set((x) => {
                 const [it] = x.profile.splice(pi, 1);
                 x.profile.splice(pi + d, 0, it);
               })
             }
-            remove={() => set((x) => void x.profile.splice(pi, 1))}
+            remove={() =>
+              set((x) => {
+                x.profile.splice(pi, 1);
+                x.background.slot = x.background.slot.filter((s) => x.profile.some((q) => q.name === s.profile));
+              })
+            }
           />
         ))}
       </div>
@@ -282,6 +296,8 @@ function ReceiverCard({
           + {x_.addMissing(missing.length)}
         </button>
       </div>
+
+      <BackgroundCard r={r} set={(fn) => set((x) => fn(x.background))} />
     </section>
   );
 }

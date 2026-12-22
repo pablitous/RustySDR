@@ -8,14 +8,19 @@ use rsdr_core::config::{Profile, ReceiverConfig, ServerConfig};
 use rsdr_core::protocol::{ProfileInfo, ReceiverInfo};
 use rsdr_device::DeviceOptions;
 use rsdr_dsp::{Mode, WaterfallFft};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tokio::sync::{broadcast, watch};
 
 /// Máximo de FFT promediadas por fila; el resto de las muestras no se usa para la cascada.
 const MAX_FFTS_PER_ROW: u32 = 16;
+
+/// Cuánto se espera después de que se va la última persona para pasar al segundo plano: quien
+/// recarga la página no lo interrumpe.
+const GRACE: Duration = Duration::from_secs(30);
 
 /// Una fila de cascada en dBFS.
 pub struct Row {
@@ -32,6 +37,8 @@ pub struct IqBlock {
 #[derive(Clone, Debug, PartialEq)]
 pub struct RxState {
     pub profile: usize,
+    /// El perfil es el del segundo plano, y no el que eligieron los oyentes.
+    pub background: bool,
     pub center_hz: u64,
     pub sample_rate: u64,
     /// Rango de niveles para pintar la cascada.
@@ -45,6 +52,8 @@ pub struct RxState {
 
 enum Ctl {
     SelectProfile(usize),
+    /// Perfil para cuando no hay nadie.
+    Background(Option<usize>),
     Shutdown,
 }
 
@@ -58,6 +67,8 @@ pub struct ReceiverHandle {
     iq: broadcast::Sender<Arc<IqBlock>>,
     state: watch::Receiver<RxState>,
     ctl: mpsc::Sender<Ctl>,
+    /// Perfil que eligieron los oyentes.
+    chosen: AtomicUsize,
     thread: Mutex<Option<JoinHandle<()>>>,
     saved: Arc<StateFile>,
 }
@@ -84,6 +95,7 @@ impl ReceiverHandle {
         let (db_min, db_max) = first.waterfall_levels();
         let (state_tx, state) = watch::channel(RxState {
             profile: start_profile,
+            background: false,
             center_hz: first.center.0,
             sample_rate: first.sample_rate.0,
             db_min,
@@ -104,6 +116,7 @@ impl ReceiverHandle {
             iq: iq.clone(),
             state,
             ctl,
+            chosen: AtomicUsize::new(start_profile),
             thread: Mutex::new(None),
             saved,
         });
@@ -155,8 +168,21 @@ impl ReceiverHandle {
             .unwrap_or(0.0)
     }
 
-    pub fn subscribe(&self) -> broadcast::Receiver<Arc<Row>> {
-        self.rows.subscribe()
+    /// Llega un oyente: devuelve la cascada, con el receptor ya en el perfil de los oyentes si
+    /// estaba en segundo plano.
+    pub async fn attend(&self) -> broadcast::Receiver<Arc<Row>> {
+        let rows = self.rows.subscribe();
+        let mut state = self.state.clone();
+        let ready = state.wait_for(|s| !s.background);
+        // Si el dispositivo no responde se sigue igual: el error se ve en la interfaz.
+        let _ = tokio::time::timeout(Duration::from_secs(4), ready).await;
+        // Sin las filas que hayan quedado del otro perfil.
+        rows.resubscribe()
+    }
+
+    /// Qué perfil escuchar cuando no hay nadie.
+    pub fn set_background(&self, profile: Option<usize>) {
+        let _ = self.ctl.send(Ctl::Background(profile));
     }
 
     pub fn subscribe_iq(&self) -> broadcast::Receiver<Arc<IqBlock>> {
@@ -178,7 +204,7 @@ impl ReceiverHandle {
         if self.ctl.send(Ctl::SelectProfile(index)).is_err() {
             return false;
         }
-        if self.state.borrow().profile != index {
+        if self.chosen.swap(index, Ordering::Relaxed) != index {
             self.saved.update(&self.id, |s| {
                 s.profile = index;
                 s.profile_name = p.name.clone();
@@ -250,9 +276,18 @@ struct Worker {
     start_profile: usize,
 }
 
+/// Quién decide el perfil.
+struct Wanted {
+    /// El que eligieron los oyentes.
+    chosen: usize,
+    /// El del segundo plano.
+    background: Option<usize>,
+}
+
 impl Worker {
-    fn listeners(&self) -> usize {
-        self.rows.receiver_count() + self.iq.receiver_count()
+    /// Hay alguien conectado.
+    fn people(&self) -> bool {
+        self.rows.receiver_count() > 0
     }
 
     fn fail(&self, msg: rsdr_core::Text) {
@@ -261,10 +296,14 @@ impl Worker {
     }
 
     /// Espera hasta `dur` atendiendo el control; devuelve `false` si hay que terminar.
-    fn idle(&self, dur: Duration, profile: &mut usize) -> bool {
+    fn idle(&self, dur: Duration, wanted: &mut Wanted) -> bool {
         match self.ctl.recv_timeout(dur) {
             Ok(Ctl::SelectProfile(i)) => {
-                *profile = i;
+                wanted.chosen = i;
+                true
+            }
+            Ok(Ctl::Background(b)) => {
+                wanted.background = b;
                 true
             }
             Ok(Ctl::Shutdown) | Err(mpsc::RecvTimeoutError::Disconnected) => false,
@@ -273,7 +312,10 @@ impl Worker {
     }
 
     fn run(self) {
-        let mut profile = self.start_profile;
+        let mut wanted = Wanted {
+            chosen: self.start_profile,
+            background: None,
+        };
         // Si el dispositivo no abre (desenchufado, sin driver), se reintenta cada 5 s
         // y los oyentes ven el error en la interfaz.
         let opened = loop {
@@ -281,7 +323,7 @@ impl Worker {
                 Ok(o) => break o,
                 Err(e) => {
                     self.fail(e.text());
-                    if !self.idle(Duration::from_secs(5), &mut profile) {
+                    if !self.idle(Duration::from_secs(5), &mut wanted) {
                         return;
                     }
                 }
@@ -297,14 +339,18 @@ impl Worker {
         let mut seq = 0u32;
         let mut active = false;
         let mut since_row = 0u64;
+        let mut profile = wanted.chosen;
+        // Cuándo se vio a la última persona.
+        let mut last_seen: Option<Instant> = None;
 
         loop {
             loop {
                 match self.ctl.try_recv() {
                     Ok(Ctl::SelectProfile(i)) => {
-                        profile = i;
+                        wanted.chosen = i;
                         active = false;
                     }
+                    Ok(Ctl::Background(b)) => wanted.background = b,
                     Err(mpsc::TryRecvError::Empty) => break,
                     Ok(Ctl::Shutdown) | Err(mpsc::TryRecvError::Disconnected) => {
                         device.stop();
@@ -313,8 +359,16 @@ impl Worker {
                 }
             }
 
-            // Sin oyentes se libera el hardware.
-            if self.listeners() == 0 {
+            let people = self.people();
+            if people {
+                last_seen = Some(Instant::now());
+            }
+            let background = wanted
+                .background
+                .filter(|_| !people && last_seen.is_none_or(|t| t.elapsed() >= GRACE));
+
+            // Sin oyentes ni segundo plano se libera el hardware.
+            if !people && background.is_none() && self.iq.receiver_count() == 0 {
                 if active {
                     device.stop();
                     active = false;
@@ -323,7 +377,30 @@ impl Worker {
                 continue;
             }
 
+            // Si solo queda algún decodificador cerrándose, no se cambia nada.
+            if people || background.is_some() {
+                let target = background.unwrap_or(wanted.chosen);
+                active &= target == profile;
+                profile = target;
+            }
             let p = &self.cfg.profiles[profile];
+            // Se avisa antes de sintonizar: aunque falle, quien llega ya ve su perfil.
+            let publish = |s: &mut RxState| {
+                let new = (profile, background.is_some());
+                let changed = (s.profile, s.background) != new;
+                (s.profile, s.background) = new;
+                s.center_hz = p.center.0;
+                s.sample_rate = p.sample_rate.0;
+                (s.db_min, s.db_max) = p.waterfall_levels();
+                s.waterfall_auto = p.waterfall_auto;
+                if changed {
+                    s.error = None;
+                }
+                changed
+            };
+            if people || background.is_some() {
+                self.state.send_if_modified(publish);
+            }
             if !active {
                 let configured = device
                     .set_gain(p.effective_gain(&self.cfg))
@@ -336,11 +413,6 @@ impl Worker {
                 }
                 let name = device.name();
                 self.state.send_modify(|s| {
-                    s.profile = profile;
-                    s.center_hz = p.center.0;
-                    s.sample_rate = p.sample_rate.0;
-                    (s.db_min, s.db_max) = p.waterfall_levels();
-                    s.waterfall_auto = p.waterfall_auto;
                     s.device = name;
                     s.error = None;
                 });
@@ -364,7 +436,8 @@ impl Worker {
 
             // Cascada: hasta MAX_FFTS_PER_ROW FFT por fila, una fila cada 1/fps segundos.
             let per_row = (p.sample_rate.0 / self.fps as u64).max(self.fft_size as u64);
-            for chunk in samples.chunks_exact(self.fft_size) {
+            let rows = if people { &samples[..] } else { &[] };
+            for chunk in rows.chunks_exact(self.fft_size) {
                 if fft.pending() < MAX_FFTS_PER_ROW {
                     fft.push(chunk);
                 }

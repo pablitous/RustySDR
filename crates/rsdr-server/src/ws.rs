@@ -96,7 +96,7 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>) -> anyhow::Result<()
 
     // 2. Suscribirse al primer receptor.
     let (mut l, mut dsp_out) = Listener::new(app.receivers[0].clone(), &app);
-    let mut rows = l.rx.subscribe();
+    let mut rows = l.rx.attend().await;
     let mut state = l.rx.state();
     state.mark_changed();
     let started = Instant::now();
@@ -256,7 +256,7 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>) -> anyhow::Result<()
                             Some(r) if r.select_profile(profile) => {
                                 if r.id != l.rx.id {
                                     l.switch_receiver(r.clone());
-                                    rows = l.rx.subscribe();
+                                    rows = l.rx.attend().await;
                                     state = l.rx.state();
                                 }
                                 state.mark_changed();

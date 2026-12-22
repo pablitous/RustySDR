@@ -143,7 +143,7 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>) -> anyhow::Result<()
     socket.send(send_json("modes", Value::Array(modes))).await?;
 
     let (mut l, mut dsp_out) = Listener::new(app.receivers[0].clone(), &app);
-    let mut rows = l.rx.subscribe();
+    let mut rows = l.rx.attend().await;
     let mut state = l.rx.state();
     state.mark_changed();
 
@@ -201,7 +201,7 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>) -> anyhow::Result<()
                         let (Some(r), Ok(i)) = (app.receiver(sdr), prof.parse::<usize>()) else { continue };
                         if r.select_profile(i) && r.id != l.rx.id {
                             l.switch_receiver(r.clone());
-                            rows = l.rx.subscribe();
+                            rows = l.rx.attend().await;
                             state = l.rx.state();
                             state.mark_changed();
                         }

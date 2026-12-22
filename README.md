@@ -209,6 +209,19 @@ El botón **📊 Estado** muestra u oculta, abajo a la izquierda, las estadísti
 espera, muestras reproducidas, tráfico de audio y total de este navegador, CPU del equipo (con temperatura en Linux) y
 oyentes conectados.
 
+## Segundo plano
+
+RustySDR puede seguir decodificando cuando no hay nadie conectado: junta barcos, aviones, FT8, WSPR, APRS y demás, y al entrar
+al mapa ya están. Se prende en **Configuración → Receptores → Segundo plano**, eligiendo qué perfiles escuchar y en qué
+horario (UTC). Viene apagado, porque deja el receptor encendido todo el tiempo.
+
+- Con **Todos los modos de la banda** se decodifican a la vez todos los que entran en el perfil: en «FT8 20 m», también FT4,
+  WSPR y JS8. Cada uno usa cerca de un 2 % de un núcleo, más lo que tarda WSJT-X en cada ciclo.
+- Si hay **varios perfiles a la misma hora, se turnan** (10 minutos cada uno, configurable).
+- **Las personas tienen prioridad:** cuando alguien se conecta, el receptor vuelve al perfil de siempre. El segundo plano sigue
+  30 segundos después de que se va la última. Mirar solo el mapa no lo interrumpe, pero dejar abierta la página del receptor sí.
+- El mapa muestra qué se está decodificando. Los perfiles de SSTV y fax guardan sus imágenes.
+
 ## Configuración desde la web
 
 Botón **⚙ Configuración** arriba a la derecha (o `http://localhost:8073/settings`). Ahí se elige el hardware

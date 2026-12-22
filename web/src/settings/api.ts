@@ -46,7 +46,22 @@ export interface ReceiverCfg {
   gain: number | null;
   ppm: number;
   bias_tee: boolean;
+  background: BackgroundCfg;
   profile: ProfileCfg[];
+}
+
+/** Qué decodificar cuando no hay nadie conectado. */
+export interface BackgroundCfg {
+  enabled: boolean;
+  /** Minutos de cada turno, si hay varios a la misma hora. */
+  minutes: number;
+  slot: {
+    profile: string;
+    /** Horas UTC, «HH:MM»; iguales = todo el día. */
+    from: string;
+    to: string;
+    whole_band: boolean;
+  }[];
 }
 
 export interface DecodersCfg {

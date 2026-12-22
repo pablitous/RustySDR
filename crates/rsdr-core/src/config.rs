@@ -97,8 +97,86 @@ pub struct ReceiverConfig {
     /// Alimentar el LNA o la antena activa por el coaxial (RTL-SDR Blog V3/V4).
     #[serde(default)]
     pub bias_tee: bool,
+    /// Qué decodificar cuando no hay nadie conectado.
+    #[serde(default)]
+    pub background: Background,
     #[serde(default, rename = "profile")]
     pub profiles: Vec<Profile>,
+}
+
+/// Decodificación en segundo plano: mientras nadie usa el receptor, recorre estos perfiles y
+/// manda las estaciones al mapa.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Background {
+    pub enabled: bool,
+    /// Cada cuántos minutos se pasa al siguiente, si hay varios a la misma hora.
+    pub minutes: u32,
+    #[serde(rename = "slot")]
+    pub slots: Vec<BackgroundSlot>,
+}
+
+impl Default for Background {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            minutes: 10,
+            slots: Vec::new(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct BackgroundSlot {
+    /// Nombre de un perfil del receptor.
+    pub profile: String,
+    /// Horario UTC, `HH:MM`. Si las dos horas son iguales, todo el día; si `to` es menor que
+    /// `from`, pasa la medianoche.
+    #[serde(default = "midnight")]
+    pub from: String,
+    #[serde(default = "midnight")]
+    pub to: String,
+    /// Decodificar también los demás modos digitales de la banda que entran en el perfil.
+    #[serde(default = "yes")]
+    pub whole_band: bool,
+}
+
+fn midnight() -> String {
+    "00:00".into()
+}
+
+/// Minuto del día de una hora `HH:MM`.
+fn minute_of_day(s: &str) -> Option<u32> {
+    let (h, m) = s.split_once(':')?;
+    let two = |t: &str| (t.len() == 2).then(|| t.parse::<u8>().ok()).flatten();
+    let (h, m) = (two(h)?, two(m)?);
+    (h < 24 && m < 60).then_some(u32::from(h) * 60 + u32::from(m))
+}
+
+impl BackgroundSlot {
+    fn covers(&self, minute: u32) -> bool {
+        let (Some(a), Some(b)) = (minute_of_day(&self.from), minute_of_day(&self.to)) else {
+            return false;
+        };
+        if a < b {
+            (a..b).contains(&minute)
+        } else {
+            a == b || minute >= a || minute < b
+        }
+    }
+}
+
+impl Background {
+    /// Lo que toca escuchar en ese minuto del día (UTC).
+    pub fn at(&self, minute: u32) -> Option<&BackgroundSlot> {
+        if !self.enabled {
+            return None;
+        }
+        let now: Vec<_> = self.slots.iter().filter(|s| s.covers(minute)).collect();
+        let turn = (minute / self.minutes.max(1)) as usize;
+        now.get(turn % now.len().max(1)).copied()
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -738,6 +816,7 @@ impl Config {
                 gain: None,
                 ppm: 0,
                 bias_tee: false,
+                background: Background::default(),
                 profiles: Vec::new(),
             });
         }
@@ -795,6 +874,29 @@ impl Config {
                     "receptor repetido: {id:?}",
                     "duplicate receiver: {id:?}"
                 ));
+            }
+            if !(2..=720).contains(&r.background.minutes) {
+                return bad(text!(
+                    "receptor {id:?}: el turno en segundo plano debe durar entre 2 y 720 minutos",
+                    "receiver {id:?}: background turns must last between 2 and 720 minutes"
+                ));
+            }
+            for s in &r.background.slots {
+                let name = &s.profile;
+                if !r.profiles.iter().any(|p| &p.name == name) {
+                    return bad(text!(
+                        "receptor {id:?}: el segundo plano usa el perfil {name:?}, que no existe",
+                        "receiver {id:?}: the background list uses profile {name:?}, which does not exist"
+                    ));
+                }
+                for time in [&s.from, &s.to] {
+                    if minute_of_day(time).is_none() {
+                        return bad(text!(
+                            "receptor {id:?}: la hora {time:?} del segundo plano no es válida (HH:MM)",
+                            "receiver {id:?}: the background time {time:?} is not valid (HH:MM)"
+                        ));
+                    }
+                }
             }
             for p in &r.profiles {
                 let name = &p.name;
@@ -897,6 +999,54 @@ mod tests {
         assert_eq!(c.receivers[0].profiles, default_profiles());
     }
 
+    #[test]
+    fn background_schedule() {
+        let slot = |profile: &str, from: &str, to: &str| BackgroundSlot {
+            profile: profile.into(),
+            from: from.into(),
+            to: to.into(),
+            whole_band: true,
+        };
+        let mut b = Background {
+            enabled: true,
+            minutes: 10,
+            slots: vec![
+                slot("día", "10:00", "20:00"),
+                slot("noche", "20:00", "10:00"),
+            ],
+        };
+        let at = |b: &Background, h: u32, m: u32| b.at(h * 60 + m).map(|s| s.profile.clone());
+        assert_eq!(at(&b, 10, 0).as_deref(), Some("día"));
+        assert_eq!(at(&b, 19, 59).as_deref(), Some("día"));
+        assert_eq!(at(&b, 20, 0).as_deref(), Some("noche"));
+        assert_eq!(at(&b, 3, 0).as_deref(), Some("noche"));
+        // A la misma hora se turnan.
+        b.slots.push(slot("siempre", "00:00", "00:00"));
+        assert_eq!(at(&b, 12, 0).as_deref(), Some("día"));
+        assert_eq!(at(&b, 12, 10).as_deref(), Some("siempre"));
+        assert_eq!(at(&b, 12, 20).as_deref(), Some("día"));
+        b.slots.truncate(1);
+        assert_eq!(at(&b, 3, 0), None);
+        b.enabled = false;
+        assert_eq!(at(&b, 12, 0), None);
+    }
+
+    #[test]
+    fn background_survives_the_file_and_is_checked() {
+        let toml = |name: &str, from: &str| {
+            format!(
+                "[[receiver]]\nid = \"a\"\n[receiver.background]\nenabled = true\n\
+                 [[receiver.background.slot]]\nprofile = \"{name}\"\nfrom = \"{from}\"\nto = \"18:30\"\n"
+            )
+        };
+        let c = Config::from_toml_str(&toml("AIS (barcos)", "06:00")).unwrap();
+        assert!(c.receivers[0].background.slots[0].whole_band);
+        assert_eq!(Config::from_toml_str(&c.to_toml()).unwrap(), c);
+        assert!(Config::from_toml_str(&toml("no está", "06:00")).is_err());
+        assert!(Config::from_toml_str(&toml("AIS (barcos)", "24:00")).is_err());
+        assert!(Config::from_toml_str(&toml("AIS (barcos)", "6")).is_err());
+    }
+
     /// Una instalación nueva, con o sin copiar el ejemplo, arranca igual.
     #[test]
     fn example_config_is_the_default() {
@@ -958,6 +1108,7 @@ mod tests {
             gain: None,
             ppm: 0,
             bias_tee: false,
+            background: Background::default(),
             profiles: default_profiles(),
         });
         c.finish().expect("los perfiles por defecto validan");
