@@ -29,6 +29,30 @@ session_minutes = 0       # minutos que dura cada visita
 chat = true               # chat entre los conectados
 trust_proxy = false       # true solo si hay un proxy inverso adelante (toma la dirección de X-Forwarded-For)
 
+# Reportes de lo que se decodifica. Todo apagado: es público y va con tu indicativo.
+[reports]
+callsign = ""             # tu indicativo
+locator = ""              # GF05te; vacío = el de server.location
+antenna = ""              # descripción, para el mapa de PSKReporter
+pskreporter = false       # FT8, FT4, JS8, WSPR…
+wsprnet = false           # balizas WSPR
+
+# iGate de solo recepción: los paquetes APRS recibidos pasan a internet.
+[reports.aprs]
+enabled = false
+callsign = ""             # N0CALL-10; vacío = el de arriba
+passcode = ""             # el código de APRS-IS de tu indicativo
+server = "rotate.aprs2.net:14580"
+beacon = false            # publicar la posición exacta del receptor
+
+# Cada mensaje decodificado, en JSON, en el tema rustysdr/<modo>.
+[reports.mqtt]
+enabled = false
+server = "localhost:1883" # sin cifrar
+user = ""
+password = ""
+topic = "rustysdr"
+
 [[receiver]]
 id = "rtl"
 name = "RTL-SDR"

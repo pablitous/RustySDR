@@ -20,6 +20,102 @@ pub struct Config {
     pub decoders: DecodersConfig,
     /// Visitantes y chat.
     pub access: AccessConfig,
+    /// Reportes a otros sitios.
+    pub reports: ReportsConfig,
+}
+
+/// Reportes de lo que se decodifica. Todo apagado hasta que lo prenda quien opera el receptor.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct ReportsConfig {
+    /// Indicativo con el que se reporta.
+    pub callsign: String,
+    /// Locator (`GF05` o `GF05te`). Vacío = el de la ubicación del receptor.
+    pub locator: String,
+    /// Descripción de la antena, que PSKReporter muestra en su mapa.
+    pub antenna: String,
+    pub pskreporter: bool,
+    pub wsprnet: bool,
+    pub aprs: AprsConfig,
+    pub mqtt: MqttConfig,
+}
+
+/// iGate de solo recepción: los paquetes APRS recibidos pasan a APRS-IS.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct AprsConfig {
+    pub enabled: bool,
+    /// Indicativo con su número (`N0CALL-10`). Vacío = el de los reportes.
+    pub callsign: String,
+    /// El código de APRS-IS que corresponde a ese indicativo.
+    pub passcode: String,
+    pub server: String,
+    /// Publicar dónde está el receptor, para que aparezca en el mapa de APRS.
+    pub beacon: bool,
+}
+
+impl Default for AprsConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            callsign: String::new(),
+            passcode: String::new(),
+            server: "rotate.aprs2.net:14580".into(),
+            beacon: false,
+        }
+    }
+}
+
+/// Publica cada mensaje decodificado en un servidor MQTT, en `<topic>/<modo>`.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct MqttConfig {
+    pub enabled: bool,
+    pub server: String,
+    pub user: String,
+    pub password: String,
+    pub topic: String,
+}
+
+impl Default for MqttConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            server: "localhost:1883".into(),
+            user: String::new(),
+            password: String::new(),
+            topic: "rustysdr".into(),
+        }
+    }
+}
+
+/// Tiene forma de indicativo: letras y números, y puede llevar `/` o un número tras un guion.
+fn looks_like_callsign(s: &str) -> bool {
+    (3..=12).contains(&s.len())
+        && s.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'/' || b == b'-')
+        && s.bytes().any(|b| b.is_ascii_digit())
+        && s.bytes().any(|b| b.is_ascii_alphabetic())
+}
+
+fn looks_like_locator(s: &str) -> bool {
+    let b = s.as_bytes();
+    let field = |c: &u8| (b'A'..=b'R').contains(&c.to_ascii_uppercase());
+    let sub = |c: &u8| (b'A'..=b'X').contains(&c.to_ascii_uppercase());
+    matches!(b.len(), 4 | 6)
+        && b[..2].iter().all(field)
+        && b[2..4].iter().all(u8::is_ascii_digit)
+        && b[4..].iter().all(sub)
+}
+
+/// `equipo:puerto`.
+fn looks_like_server(s: &str) -> bool {
+    s.rsplit_once(':').is_some_and(|(host, port)| {
+        !host.is_empty()
+            && !s.contains(char::is_whitespace)
+            && !host.contains('/')
+            && port.parse::<u16>().is_ok_and(|p| p > 0)
+    })
 }
 
 /// Límites para los visitantes. En los números, 0 = sin límite; no alcanzan a quien inició sesión.
@@ -1055,10 +1151,81 @@ impl Config {
                 "decoders.map_hours must be between 1 and 720"
             ));
         }
+        self.validate_reports()?;
         if !self.receivers.iter().any(|r| r.enabled) {
             return bad(text!(
                 "tiene que haber al menos un receptor habilitado",
                 "at least one receiver must be enabled"
+            ));
+        }
+        Ok(())
+    }
+
+    /// Solo se exige lo que necesita cada servicio prendido.
+    fn validate_reports(&self) -> Result<(), ConfigError> {
+        let bad = |t: Text| Err(ConfigError::Invalid(t));
+        let r = &self.reports;
+        if (r.pskreporter || r.wsprnet) && !looks_like_callsign(&r.callsign) {
+            return bad(text!(
+                "para reportar a PSKReporter o WSPRnet hace falta tu indicativo",
+                "reporting to PSKReporter or WSPRnet needs your callsign"
+            ));
+        }
+        if !r.locator.is_empty() && !looks_like_locator(&r.locator) {
+            let l = &r.locator;
+            return bad(text!(
+                "el locator {l:?} no es válido (ejemplo: GF05te)",
+                "locator {l:?} is not valid (example: GF05te)"
+            ));
+        }
+        if (r.pskreporter || r.wsprnet) && r.locator.is_empty() && self.server.location.is_none() {
+            return bad(text!(
+                "para reportar a PSKReporter o WSPRnet hace falta el locator o la ubicación del receptor",
+                "reporting to PSKReporter or WSPRnet needs the locator or the receiver location"
+            ));
+        }
+        if r.aprs.enabled {
+            let call = if r.aprs.callsign.is_empty() {
+                &r.callsign
+            } else {
+                &r.aprs.callsign
+            };
+            if !looks_like_callsign(call) || call.contains('/') {
+                return bad(text!(
+                    "para pasar paquetes a APRS-IS hace falta tu indicativo (ejemplo: N0CALL-10)",
+                    "gating packets to APRS-IS needs your callsign (example: N0CALL-10)"
+                ));
+            }
+            // Con un código que no es un número, APRS-IS no acepta paquetes.
+            if r.aprs.passcode.parse::<u16>().is_err() {
+                return bad(text!(
+                    "para pasar paquetes a APRS-IS hace falta el código (un número) de tu indicativo",
+                    "gating packets to APRS-IS needs the passcode (a number) for your callsign"
+                ));
+            }
+            if r.aprs.beacon && self.server.location.is_none() {
+                return bad(text!(
+                    "para publicar la posición en APRS-IS hace falta la ubicación del receptor",
+                    "publishing the position on APRS-IS needs the receiver location"
+                ));
+            }
+        }
+        for (on, server) in [
+            (r.aprs.enabled, &r.aprs.server),
+            (r.mqtt.enabled, &r.mqtt.server),
+        ] {
+            if on && !looks_like_server(server) {
+                return bad(text!(
+                    "la dirección {server:?} no es válida (equipo:puerto)",
+                    "address {server:?} is not valid (host:port)"
+                ));
+            }
+        }
+        let topic = r.mqtt.topic.trim_matches('/');
+        if r.mqtt.enabled && (topic.is_empty() || topic.contains(['#', '+', '\0'])) {
+            return bad(text!(
+                "el tema de MQTT no puede estar vacío ni llevar # o +",
+                "the MQTT topic cannot be empty or contain # or +"
             ));
         }
         Ok(())
@@ -1081,6 +1248,32 @@ mod tests {
         assert_eq!(c.receivers.len(), 1);
         assert_eq!(c.receivers[0].device, "auto");
         assert_eq!(c.receivers[0].profiles, default_profiles());
+    }
+
+    #[test]
+    fn reports_need_their_data() {
+        let ok = |s: &str| Config::from_toml_str(s).is_ok();
+        let place = "[server]\nlocation = { lat = -34.6, lon = -58.4 }\n";
+        assert_eq!(
+            Config::from_toml_str("").unwrap().reports,
+            Default::default()
+        );
+        assert!(!ok("[reports]\npskreporter = true"));
+        assert!(!ok("[reports]\npskreporter = true\ncallsign = 'N0CALL'"));
+        assert!(ok(
+            "[reports]\npskreporter = true\ncallsign = 'N0CALL'\nlocator = 'GF05te'"
+        ));
+        assert!(ok(&format!(
+            "{place}[reports]\nwsprnet = true\ncallsign = 'N0CALL'"
+        )));
+        assert!(!ok("[reports]\nlocator = 'ZZ99'"));
+        let aprs = "[reports.aprs]\nenabled = true\ncallsign = 'N0CALL-10'\n";
+        assert!(!ok(aprs));
+        assert!(ok(&format!("{aprs}passcode = '13023'")));
+        assert!(!ok(&format!("{aprs}passcode = '13023'\nbeacon = true")));
+        assert!(ok("[reports.mqtt]\nenabled = true"));
+        assert!(!ok("[reports.mqtt]\nenabled = true\nserver = 'localhost'"));
+        assert!(!ok("[reports.mqtt]\nenabled = true\ntopic = 'a/#'"));
     }
 
     #[test]

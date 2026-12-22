@@ -383,9 +383,10 @@ pub fn parse_line(mode: DigitalMode, line: &str, start_ms: i64, dial_hz: u64) ->
     let _time = it.next()?;
     let db: f32 = it.next()?.parse().ok()?;
     let dt: f32 = it.next()?.parse().ok()?;
+    let mut drift = None;
     let (freq, msg) = if mode == DigitalMode::Wspr {
         let mhz: f64 = it.next()?.parse().ok()?;
-        let _drift = it.next()?;
+        drift = it.next()?.parse().ok();
         ((mhz * 1e6).round() as u64, it.collect::<Vec<_>>().join(" "))
     } else {
         let audio: u64 = it.next()?.parse().ok()?;
@@ -410,6 +411,7 @@ pub fn parse_line(mode: DigitalMode, line: &str, start_ms: i64, dial_hz: u64) ->
         time: start_ms,
         db: Some(db),
         dt: Some(dt),
+        drift,
         freq,
         msg: msg.clone(),
         ..Default::default()
@@ -614,12 +616,12 @@ mod tests {
     fn parses_wsprd() {
         let d = parse_line(
             DigitalMode::Wspr,
-            "1200   7  0.0  10.140196  0  LU1ABC GF05 37 ",
+            "1200   7  0.0  10.140196 -1  LU1ABC GF05 37 ",
             0,
             10_138_700,
         )
         .unwrap();
-        assert_eq!(d.freq, 10_140_196);
+        assert_eq!((d.freq, d.drift), (10_140_196, Some(-1.0)));
         assert_eq!(
             (d.callsign.as_deref(), d.locator.as_deref()),
             (Some("LU1ABC"), Some("GF05"))

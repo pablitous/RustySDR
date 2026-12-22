@@ -68,14 +68,27 @@ impl Ax25 {
         })
     }
 
-    /// Formato TNC2: `LU1ABC-9>APRS,WIDE1-1*:!3436.00S/...`
-    pub fn tnc2(&self) -> String {
+    /// Quién, a quién y por dónde pasó, hasta los dos puntos.
+    fn header(&self) -> String {
         let mut s = format!("{}>{}", self.source, self.dest);
         for p in &self.path {
             s.push(',');
             s.push_str(p);
         }
         s.push(':');
+        s
+    }
+
+    /// Formato TNC2 sin tocar el contenido, que puede no ser texto.
+    fn raw(&self) -> Vec<u8> {
+        let mut s = self.header().into_bytes();
+        s.extend(&self.info);
+        s
+    }
+
+    /// Formato TNC2: `LU1ABC-9>APRS,WIDE1-1*:!3436.00S/...`
+    pub fn tnc2(&self) -> String {
+        let mut s = self.header();
         s.push_str(&String::from_utf8_lossy(&self.info).replace(['\r', '\n'], " "));
         s.trim_end().to_string()
     }
@@ -476,6 +489,7 @@ pub fn to_decoded(frame: &[u8], time: i64, freq: u64) -> Option<rsdr_core::proto
         time,
         freq,
         msg: p.tnc2(),
+        raw: Some(p.raw()),
         callsign: Some(a.name.clone()).filter(|n| !n.is_empty()),
         callee: a.to.clone(),
         lat: a.lat,

@@ -427,6 +427,9 @@ code { font-size: 12px; background: rgb(var(--muted-rgb) / 0.12); padding: 1px 5
   .decoded { width: auto; height: 40%; border-left: none; border-top: 1px solid var(--line); }
 }
 .wsjt-status { display: flex; flex-direction: column; gap: 4px; margin: 10px 0; font-size: 13px; }
+.report-state { margin: -4px 0 12px 26px; font-size: 13px; color: var(--muted); }
+.report-state.ok { color: var(--ok); }
+.report-state.bad { color: var(--warn); }
 .wsjt-status .ok { color: var(--ok); }
 .wsjt-status .bad { color: var(--warn); }
 

@@ -259,9 +259,15 @@ pub struct Decoded {
     pub db: Option<f32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dt: Option<f32>,
+    /// Corrimiento de la frecuencia durante el mensaje, en Hz por minuto (WSPR).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub drift: Option<f32>,
     /// Frecuencia absoluta en Hz.
     pub freq: u64,
     pub msg: String,
+    /// El paquete APRS tal como llegó, en formato TNC2: puede traer bytes que no son texto.
+    #[serde(skip)]
+    pub raw: Option<Vec<u8>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub callsign: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

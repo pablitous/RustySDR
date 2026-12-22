@@ -35,6 +35,7 @@ pub fn routes() -> Router<Arc<AppState>> {
         .route("/api/v2/admin/clients", get(list_clients))
         .route("/api/v2/admin/clients/{id}", delete(kick_client))
         .route("/api/v2/admin/bans", post(add_ban).delete(remove_ban))
+        .route("/api/v2/admin/reports", get(reports))
         .route("/api/v2/admin/chat", post(announce).delete(clear_chat))
         .layer(axum::middleware::from_fn(with_lang))
 }
@@ -408,6 +409,11 @@ async fn put_config(
         .await
         .map_err(|e| internal(format!("{e:#}")))?;
     Ok(Json(json!({ "saved": true, "restart_required": restart })))
+}
+
+/// Cómo les va a los reportes prendidos.
+async fn reports(_: Admin, State(app): State<Arc<AppState>>) -> Json<Value> {
+    Json(json!(app.reports.status()))
 }
 
 async fn devices(_: Admin) -> Json<Value> {

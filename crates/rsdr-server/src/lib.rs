@@ -13,6 +13,7 @@ mod legacy;
 mod listener;
 pub mod persist;
 mod receiver;
+mod reports;
 mod stats;
 mod ws;
 
@@ -110,6 +111,7 @@ pub struct AppState {
     pub saved: Arc<persist::StateFile>,
     pub spots: Arc<decode::spots::SpotStore>,
     pub images: Arc<decode::images::ImageStore>,
+    pub(crate) reports: reports::Reports,
     pub(crate) bookmarks: bookmarks::BookmarkStore,
     pub(crate) clients: Arc<clients::Clients>,
     cpu: Arc<stats::CpuSampler>,
@@ -130,6 +132,7 @@ impl AppState {
         let olds = old.receivers.clone();
         tokio::task::spawn_blocking(move || olds.iter().for_each(|r| r.shutdown())).await?;
         let live = Live::start(config, &self.saved, &self.spots, &self.images)?;
+        self.reports.configure(&live.config, &self.spots);
         *self.live.write().unwrap() = Arc::new(live);
         tracing::info!("configuración aplicada");
         Ok(restart)
@@ -232,7 +235,10 @@ pub fn state(mut config: Config, config_path: PathBuf) -> anyhow::Result<AppStat
     let clients = Arc::new(clients::Clients::open(Some(clients::Clients::path_for(
         &config_path,
     ))));
+    let reports = reports::Reports::default();
+    reports.configure(&config, &spots);
     Ok(AppState {
+        reports,
         bookmarks,
         clients,
         started: config.server.clone(),

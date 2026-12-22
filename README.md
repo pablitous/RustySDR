@@ -311,6 +311,21 @@ horario (UTC). Viene apagado, porque deja el receptor encendido todo el tiempo.
   30 segundos después de que se va la última. Mirar solo el mapa no lo interrumpe, pero dejar abierta la página del receptor sí.
 - El mapa muestra qué se está decodificando. Los perfiles de SSTV y fax guardan sus imágenes.
 
+## Reportes: PSKReporter, WSPRnet, APRS-IS y MQTT
+
+RustySDR puede avisar a otros sitios qué estaciones recibe. Se prende en **Configuración → Reportes**, y viene todo apagado: lo que
+se manda es público y lleva tu indicativo. Reporta lo que escuchan los visitantes y también lo que se decodifica en segundo plano.
+
+- **PSKReporter:** FT8, FT4, JS8, WSPR y los demás modos de WSJT-X, en un envío cada cinco minutos. Cada estación va una vez por
+  hora, banda y modo. CW y RTTY no se reportan, porque una letra mal copiada da otro indicativo.
+- **WSPRnet:** cada baliza WSPR. Las que no traen locator (indicativos compuestos) no se pueden reportar.
+- **APRS-IS:** los paquetes APRS recibidos pasan a internet, como un iGate de solo recepción. Hace falta el código de APRS-IS de tu
+  indicativo. Publicar la posición del receptor es aparte.
+- **MQTT:** cada mensaje de cualquier modo, en JSON y en el tema `rustysdr/<modo>` (`rustysdr/ft8`, `rustysdr/adsb`…), para Home
+  Assistant, Node-RED u otros programas. La conexión no va cifrada: conviene que el servidor esté en tu red.
+
+La misma pantalla muestra cuántos reportes se mandaron y si algo falla.
+
 ## Configuración desde la web
 
 Botón **⚙ Configuración** arriba a la derecha (o `http://localhost:8073/settings`). Ahí se elige el hardware

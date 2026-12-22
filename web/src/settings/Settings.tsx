@@ -3,17 +3,18 @@ import { api, ApiError, type Config, type ConfigResponse, type Me } from './api'
 import { GeneralSection } from './GeneralSection';
 import { ReceiversSection } from './ReceiversSection';
 import { UsersSection } from './UsersSection';
+import { ReportsSection } from './ReportsSection';
 import { VisitorsSection } from './VisitorsSection';
 import { BackupSection } from './BackupSection';
 import { Login } from './Login';
 import { LangSelect } from '../components/LangSelect';
 import { useT } from '../i18n';
 
-type Tab = 'general' | 'receivers' | 'visitors' | 'users' | 'backup';
+type Tab = 'general' | 'receivers' | 'reports' | 'visitors' | 'users' | 'backup';
 
-const TABS: Tab[] = ['general', 'receivers', 'visitors', 'users', 'backup'];
+const TABS: Tab[] = ['general', 'receivers', 'reports', 'visitors', 'users', 'backup'];
 /** Las que cambian `config.toml`: llevan la barra para guardar. */
-const CONFIG_TABS: Tab[] = ['general', 'receivers', 'visitors'];
+const CONFIG_TABS: Tab[] = ['general', 'receivers', 'reports', 'visitors'];
 
 /** Pantalla de configuración (`/settings`): pide iniciar sesión y edita config.toml. */
 export function Settings() {
@@ -174,6 +175,9 @@ function Editor({ onSessionLost }: { onSessionLost: () => void }) {
             defaults={loaded.default_profiles}
             onError={handle}
           />
+        )}
+        {tab === 'reports' && (
+          <ReportsSection config={draft} saved={loaded.config} update={update} onError={handle} />
         )}
         {tab === 'visitors' && <VisitorsSection config={draft} update={update} onError={handle} />}
         {(tab === 'users' || tab === 'backup') && result && (

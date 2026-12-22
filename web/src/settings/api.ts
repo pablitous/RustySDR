@@ -105,11 +105,47 @@ export interface AccessCfg {
   trust_proxy: boolean;
 }
 
+export interface AprsCfg {
+  enabled: boolean;
+  callsign: string;
+  passcode: string;
+  server: string;
+  beacon: boolean;
+}
+
+export interface MqttCfg {
+  enabled: boolean;
+  server: string;
+  user: string;
+  password: string;
+  topic: string;
+}
+
+export interface ReportsCfg {
+  callsign: string;
+  /** Vacío = el de la ubicación del receptor. */
+  locator: string;
+  antenna: string;
+  pskreporter: boolean;
+  wsprnet: boolean;
+  aprs: AprsCfg;
+  mqtt: MqttCfg;
+}
+
+/** Cómo le va a un servicio de reportes desde que arrancó. */
+export interface ReportStatus {
+  sent: number;
+  /** Último envío, ms desde 1970. */
+  last: number | null;
+  error: Record<Lang, string> | null;
+}
+
 export interface Config {
   server: ServerCfg;
   receiver: ReceiverCfg[];
   decoders: DecodersCfg;
   access: AccessCfg;
+  reports: ReportsCfg;
 }
 
 export interface Visitors {
@@ -193,6 +229,7 @@ export const api = {
   soapyFind: () => call<SoapyFound[]>('GET', '/api/v2/admin/devices/soapy'),
   soapyAbilities: (args: string) =>
     call<SoapyAbilities>('GET', `/api/v2/admin/devices/soapy?args=${encodeURIComponent(args)}`),
+  reports: () => call<Record<string, ReportStatus>>('GET', '/api/v2/admin/reports'),
   users: () => call<UserInfo[]>('GET', '/api/v2/admin/users'),
   addUser: (user: string, password: string) => call<UserInfo[]>('POST', '/api/v2/admin/users', { user, password }),
   removeUser: (user: string) => call<UserInfo[]>('DELETE', `/api/v2/admin/users/${encodeURIComponent(user)}`),

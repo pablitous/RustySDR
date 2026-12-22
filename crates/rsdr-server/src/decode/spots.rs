@@ -9,9 +9,10 @@ use super::{band, locator};
 use rsdr_core::protocol::Decoded;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use tokio::sync::broadcast;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -52,6 +53,16 @@ pub struct Spot {
     pub receiver: String,
 }
 
+/// Un mensaje decodificado y el receptor que lo oyó.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Heard {
+    pub decoded: Decoded,
+    pub receiver: String,
+}
+
+/// Dos oyentes en la misma frecuencia decodifican lo mismo, con poca diferencia de hora (ms).
+const SAME: i64 = 5_000;
+
 /// Cuánto queda un avión en el mapa, y cada cuánto se informa que se movió (ms).
 const PLANE_KEEP: i64 = 10 * 60_000;
 const PLANE_EVERY: i64 = 3_000;
@@ -64,6 +75,10 @@ pub struct SpotStore {
     spots: Mutex<HashMap<Key, Spot>>,
     file: Mutex<Option<std::fs::File>>,
     events: broadcast::Sender<Spot>,
+    /// Todo lo decodificado, tenga o no posición, para los reportes.
+    heard: broadcast::Sender<Arc<Heard>>,
+    /// Hora de cada mensaje reciente, para pasarlo una sola vez.
+    recent: Mutex<HashMap<u64, i64>>,
 }
 
 impl SpotStore {
@@ -92,6 +107,8 @@ impl SpotStore {
             spots: Mutex::new(spots),
             file: Mutex::new(None),
             events: broadcast::channel(256).0,
+            heard: broadcast::channel(1024).0,
+            recent: Mutex::default(),
         };
         store.compact();
         store
@@ -115,6 +132,39 @@ impl SpotStore {
         *self.file.lock().unwrap() = None;
     }
 
+    /// Todos los mensajes decodificados desde ahora, cada uno una vez.
+    pub fn heard(&self) -> broadcast::Receiver<Arc<Heard>> {
+        self.heard.subscribe()
+    }
+
+    #[cfg(test)]
+    pub fn listening(&self) -> usize {
+        self.heard.receiver_count()
+    }
+
+    fn tell(&self, d: &Decoded, receiver: &str) {
+        if self.heard.receiver_count() == 0 {
+            return;
+        }
+        let mut h = DefaultHasher::new();
+        (&d.mode, band::name(d.freq), &d.callsign, &d.callee, &d.msg).hash(&mut h);
+        {
+            let mut recent = self.recent.lock().unwrap();
+            if recent.len() > 4_096 {
+                recent.retain(|_, t| (d.time - *t).abs() < SAME);
+            }
+            let last = recent.insert(h.finish(), d.time);
+            if last.is_some_and(|t| (d.time - t).abs() < SAME) {
+                recent.insert(h.finish(), last.expect("había una hora"));
+                return;
+            }
+        }
+        let _ = self.heard.send(Arc::new(Heard {
+            decoded: d.clone(),
+            receiver: receiver.to_string(),
+        }));
+    }
+
     pub fn subscribe(&self) -> broadcast::Receiver<Spot> {
         self.events.subscribe()
     }
@@ -132,6 +182,7 @@ impl SpotStore {
     /// Registra un mensaje decodificado si trae posición o locator. Devuelve el spot si es nuevo
     /// (dos oyentes en la misma frecuencia decodifican lo mismo: se cuenta una vez).
     pub fn add(&self, d: &Decoded, receiver: &str) -> Option<Spot> {
+        self.tell(d, receiver);
         let callsign = d.callsign.clone()?;
         let (loc, lat, lon) = match (d.lat, d.lon, &d.locator) {
             (Some(lat), Some(lon), _) => (locator::from_lat_lon(lat, lon), lat, lon),

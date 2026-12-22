@@ -9,7 +9,8 @@ Una parte del manual se leyó resumida: conviene confirmar los detalles antes de
 
 1. [x] **Decodificación en segundo plano, con horarios por banda.** El servidor junta barcos, aviones, FT8, WSPR, etc.
    aunque no haya nadie conectado.
-2. [ ] **Reportes a PSKReporter y WSPRnet**, apagados por defecto. Después, APRS-IS y MQTT.
+2. [x] **Reportes a PSKReporter, WSPRnet, APRS-IS y MQTT**, apagados por defecto. Probados contra servidores de prueba en
+   la misma máquina, armados según la documentación: falta usarlos con un indicativo real.
 3. [x] **Grabación de audio y escáner de bookmarks.**
 4. [x] **Driver SoapySDR** (ver abajo). Falta probarlo con un equipo real.
 5. [x] **HFDL y DSC**, que sirven con un RTL-SDR Blog V4.
