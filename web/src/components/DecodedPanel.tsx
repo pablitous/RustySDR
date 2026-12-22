@@ -15,6 +15,7 @@ import { SensorPanel } from './SensorPanel';
 import { SkimmerPanel } from './SkimmerPanel';
 import { TextPanel } from './TextPanel';
 import { useT } from '../i18n';
+import { Icon } from './Icon';
 
 const utc = (ms: number) => new Date(ms).toISOString().slice(11, 19);
 
@@ -71,7 +72,7 @@ export function DecodedPanel() {
         aria-expanded={open}
         title={open ? t.decoded.hide : t.decoded.show}
       >
-        <span aria-hidden>{open ? '›' : '‹'}</span>
+        <Icon name={open ? 'next' : 'previous'} size={14} />
         {!open && (
           <span className="decoded-toggle-text">
             {MODE_LABELS[mode]}
@@ -126,7 +127,7 @@ function WsjtPanel() {
             {t.common.clear}
           </button>
           <a className="chip" href="/map" target="rustysdr-map" title={t.decoded.mapTitle}>
-            🗺 {t.common.map}
+            <Icon name="map" size={14} /> {t.common.map}
           </a>
         </div>
       </header>

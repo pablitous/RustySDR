@@ -4,6 +4,7 @@ import { Field, NumberInput, Toggle } from './fields';
 import type { Bandplan } from '../protocol';
 import { MODE_LABELS } from '../tuning';
 import { useT } from '../i18n';
+import { Icon } from '../components/Icon';
 
 /** Modos que ponen estaciones en el mapa (como `DigitalMode::maps` del servidor). */
 const MAP_MODES = [
@@ -114,7 +115,7 @@ export function BackgroundCard({ r, set }: { r: ReceiverCfg; set: (fn: (b: Backg
                     title={b_.remove}
                     aria-label={b_.remove}
                   >
-                    ×
+                    <Icon name="close" size={14} />
                   </button>
                   <small className="hint slot-modes">
                     {modes.length

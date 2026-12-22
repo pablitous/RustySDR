@@ -29,7 +29,7 @@ const UNITS: [string, string][] = [
 /** Un dato para leer: los conocidos con su nombre, los demás como los manda el programa. */
 function field(key: string, value: unknown, t: Dict): string | null {
   if (key === 'model' || key === 'id' || key === 'channel' || value === null) return null;
-  if (key === 'battery_ok') return Number(value) >= 0.3 ? null : `🪫 ${t.sensors.lowBattery}`;
+  if (key === 'battery_ok') return Number(value) >= 0.3 ? null : t.sensors.lowBattery;
   const [suffix, unit] = UNITS.find(([s]) => key.endsWith(s)) ?? ['', key === 'humidity' || key === 'moisture' ? ' %' : ''];
   const base = suffix ? key.slice(0, -suffix.length) : key;
   const name = t.sensors.fields[suffix === '_dir_deg' ? `${base}_dir` : base] ?? base.replaceAll('_', ' ');
@@ -92,7 +92,6 @@ export function SensorPanel() {
             {sensors.map(([name, { last, count }]) => (
               <li key={name} className="aprs">
                 <div className="aprs-line">
-                  <span className="aprs-icon">📟</span>
                   <b>{name}</b>
                   <span className="right muted small">{t.common.ago(ago(last.time, now))}</span>
                 </div>

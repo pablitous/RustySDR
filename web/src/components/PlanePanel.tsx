@@ -3,6 +3,7 @@ import { useApp } from '../store';
 import type { AircraftInfo, Decoded } from '../protocol';
 import { type Dict, useT } from '../i18n';
 import { MODE_LABELS } from '../tuning';
+import { Icon } from './Icon';
 
 /** Sin noticias durante este tiempo, el avión sale de la lista (ms). */
 const FORGET = 5 * 60_000;
@@ -40,7 +41,7 @@ export function PlanePanel() {
         </div>
         <div className="decoded-actions">
           <a className="chip" href="/map" target="rustysdr-map" title={t.planes.mapTitle}>
-            🗺 {t.common.map}
+            <Icon name="map" size={14} /> {t.common.map}
           </a>
         </div>
       </header>
@@ -75,7 +76,7 @@ function Plane({ d, a, now, t }: { d: Decoded; a: AircraftInfo; now: number; t: 
   return (
     <li className="aprs">
       <div className="aprs-line">
-        <span className="aprs-icon">{a.category === 'A7' ? '🚁' : '✈️'}</span>
+        <Icon name={a.category === 'A7' ? 'helicopter' : 'plane'} />
         <b>{a.flight ?? a.icao}</b>
         {a.squawk && (
           <span className={`badge ${alert ? 'alert' : ''}`} title={t.planes.squawkTitle}>

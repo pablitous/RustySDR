@@ -7,6 +7,8 @@ import './map.css';
 import type { SpotMode, Spot } from '../protocol';
 import { MODE_LABELS } from '../tuning';
 import { aprsSymbol } from '../aprsSymbols';
+import { Icon as Glyph } from '../components/Icon';
+import { glyph } from '../glyphs';
 import { type Dict, useT } from '../i18n';
 import { aisKind, aisShipType, aisStatus } from '../aisText';
 import { ICON_KINDS, iconKind, kindIcon, spotIcon } from './icons';
@@ -428,14 +430,14 @@ export function MapPage() {
       const marker = L.marker([s.lat, s.lon], {
         icon: L.divIcon({
           className: 'aprs-marker',
-          html: `<span class="aprs-emoji">${sym.icon}</span><span class="aprs-call">${esc(s.callsign)}</span>`,
+          html: `<span class="aprs-glyph">${glyph(sym.icon)}</span><span class="aprs-call">${esc(s.callsign)}</span>`,
           iconSize: [0, 0],
         }),
         opacity: Math.max(0.45, 1 - age),
       });
       const dist = info?.location ? ` · ${Math.round(distanceKm(info.location, s))} km` : '';
       marker.bindPopup(
-        `<div class="spot-popup"><strong>${sym.icon} ${esc(s.callsign)}</strong><span class="muted"> ${esc(sym.label)}${dist}</span>` +
+        `<div class="spot-popup"><strong>${glyph(sym.icon, 18)} ${esc(s.callsign)}</strong><span class="muted"> ${esc(sym.label)}${dist}</span>` +
           `<div>${esc(s.comment ?? '')}</div>` +
           `<div class="muted">APRS · ${(s.freq / 1e6).toFixed(3)} MHz · ${esc(ago(s.time, now, t))} · ${esc(s.locator)}</div>` +
           `<div class="raw">${esc(s.msg)}</div></div>`,
@@ -517,7 +519,7 @@ export function MapPage() {
     <div className="map-page">
       <header className="map-head">
         <a className="chip" href="/" title={t.settings.back}>
-          ← {t.map.receiverLink}
+          <Glyph name="left" size={14} /> {t.map.receiverLink}
         </a>
         <strong>
           {t.common.map}
@@ -663,7 +665,7 @@ export function MapPage() {
                       if (b) map.current?.fitBounds(b, { maxZoom: 7 });
                     }}
                   >
-                    {s.symbol && <span>{aprsSymbol(s.symbol, t).icon}</span>}
+                    {s.symbol && <Glyph name={aprsSymbol(s.symbol, t).icon} />}
                     {(s.mode === 'ais' || isPlane(s)) && <Icon html={spotIcon(s, 18)} />}
                     <b>{s.name ?? s.callsign}</b> <span className="muted">{s.locator}</span>
                     <span className="right muted">

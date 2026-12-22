@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useT } from '../i18n';
 import { PALETTE_NAMES, paletteGradient } from '../palette';
 import { THEMES, THEME_NAMES, setPalette, setTheme, useTheme } from '../theme';
+import { Icon } from './Icon';
 
 /** Botón y panel para elegir los colores de la página y de la cascada. */
 export function ThemePicker() {
@@ -18,7 +19,7 @@ export function ThemePicker() {
         title={t.theme.title}
         onClick={() => setOpen(!open)}
       >
-        🎨<span className="menu-text"> {t.theme.title}</span>
+        <Icon name="colors" /><span className="menu-text"> {t.theme.title}</span>
       </button>
       {open && (
         <>

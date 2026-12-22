@@ -4,6 +4,7 @@ import { formatMHz } from '../format';
 import { aprsSymbol } from '../aprsSymbols';
 import type { Decoded } from '../protocol';
 import { useT } from '../i18n';
+import { Icon } from './Icon';
 
 const utc = (ms: number) => new Date(ms).toISOString().slice(11, 19);
 
@@ -69,7 +70,7 @@ export function AprsPanel() {
             {t.common.clear}
           </button>
           <a className="chip" href="/map" target="rustysdr-map" title={t.aprs.mapTitle}>
-            🗺 {t.common.map}
+            <Icon name="map" size={14} /> {t.common.map}
           </a>
         </div>
       </header>
@@ -95,10 +96,10 @@ function Packet({ d }: { d: Decoded }) {
     d.symbol || !a
       ? aprsSymbol(d.symbol, t)
       : a.kind === 'message' || a.kind === 'bulletin'
-        ? { icon: '✉️', label: t.aprs.msgIcon }
+        ? { icon: 'mail' as const, label: t.aprs.msgIcon }
         : a.kind === 'status'
-          ? { icon: '💬', label: t.aprs.statusIcon }
-          : { icon: '📦', label: t.aprs.packetIcon };
+          ? { icon: 'chat' as const, label: t.aprs.statusIcon }
+          : { icon: 'box' as const, label: t.aprs.packetIcon };
   const parts: string[] = [];
   if (d.lat !== undefined && d.lon !== undefined) parts.push(`${d.lat.toFixed(4)}, ${d.lon.toFixed(4)}`);
   if (a?.speed_kmh) parts.push(`${Math.round(a.speed_kmh)} km/h`);
@@ -107,12 +108,12 @@ function Packet({ d }: { d: Decoded }) {
   const w = a?.weather;
   const wx = w
     ? [
-        w.temp_c != null && `🌡 ${w.temp_c} °C`,
-        w.humidity != null && `💧 ${w.humidity} %`,
-        w.wind_kmh != null && `🌬 ${Math.round(w.wind_kmh)} km/h${w.wind_dir != null ? ` ${w.wind_dir}°` : ''}`,
+        w.temp_c != null && `${w.temp_c} °C`,
+        w.humidity != null && t.aprs.humidity(w.humidity),
+        w.wind_kmh != null && t.aprs.wind(`${Math.round(w.wind_kmh)} km/h${w.wind_dir != null ? ` ${w.wind_dir}°` : ''}`),
         w.gust_kmh != null && t.aprs.gusts(Math.round(w.gust_kmh)),
         w.pressure_hpa != null && `${w.pressure_hpa} hPa`,
-        w.rain_1h_mm ? `🌧 ${w.rain_1h_mm.toFixed(1)} mm/h` : false,
+        w.rain_1h_mm ? t.aprs.rain(w.rain_1h_mm.toFixed(1)) : false,
       ].filter(Boolean)
     : [];
   const viaObject = a && d.callsign !== a.source;
@@ -122,7 +123,7 @@ function Packet({ d }: { d: Decoded }) {
       <div className="aprs-line">
         <span className="num muted">{utc(d.time)}</span>
         <span className="aprs-icon" title={sym.label}>
-          {sym.icon}
+          <Icon name={sym.icon} />
         </span>
         <b>{d.callsign}</b>
         {viaObject && <span className="muted small">{t.aprs.from(a.source)}</span>}

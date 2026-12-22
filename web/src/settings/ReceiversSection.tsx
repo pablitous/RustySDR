@@ -6,6 +6,7 @@ import { SoapyDevice, SoapyExtras, soapyRates, useSoapy } from './SoapyFields';
 import { MODE_LABELS } from '../tuning';
 import type { ModeName } from '../protocol';
 import { t as tNow, useT } from '../i18n';
+import { Icon } from '../components/Icon';
 
 /** Tasas de muestreo estables del RTL-SDR (las del medio se evitan porque pierden muestras). */
 const RTL_RATES = [
@@ -440,16 +441,16 @@ function ProfileRow({
             aria-expanded={open}
             title={extras.length ? x_.moreWith(extras.join(', ')) : x_.more}
           >
-            ⋯
+            <Icon name="more" size={14} />
           </button>
           <button className="chip" disabled={first} onClick={() => move(-1)} title={x_.up}>
-            ↑
+            <Icon name="up" size={14} />
           </button>
           <button className="chip" disabled={last} onClick={() => move(1)} title={x_.down}>
-            ↓
+            <Icon name="down" size={14} />
           </button>
           <button className="chip danger" disabled={only} onClick={remove} title={x_.deleteProfile}>
-            ×
+            <Icon name="close" size={14} />
           </button>
         </span>
       </div>

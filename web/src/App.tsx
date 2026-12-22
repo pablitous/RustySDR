@@ -15,6 +15,7 @@ import { listenForTuning } from './tuneLink';
 import { scanner, useScan } from './scanner';
 import { audioPlayer } from './audio';
 import { useT } from './i18n';
+import { Icon } from './components/Icon';
 
 export function App() {
   const error = useApp((s) => s.error);
@@ -56,9 +57,9 @@ export function App() {
       {notice && <div className="banner info">{notice}</div>}
       {announcement && (
         <div className="banner info" role="status">
-          📢 {announcement}
+          {announcement}
           <button className="banner-close" onClick={() => set({ announcement: null })} aria-label={t.common.close}>
-            ×
+            <Icon name="close" size={14} />
           </button>
         </div>
       )}
@@ -74,7 +75,7 @@ export function App() {
         <div className="banner" role="alert">
           {error}
           <button className="banner-close" onClick={() => set({ error: null })} aria-label={t.common.close}>
-            ×
+            <Icon name="close" size={14} />
           </button>
         </div>
       )}

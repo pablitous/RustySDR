@@ -97,7 +97,7 @@ bookmarks; verde: modos digitales); un clic en una la sintoniza. Son los que tra
 ### Emisoras de onda corta
 
 La casilla **Emisoras** marca en celeste las que están al aire en este momento, y sobre la cascada dice cuáles transmiten en la
-frecuencia sintonizada: nombre, idioma, desde dónde, hacia dónde y hasta qué hora. En el **🗺 Mapa** se ven las plantas
+frecuencia sintonizada: nombre, idioma, desde dónde, hacia dónde y hasta qué hora. En el **Mapa** se ven las plantas
 transmisoras, con un buscador por nombre, idioma, país o frecuencia; al tocar una frecuencia se sintoniza en el receptor. El escáner
 también las recorre, si están a la vista.
 
@@ -109,7 +109,7 @@ También se puede abrir el receptor en una frecuencia con una dirección como `/
 
 ### Bookmarks propios
 
-El botón **★**, al lado de la frecuencia, guarda lo que estás escuchando con un nombre y una nota. Los tuyos se ven en rosa
+El botón de la cinta, al lado de la frecuencia, guarda lo que estás escuchando con un nombre y una nota. Los tuyos se ven en rosa
 sobre el espectro y en la lista del botón; si uno queda fuera de la banda visible, al elegirlo se pasa solo a un perfil que lo
 incluya. Hay que iniciar sesión: se guardan en el servidor (`bookmarks.json`), así están también en el celular. Los ve solo su
 dueño, salvo los marcados con «Que lo vean todos».
@@ -123,7 +123,7 @@ La misma página se acomoda sola a la pantalla:
 - El filtro se corre arrastrando la curva amarilla.
 - El botón de los controles deslizantes, abajo a la derecha, abre filtro, paso, squelch, reducción de ruido y volumen. El botón **SQ** pone el squelch
   en automático (sigue solo al ruido de fondo); con el control deslizante queda fijo.
-- El menú **☰** tiene el perfil, el mapa, la configuración, el idioma y qué partes se muestran.
+- El menú (las tres rayas) tiene el perfil, el mapa, la configuración, el idioma y qué partes se muestran.
 - **Ahorro de datos** (en el menú) viene prendido: la cascada llega con el detalle justo para la pantalla y se pausa con
   la página oculta, mientras el audio sigue. Vale también para el ancho de banda de tu servidor.
 
@@ -137,7 +137,7 @@ decodificadores reciben siempre el audio original. No es para música: los tonos
 
 ## Temas de color
 
-El botón 🎨 cambia los colores de la página (Noche, Negro, Gris, Claro, Verde, Ámbar y Rojo nocturno) y los de la cascada
+El botón **Colores** cambia los colores de la página (Noche, Negro, Gris, Claro, Verde, Ámbar y Rojo nocturno) y los de la cascada
 (diez paletas, entre ellas Turbo, Viridis e Inferno). Cada uno elige los suyos y quedan guardados en su navegador; valen
 también para el mapa y la configuración.
 
@@ -284,7 +284,7 @@ alrededor de la frecuencia sintonizada, o 1 MHz por encima de 800 MHz.
 
 ## Estado
 
-El botón **📊 Estado** muestra u oculta, abajo a la izquierda, las estadísticas de la conexión y del servidor: audio en
+El botón **Estado** muestra u oculta, abajo a la izquierda, las estadísticas de la conexión y del servidor: audio en
 espera, muestras reproducidas, tráfico de audio y total de este navegador, CPU del equipo (con temperatura en Linux) y
 oyentes conectados.
 
@@ -299,7 +299,7 @@ minutos. Como mira la cascada, revisa todas las frecuencias a la vez, sin sinton
 
 ## Visitantes y chat
 
-**💬 Chat** es para los que están conectados. Los usuarios con sesión iniciada aparecen con ✓, y nadie más puede llevar esa marca. Los
+**Chat** es para los que están conectados. Los usuarios con sesión iniciada aparecen con ✓, y nadie más puede llevar esa marca. Los
 mensajes no se guardan en el disco.
 
 En **Configuración → Visitantes y chat** se ve quién está conectado, desde qué dirección y qué escucha. Desde ahí se puede:
@@ -361,7 +361,7 @@ Los plugins de OpenWebRX+ no sirven tal cual, porque dependen de su página.
 
 ## Configuración desde la web
 
-Botón **⚙ Configuración** arriba a la derecha (o `http://localhost:8073/settings`). Ahí se elige el hardware
+Botón **Configuración** arriba a la derecha (o `http://localhost:8073/settings`). Ahí se elige el hardware
 (RTL-SDR por USB, rtl_tcp o simulado), la ganancia (automática/AGC o fija), la corrección en ppm, el bias-T,
 y los perfiles de cada receptor (2 m, 40 m, FM…): frecuencia central, ancho de banda, modo inicial,
 frecuencia inicial y paso de sintonía. **Guardar y aplicar** reescribe `config.toml` y reinicia los receptores
@@ -394,7 +394,7 @@ Para sumar un idioma: copiar `web/src/i18n/en.ts`, traducirlo y agregarlo en `we
 Elegí **FT8**, **FT4** o **WSPR** en los modos digitales (o un perfil como «FT8 20 m»): el audio USB de cada ciclo
 UTC (15 s, 7,5 s o 2 min) se decodifica con los programas de [WSJT-X](https://wsjt.sourceforge.io/wsjtx.html)
 (`jt9` y `wsprd`), igual que en OpenWebRX. Los mensajes aparecen en un panel junto a la cascada, y las estaciones
-con locator se ubican en el **🗺 Mapa** (`/map`), con filtros por modo, banda y período.
+con locator se ubican en el **Mapa** (`/map`), con filtros por modo, banda y período.
 
 - **Docker:** la imagen ya trae `jt9` y `wsprd`.
 - **Windows, macOS, Linux:** instalá WSJT-X; RustySDR lo busca en el PATH y en las carpetas habituales

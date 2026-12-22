@@ -10,6 +10,7 @@ import { SMeter } from './SMeter';
 import { LangSelect } from './LangSelect';
 import { ThemePicker } from './ThemePicker';
 import { t as tNow, useT } from '../i18n';
+import { Icon } from './Icon';
 
 export function TopBar() {
   const serverName = useApp((s) => s.serverName);
@@ -97,7 +98,7 @@ export function TopBar() {
         aria-label={t.top.menu}
         onClick={() => setMenu(!menu)}
       >
-        ☰
+        <Icon name="menu" size={20} />
       </button>
       {menu && <div className="menu-backdrop" onClick={() => setMenu(false)} />}
       <div className={`menu ${menu ? 'open' : ''}`}>
@@ -125,13 +126,13 @@ export function TopBar() {
           title={t.status.title}
           aria-label={t.status.button}
         >
-          📊<span className="wide-text"> {t.status.button}</span>
+          <Icon name="status" /><span className="wide-text"> {t.status.button}</span>
         </button>
         <a className="chip settings-link" href="/map" target="rustysdr-map" title={t.top.mapTitle} aria-label={t.common.map}>
-          🗺<span className="wide-text"> {t.common.map}</span>
+          <Icon name="map" /><span className="wide-text"> {t.common.map}</span>
         </a>
         <a className="chip settings-link" href="/settings" target="rustysdr-settings" title={t.top.settingsTitle} aria-label={t.common.settings}>
-          ⚙<span className="wide-text"> {t.common.settings}</span>
+          <Icon name="settings" /><span className="wide-text"> {t.common.settings}</span>
         </a>
         <LangSelect />
         <ThemePicker />

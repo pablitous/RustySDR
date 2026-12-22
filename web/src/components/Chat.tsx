@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { connection } from '../connection';
 import { useApp } from '../store';
 import { locale, useT } from '../i18n';
+import { Icon } from './Icon';
 
 const NAME = 'rustysdr.chatName';
 
@@ -28,7 +29,7 @@ export function Chat() {
         title={t.chat.title}
         onClick={toggle}
       >
-        💬<span className="wide-text"> {t.chat.button}</span>
+        <Icon name="chat" /><span className="wide-text"> {t.chat.button}</span>
         {unread > 0 && <span className="unread">{unread > 9 ? '9+' : unread}</span>}
       </button>
       {open && <Panel close={toggle} />}
@@ -111,7 +112,7 @@ function Panel({ close }: { close: () => void }) {
             onChange={(e) => setText(e.target.value)}
           />
           <button className="play" aria-label={t.chat.send}>
-            ➤
+            <Icon name="right" />
           </button>
         </div>
       </form>

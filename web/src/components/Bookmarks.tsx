@@ -5,11 +5,12 @@ import { useT } from '../i18n';
 import type { Bookmark } from '../protocol';
 import { useApp } from '../store';
 import { MODE_LABELS } from '../tuning';
+import { Icon } from './Icon';
 
 /** Con más que estos, aparece el buscador. */
 const SEARCH_FROM = 8;
 
-/** Botón ★ con los bookmarks propios: guardar lo que se escucha, ir a uno, cambiarlo o borrarlo. */
+/** Botón con los bookmarks propios: guardar lo que se escucha, ir a uno, cambiarlo o borrarlo. */
 export function Bookmarks() {
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -38,7 +39,7 @@ export function Bookmarks() {
         title={t.bookmarks.title}
         onClick={() => setOpen(!open)}
       >
-        ★
+        <Icon name="bookmark" />
       </button>
       {open && (
         <>
@@ -111,7 +112,7 @@ function Panel({ close }: { close: () => void }) {
                 aria-label={`${t.bookmarks.edit}: ${b.name}`}
                 onClick={() => setEdit(b)}
               >
-                ✎
+                <Icon name="edit" size={14} />
               </button>
             )}
           </li>

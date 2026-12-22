@@ -3,6 +3,7 @@ import { formatMHz } from '../format';
 import { useT } from '../i18n';
 import { useApp } from '../store';
 import { MODE_LABELS } from '../tuning';
+import { Icon } from './Icon';
 
 const utc = (ms: number) => new Date(ms).toISOString().slice(11, 19);
 
@@ -69,7 +70,7 @@ export function AcarsPanel() {
                   </span>
                   {d.acars && (
                     <span className="right muted small" title={d.acars.downlink ? t.acars.down : t.acars.up}>
-                      {d.acars.downlink ? '✈ ↓' : '✈ ↑'}
+                      <Icon name="plane" size={14} /> <Icon name={d.acars.downlink ? 'down' : 'up'} size={14} />
                     </span>
                   )}
                 </div>

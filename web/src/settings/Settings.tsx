@@ -9,6 +9,7 @@ import { BackupSection } from './BackupSection';
 import { Login } from './Login';
 import { LangSelect } from '../components/LangSelect';
 import { useT } from '../i18n';
+import { Icon } from '../components/Icon';
 
 type Tab = 'general' | 'receivers' | 'reports' | 'visitors' | 'users' | 'backup';
 
@@ -45,11 +46,11 @@ export function Settings() {
               setTimeout(() => (location.href = '/'), 300);
             }}
           >
-            ← {t.settings.back}
+            <Icon name="left" size={14} /> {t.settings.back}
           </button>
         ) : (
           <a className="back" href="/">
-            ← {t.settings.goTo}
+            <Icon name="left" size={14} /> {t.settings.goTo}
           </a>
         )}
         <h1>{t.common.settings}</h1>

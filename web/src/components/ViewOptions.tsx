@@ -1,6 +1,7 @@
 import { useT } from '../i18n';
 import { useBroadcasts } from '../broadcasts';
 import { setDataSaver, setVisible, useApp } from '../store';
+import { Icon } from './Icon';
 
 /** Contraste automático y qué partes se muestran. En el celular van en el menú. */
 export function ViewOptions() {
@@ -38,7 +39,7 @@ export function ViewOptions() {
       <label className="check" title={(showStations && problem) || t.stations.title}>
         <input type="checkbox" checked={showStations} onChange={(e) => setVisible({ showStations: e.target.checked })} />
         {t.stations.label}
-        {showStations && problem && <span className="bad"> ⚠</span>}
+        {showStations && problem && <span className="bad"><Icon name="warning" size={14} /></span>}
       </label>
       <label className="check saver" title={t.waterfall.saverTitle}>
         <input type="checkbox" checked={dataSaver} onChange={(e) => setDataSaver(e.target.checked)} />

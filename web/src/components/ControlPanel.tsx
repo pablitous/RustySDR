@@ -9,6 +9,7 @@ import { MODE_LABELS, STEPS, isDigital, scaleFilter } from '../tuning';
 import { formatShort } from '../format';
 import { useT } from '../i18n';
 import type { ModeInfo, ModeName } from '../protocol';
+import { Icon } from './Icon';
 
 /** Modos con botón propio; el resto se elige en la lista, que los tiene todos. */
 const QUICK_MODES: ModeName[] = ['am', 'nfm', 'wfm', 'usb', 'lsb', 'cw'];
@@ -56,7 +57,7 @@ export function ControlPanel() {
         aria-pressed={audioOn}
         aria-label={audioOn ? t.controls.stop : t.controls.listen}
       >
-        {audioOn ? '■' : '▶'}
+        <Icon name={audioOn ? 'stop' : 'play'} />
         <span> {audioOn ? t.controls.stop : t.controls.listen}</span>
       </button>
 
@@ -214,7 +215,7 @@ export function ControlPanel() {
               audioPlayer.setVolume(muted ? volume : 0);
             }}
           >
-            {muted ? '🔇' : '🔊'}
+            <Icon name={muted ? 'muted' : 'sound'} />
           </button>
           <input
             type="range"

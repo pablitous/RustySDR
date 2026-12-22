@@ -136,7 +136,7 @@ html, body, #root { height: 100%; margin: 0; background: var(--bg); color: var(-
   font-size: 11px; color: var(--muted);
 }
 .audio-fall-head > span:first-child { font-weight: 600; color: var(--text); }
-.audio-fall-head > span:last-child { margin-left: auto; }
+.audio-fall-head > .glyph { margin-left: auto; }
 .audio-fall.closed .audio-fall-head { padding: 5px 10px; }
 .audio-fall-head:hover > span:first-child { color: var(--accent); }
 .audio-fall canvas { display: block; width: 100%; height: 110px; margin-top: 5px; border-radius: 4px; background: #080a18; }
@@ -170,7 +170,6 @@ html, body, #root { height: 100%; margin: 0; background: var(--bg); color: var(-
 .mark:hover, .mark:focus-visible { z-index: 2; max-width: none !important; outline: 2px solid var(--text); }
 /* --- Bookmarks propios --- */
 .bookmarks { position: relative; margin-left: -12px; }
-.chip.star { font-size: 16px; line-height: 1; color: #f472b6; }
 /* --- Chat, grabación y escáner --- */
 .chat, .scan { position: relative; }
 .unread { margin-left: 4px; padding: 0 5px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: 11px; font-weight: 700; }
@@ -250,6 +249,10 @@ html, body, #root { height: 100%; margin: 0; background: var(--bg); color: var(-
 .chip, .play {
   font: inherit; font-size: 13px; color: var(--text); background: var(--bg);
   border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; cursor: pointer;
+}
+/* Íconos: un solo trazo, del color del texto. */
+.glyph {
+  flex: none; vertical-align: -0.2em; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round;
 }
 .chip:hover:not(:disabled), .play:hover:not(:disabled) { border-color: var(--accent); }
 .chip.active { background: rgb(var(--accent-rgb) / 0.18); border-color: var(--accent); color: var(--accent); }
@@ -441,7 +444,7 @@ code { font-size: 12px; background: rgb(var(--muted-rgb) / 0.12); padding: 1px 5
 .aprs-line { display: flex; align-items: center; gap: 8px; }
 .aprs-line .num { font-variant-numeric: tabular-nums; }
 .aprs-line .right { margin-left: auto; }
-.aprs-icon { font-size: 16px; line-height: 1; }
+.aprs-line .glyph { color: var(--muted); }
 .badge { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: rgb(var(--muted-rgb) / 0.14); color: var(--muted); }
 .aprs-detail { color: var(--muted); font-variant-numeric: tabular-nums; padding-left: 68px; }
 .aprs-text { padding-left: 68px; }
@@ -564,10 +567,10 @@ select.chip { padding: 5px 8px; }
   .menu .profile, .menu .status, .menu .view-options { grid-column: 1 / -1; }
   .menu .profile select { flex: 1; min-width: 0; }
   .menu .status { margin: 0; order: 5; }
-  .menu .chip { display: flex; align-items: center; justify-content: center; min-height: 42px; }
+  .menu .chip { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 42px; }
   .themes { position: static; grid-column: 1 / -1; }
   .themes > .chip { width: 100%; }
-  .themes .menu-text { display: inline; white-space: pre; }
+  .themes .menu-text { display: inline; }
   .themes .popover-backdrop { display: none; }
   .themes .popover { position: static; margin-top: 10px; max-height: none; border-radius: 10px; box-shadow: none; }
   .menu .view-options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
@@ -607,9 +610,9 @@ select.chip { padding: 5px 8px; }
 
   .workspace.with-decoded .decoded-wrap.open { height: 45%; }
   .decoded-toggle { height: 34px; }
-  .decoded-toggle > span:first-child { transform: rotate(90deg); }
+  .decoded-toggle > .glyph { transform: rotate(90deg); }
   .decoded-head { padding: 6px 10px; }
-  .decoded .chip { min-height: 36px; display: inline-flex; align-items: center; }
+  .decoded .chip { min-height: 36px; display: inline-flex; align-items: center; gap: 6px; }
 }
 
 /* Que la frecuencia, los botones y el menú entren en un renglón. */
@@ -694,7 +697,7 @@ select.chip { padding: 5px 8px; }
   .workspace.with-decoded .decoded-wrap.open { height: auto; }
   .decoded { width: min(400px, 45vw); }
   .decoded-toggle { height: auto; width: 30px; }
-  .decoded-toggle > span:first-child { transform: none; }
+  .decoded-toggle > .glyph { transform: none; }
   .more .slider { flex: 1 1 260px; }
   /* Encima de la cascada: si empujara, no quedaría nada de ella. */
   .controls { position: relative; }

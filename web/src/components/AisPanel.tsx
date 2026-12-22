@@ -3,6 +3,7 @@ import { useApp } from '../store';
 import type { Decoded } from '../protocol';
 import { type Dict, useT } from '../i18n';
 import { aisKind, aisMsgType, aisShipType, aisStatus } from '../aisText';
+import { Icon } from './Icon';
 
 const ago = (ms: number, now: number) => {
   const s = Math.max(0, Math.round((now - ms) / 1000));
@@ -60,7 +61,7 @@ export function AisPanel() {
             {t.common.clear}
           </button>
           <a className="chip" href="/map" target="rustysdr-map" title={t.ais.mapTitle}>
-            🗺 {t.common.map}
+            <Icon name="map" size={14} /> {t.common.map}
           </a>
         </div>
       </header>
@@ -83,7 +84,7 @@ function VesselRow({ v, now, t }: { v: Vessel; now: number; t: Dict }) {
   const a = v.last.ais!;
   const d = v.last;
   const moving = (a.speed_kn ?? 0) >= 0.5;
-  const icon = a.kind === 'base' ? '🗼' : a.kind === 'aton' ? '🛟' : a.kind === 'unknown' ? '📡' : moving ? '🚢' : '⚓';
+  const icon = a.kind === 'base' || a.kind === 'unknown' ? 'antenna' : a.kind === 'aton' ? 'buoy' : moving ? 'ship' : 'anchor';
   const detail = [
     a.speed_kn != null && t.ais.knots(a.speed_kn.toFixed(1)),
     a.course != null && moving && t.ais.course(Math.round(a.course)),
@@ -93,7 +94,7 @@ function VesselRow({ v, now, t }: { v: Vessel; now: number; t: Dict }) {
   return (
     <li className="aprs" title={d.msg}>
       <div className="aprs-line">
-        <span className="aprs-icon">{icon}</span>
+        <Icon name={icon} />
         <b>{a.name ?? `MMSI ${a.mmsi}`}</b>
         {a.callsign && <span className="muted small">{a.callsign}</span>}
         <span className="badge">{aisShipType(a.ship_type, t) ?? aisKind(a.kind, t)}</span>

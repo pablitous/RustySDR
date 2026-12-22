@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { tuneSteps } from '../steps';
 import { useT } from '../i18n';
+import { Icon } from './Icon';
 
 /** Botones para mover la frecuencia de a un paso en pantallas táctiles, que no tienen rueda ni
  *  flechas. Mantenerlos apretados repite. */
@@ -34,7 +35,7 @@ export function TuneButtons() {
       onClick={(ev) => ev.detail === 0 && tuneSteps(dir)}
       onContextMenu={(ev) => ev.preventDefault()}
     >
-      {dir < 0 ? '◀' : '▶'}
+      <Icon name={dir < 0 ? 'previous' : 'next'} />
     </button>
   );
   return (

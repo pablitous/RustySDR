@@ -4,6 +4,7 @@ import { useT } from '../i18n';
 import { useApp } from '../store';
 import { canvas as colors } from '../theme';
 import { isDigital } from '../tuning';
+import { Icon } from './Icon';
 
 /** Lo que manda el servidor: 1024 puntos de 0 a 6 kHz, 0 a 255 entre −130 y −10 dBFS. */
 const BINS = 1024;
@@ -125,7 +126,7 @@ export function AudioWaterfall() {
             {low}–{high} Hz
           </span>
         )}
-        <span aria-hidden>{open ? '▾' : '▸'}</span>
+        <Icon name={open ? 'expand' : 'next'} size={12} />
       </button>
       {open && (
         <>
