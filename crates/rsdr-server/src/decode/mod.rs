@@ -57,6 +57,7 @@ pub mod sstv;
 pub mod text;
 pub mod tone;
 pub mod tones;
+pub mod uat;
 pub mod vdl2;
 pub mod voice;
 pub mod wsjt;
@@ -93,6 +94,8 @@ pub enum DigitalMode {
     Adsb,
     /// VDL modo 2: el ACARS digital, en 136,975 MHz.
     Vdl2,
+    /// UAT: aviones en 978 MHz (Estados Unidos).
+    Uat,
     /// HFDL: el ACARS de onda corta.
     Hfdl,
     /// Sensores de 433, 868 y 915 MHz, con `rtl_433`.
@@ -157,7 +160,7 @@ struct Spec {
     interval_ms: u64,
 }
 
-const SPECS: [Spec; 42] = {
+const SPECS: [Spec; 43] = {
     use DigitalMode::*;
     const fn spec(
         mode: DigitalMode,
@@ -190,6 +193,7 @@ const SPECS: [Spec; 42] = {
         spec(Packet, "packet", "APRS", Mode::Nfm, (-6000, 6000), 0),
         spec(Ais, "ais", "AIS", Mode::Nfm, (-6000, 6000), 0),
         spec(Adsb, "adsb", "ADS-B", Mode::Am, (-4000, 4000), 0),
+        spec(Uat, "uat", "UAT 978", Mode::Am, (-4000, 4000), 0),
         spec(Vdl2, "vdl2", "VDL2", Mode::Am, (-9_000, 9_000), 0),
         spec(Acars, "acars", "ACARS", Mode::Am, (-4000, 4000), 0),
         spec(Hfdl, "hfdl", "HFDL", Mode::Usb, (200, 2700), 0),
@@ -308,6 +312,12 @@ impl DigitalMode {
                 false,
                 Box::new(|t| Ok(Box::new(adsb::Adsb::new(t)?))),
             ))),
+            DigitalMode::Uat => Some(Box::new(iq::IqDecoder::spawn(
+                ctx,
+                self,
+                false,
+                Box::new(|t| Ok(Box::new(uat::Uat::new(t)?))),
+            ))),
             DigitalMode::Dmr => Some(Box::new(voice::VoiceDecoder::spawn(
                 ctx,
                 self,
@@ -384,6 +394,7 @@ impl DigitalMode {
                 Self::Packet
                     | Self::Ais
                     | Self::Adsb
+                    | Self::Uat
                     | Self::Vdl2
                     | Self::Hfdl
                     | Self::Dsc

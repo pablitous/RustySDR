@@ -42,6 +42,7 @@ const MODES: SpotMode[] = [
   'packet',
   'ais',
   'adsb',
+  'uat',
   'vdl2',
   'hfdl',
   'dsc',
@@ -50,7 +51,9 @@ const MODES: SpotMode[] = [
 /** Los que tienen una posición exacta (o casi), y no un cuadro. */
 /** En DSC también son barcos: la posición la manda quien llama o pide socorro. */
 const isShip = (s: Spot) => s.mode === 'ais' || s.mode === 'dsc' || s.mode === 'dscvhf';
-const isPlane = (s: Spot) => s.mode === 'adsb' || s.mode === 'vdl2' || s.mode === 'hfdl';
+/** Aviones que mandan su posición todo el tiempo: se van del mapa enseguida. */
+const listed = (s: Spot) => s.mode === 'adsb' || s.mode === 'uat';
+const isPlane = (s: Spot) => listed(s) || s.mode === 'vdl2' || s.mode === 'hfdl';
 const MODE_COLORS: Record<SpotMode, string> = {
   ft8: '#38bdf8',
   ft4: '#a78bfa',
@@ -65,6 +68,7 @@ const MODE_COLORS: Record<SpotMode, string> = {
   packet: '#34d399',
   ais: '#f59e0b',
   adsb: '#60a5fa',
+  uat: '#38bdf8',
   vdl2: '#22d3ee',
   hfdl: '#818cf8',
   dsc: '#f87171',
@@ -302,7 +306,7 @@ export function MapPage() {
   const visible = useMemo(() => {
     const cutoff = now - hours * 3_600_000;
     const planes = Math.max(cutoff, now - PLANE_KEEP);
-    return spots.filter((s) => s.time >= (s.mode === 'adsb' ? planes : cutoff) && modes.has(s.mode) && (!band || s.band === band));
+    return spots.filter((s) => s.time >= (listed(s) ? planes : cutoff) && modes.has(s.mode) && (!band || s.band === band));
   }, [spots, now, hours, modes, band]);
 
   // Cuadros por locator.
@@ -350,7 +354,7 @@ export function MapPage() {
           html: `<span class="ship-shape">${spotIcon(s)}</span><span class="aprs-call">${esc(label)}</span>`,
           iconSize: [0, 0],
         }),
-        opacity: Math.max(0.45, 1 - (now - s.time) / (s.mode === 'adsb' ? PLANE_KEEP : hours * 3_600_000)),
+        opacity: Math.max(0.45, 1 - (now - s.time) / (listed(s) ? PLANE_KEEP : hours * 3_600_000)),
       });
       const dist = info?.location ? ` · ${Math.round(distanceKm(info.location, s))} km` : '';
       const detail = a

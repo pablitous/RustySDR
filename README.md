@@ -210,11 +210,13 @@ se pueden divulgar: tenelo en cuenta si tu RustySDR está abierto a otras person
 
 ## Aviones: ADS-B, ACARS, VDL2 y HFDL
 
-Los cuatro se decodifican dentro de RustySDR, sin programas aparte.
+Todos se decodifican dentro de RustySDR, sin programas aparte.
 
 - **ADS-B** (1090 MHz; perfil «ADS-B (aviones)», de 2,4 MHz) lee la posición, la altura, la velocidad, el rumbo, el vuelo
   y el código de cada avión, y lo muestra en la lista y en el mapa, apuntando hacia donde va. Los aviones salen del mapa a
   los 10 minutos y no se guardan. El perfil tiene que estar centrado en 1090 MHz y tener al menos 2 MHz de ancho.
+- **UAT 978** es lo mismo para los aviones chicos de Estados Unidos, en 978 MHz; en el resto del mundo no se usa. Necesita
+  un perfil centrado ahí, de 2 MHz o más. Los partes del tiempo que manda tierra no se muestran.
 - **ACARS** son mensajes de texto cortos entre los aviones y las aerolíneas, en AM (por ejemplo 131,550 MHz). Las letras
   dañadas se corrigen si son pocas; si no, el mensaje no se muestra.
 - **VDL2** es la versión digital, más rápida (136,975 MHz y vecinas). Se ven los mensajes ACARS que lleva adentro y los

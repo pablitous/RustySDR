@@ -43,9 +43,9 @@ pub struct Aircraft {
 }
 
 #[derive(Default)]
-struct Track {
-    info: Aircraft,
-    position: Option<(f64, f64)>,
+pub struct Track {
+    pub info: Aircraft,
+    pub position: Option<(f64, f64)>,
     placed: i64,
     /// Última mitad par y última impar: si es en tierra, latitud, longitud y hora.
     halves: [Option<(bool, f64, f64, i64)>; 2],
@@ -58,11 +58,61 @@ struct Track {
 pub struct Adsb {
     demod: ModeS,
     frames: Vec<ModeSFrame>,
-    planes: HashMap<u32, Track>,
+    planes: Planes,
+}
+
+/// Los aviones que se oyen, por su dirección.
+#[derive(Default)]
+pub struct Planes(HashMap<u32, Track>);
+
+impl Planes {
+    /// Anota un mensaje de un avión, que `read` interpreta.
+    pub fn take(&mut self, icao: u32, level: f32, now: i64, read: impl FnOnce(&mut Track)) {
+        let t = self.0.entry(icao).or_default();
+        if t.info.messages == 0 {
+            t.info.icao = format!("{icao:06X}");
+            t.changed = true;
+        }
+        t.info.messages += 1;
+        t.level = level;
+        t.seen = now;
+        let before = (t.info.clone(), t.position);
+        read(t);
+        t.changed |= before != (t.info.clone(), t.position);
+    }
+
+    /// Informa de los que cambiaron, si ya se los oyó `least` veces.
+    pub fn report(&mut self, mode: DigitalMode, least: u32, now: i64, out: &mut Vec<DspOutput>) {
+        self.0.retain(|_, t| now - t.seen < FORGET);
+        for t in self.0.values_mut() {
+            if !t.changed || now - t.reported < EVERY || t.info.messages < least {
+                continue;
+            }
+            t.changed = false;
+            t.reported = now;
+            let (lat, lon) = t.position.unzip();
+            out.push(DspOutput::Decoded(Box::new(Decoded {
+                mode: mode.name().into(),
+                time: t.seen,
+                db: Some((t.level * 10.0).round() / 10.0),
+                freq: if mode == DigitalMode::Uat {
+                    super::uat::FREQ
+                } else {
+                    FREQ
+                },
+                msg: t.info.flight.clone().unwrap_or_default(),
+                callsign: Some(t.info.icao.clone()),
+                lat,
+                lon,
+                adsb: serde_json::to_value(&t.info).ok(),
+                ..Default::default()
+            })));
+        }
+    }
 }
 
 /// Bits de `from` a `from + len`, contando desde 0.
-fn bits(b: &[u8], from: usize, len: usize) -> u32 {
+pub fn bits(b: &[u8], from: usize, len: usize) -> u32 {
     (from..from + len).fold(0, |v, i| v << 1 | u32::from(b[i / 8] >> (7 - i % 8) & 1))
 }
 
@@ -83,47 +133,13 @@ impl Adsb {
         Ok(Self {
             demod: ModeS::new(t.rate as f64),
             frames: Vec::new(),
-            planes: HashMap::new(),
+            planes: Planes::default(),
         })
     }
 
     fn take(&mut self, f: &ModeSFrame, now: i64) {
-        let t = self.planes.entry(f.icao).or_default();
-        if t.info.messages == 0 {
-            t.info.icao = format!("{:06X}", f.icao);
-            t.changed = true;
-        }
-        t.info.messages += 1;
-        t.level = f.level;
-        t.seen = now;
-        let before = (t.info.clone(), t.position);
-        t.read(&f.bytes, now);
-        t.changed |= before != (t.info.clone(), t.position);
-    }
-
-    fn report(&mut self, now: i64, out: &mut Vec<DspOutput>) {
-        self.planes.retain(|_, t| now - t.seen < FORGET);
-        for t in self.planes.values_mut() {
-            // Un solo mensaje corto puede ser un error: se espera a que haya más.
-            if !t.changed || now - t.reported < EVERY || t.info.messages < 2 {
-                continue;
-            }
-            t.changed = false;
-            t.reported = now;
-            let (lat, lon) = t.position.unzip();
-            out.push(DspOutput::Decoded(Box::new(Decoded {
-                mode: DigitalMode::Adsb.name().into(),
-                time: t.seen,
-                db: Some((t.level * 10.0).round() / 10.0),
-                freq: FREQ,
-                msg: t.info.flight.clone().unwrap_or_default(),
-                callsign: Some(t.info.icao.clone()),
-                lat,
-                lon,
-                adsb: serde_json::to_value(&t.info).ok(),
-                ..Default::default()
-            })));
-        }
+        self.planes
+            .take(f.icao, f.level, now, |t| t.read(&f.bytes, now));
     }
 }
 
@@ -135,7 +151,8 @@ impl IqMode for Adsb {
             self.take(&f, now);
         }
         self.frames = frames;
-        self.report(now, out);
+        // Un solo mensaje corto puede ser un error: se espera a que haya más.
+        self.planes.report(DigitalMode::Adsb, 2, now, out);
     }
 }
 
@@ -381,14 +398,14 @@ mod tests {
     fn book_examples() {
         let mut a = plane();
         a.take(&frame("8D4840D6202CC371C32CE0576098"), 0);
-        let p = &a.planes[&0x4840D6].info;
+        let p = &a.planes.0[&0x4840D6].info;
         assert_eq!(p.flight.as_deref(), Some("KLM1023"));
         assert_eq!(p.icao, "4840D6");
 
         a.take(&frame("8D40621D58C386435CC412692AD6"), 0);
-        assert_eq!(a.planes[&0x40621D].position, None);
+        assert_eq!(a.planes.0[&0x40621D].position, None);
         a.take(&frame("8D40621D58C382D690C8AC2863A7"), 1_000);
-        let t = &a.planes[&0x40621D];
+        let t = &a.planes.0[&0x40621D];
         let (lat, lon) = t.position.unwrap();
         assert!((lat - 52.2572).abs() < 1e-3 && (lon - 3.9194).abs() < 1e-3);
         assert_eq!(t.info.altitude_ft, Some(38_000));
@@ -402,12 +419,12 @@ mod tests {
         assert!((lat - 52.2572).abs() < 1e-3 && (lon - 3.9194).abs() < 1e-3);
 
         a.take(&frame("8D485020994409940838175B284F"), 0);
-        let p = &a.planes[&0x485020].info;
+        let p = &a.planes.0[&0x485020].info;
         assert_eq!((p.speed_kn, p.course), (Some(159.0), Some(182.9)));
         assert_eq!(p.climb_fpm, Some(-832));
 
         a.take(&frame("8DA05F219B06B6AF189400CBC33F"), 0);
-        let p = &a.planes[&0xA05F21].info;
+        let p = &a.planes.0[&0xA05F21].info;
         assert_eq!((p.speed_kn, p.climb_fpm), (Some(375.0), Some(-2304)));
     }
 
@@ -473,7 +490,7 @@ mod tests {
         for (i, c) in iq.chunks(20_000).enumerate() {
             a.process(c, 10 * i as i64, &mut out);
         }
-        for t in a.planes.values() {
+        for t in a.planes.0.values() {
             println!("{:?} {:?}", t.info, t.position);
         }
     }

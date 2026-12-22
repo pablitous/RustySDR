@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../store';
 import type { AircraftInfo, Decoded } from '../protocol';
 import { type Dict, useT } from '../i18n';
+import { MODE_LABELS } from '../tuning';
 
 /** Sin noticias durante este tiempo, el avión sale de la lista (ms). */
 const FORGET = 5 * 60_000;
@@ -9,11 +10,12 @@ const FORGET = 5 * 60_000;
 /** Códigos del transpondedor que avisan de una emergencia. */
 const ALERTS = ['7500', '7600', '7700'];
 
-/** Aviones recibidos por ADS-B, por vuelo. */
+/** Aviones recibidos por ADS-B o UAT, por vuelo. */
 export function PlanePanel() {
   const t = useT();
+  const mode = useApp((s) => s.mode);
   const decoded = useApp((s) => s.decoded);
-  const problem = useApp((s) => (s.decoder.mode === 'adsb' ? s.decoder.problem : null));
+  const problem = useApp((s) => (s.decoder.mode === s.mode ? s.decoder.problem : null));
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000);
@@ -23,17 +25,17 @@ export function PlanePanel() {
   const planes = useMemo(() => {
     const name = (d: Decoded) => d.adsb!.flight ?? `~${d.adsb!.icao}`;
     return decoded
-      .filter((d) => d.mode === 'adsb' && d.adsb && now - d.time < FORGET)
+      .filter((d) => d.mode === mode && d.adsb && now - d.time < FORGET)
       .sort((a, b) => name(a).localeCompare(name(b)));
-  }, [decoded, now]);
+  }, [decoded, mode, now]);
   const placed = planes.filter((d) => d.lat !== undefined).length;
 
   return (
     <aside className="decoded" aria-label={t.planes.label}>
       <header className="decoded-head">
         <div>
-          <strong>ADS-B</strong>
-          <span className="muted"> · 1090 MHz</span>
+          <strong>{MODE_LABELS[mode]}</strong>
+          <span className="muted"> · {mode === 'uat' ? 978 : 1090} MHz</span>
           <div className="muted small">{t.planes.counts(planes.length, placed)}</div>
         </div>
         <div className="decoded-actions">
@@ -49,7 +51,7 @@ export function PlanePanel() {
       )}
       <div className="decoded-list">
         {planes.length === 0 ? (
-          !problem && <p className="muted empty">{t.planes.listening}</p>
+          !problem && <p className="muted empty">{t.planes.listening(mode === 'uat' ? 978 : 1090)}</p>
         ) : (
           <ul className="aprs-list">
             {planes.map((d) => (

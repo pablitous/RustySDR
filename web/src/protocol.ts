@@ -18,6 +18,7 @@ export type SpotMode =
   | 'packet'
   | 'ais'
   | 'adsb'
+  | 'uat'
   | 'vdl2'
   | 'hfdl'
   | 'dsc'

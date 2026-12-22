@@ -52,6 +52,7 @@ export const DIGITAL: Record<
   packet: { label: 'APRS', panel: 'aprs', step: 5_000 },
   ais: { label: 'AIS', panel: 'ais', step: 25_000 },
   adsb: { label: 'ADS-B', panel: 'plane', step: 100_000 },
+  uat: { label: 'UAT 978', panel: 'plane', step: 100_000 },
   acars: { label: 'ACARS', panel: 'acars', step: 25_000 },
   vdl2: { label: 'VDL2', panel: 'acars', step: 25_000 },
   hfdl: { label: 'HFDL', panel: 'acars', step: 1000 },

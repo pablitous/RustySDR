@@ -638,11 +638,11 @@ export const es = {
     dragEdge: 'Arrastrá para mover este borde del filtro',
   },
   planes: {
-    label: 'Aviones (ADS-B)',
+    label: 'Aviones',
     counts: (planes: number, placed: number) => `${n(planes, 'avión', 'aviones')} · ${placed} con posición`,
     mapTitle: 'Mapa de los aviones, en otra pestaña',
-    listening:
-      'Escuchando… los aviones aparecen a medida que transmiten, varias veces por segundo. Hace falta una antena para 1090 MHz con vista al cielo.',
+    listening: (mhz: number) =>
+      `Escuchando… los aviones aparecen a medida que transmiten, varias veces por segundo. Hace falta una antena para ${mhz} MHz con vista al cielo.`,
     ground: 'en tierra',
     messages: (count: number) => n(count, 'mensaje', 'mensajes'),
     squawkTitle: 'Código del transpondedor (squawk)',

@@ -69,7 +69,10 @@ fn jobs(slot: &BackgroundSlot, p: &Profile, marks: &[bandplan::Mark]) -> Vec<Job
     let mut jobs: Vec<Job> = Vec::new();
     let mut add = |mode: DigitalMode, offset_hz: f64| {
         // AIS y ADS-B leen toda la banda: con uno alcanza.
-        let whole = matches!(mode, DigitalMode::Ais | DigitalMode::Adsb);
+        let whole = matches!(
+            mode,
+            DigitalMode::Ais | DigitalMode::Adsb | DigitalMode::Uat
+        );
         let same = |j: &Job| j.mode == mode && (whole || (j.offset_hz - offset_hz).abs() < 100.0);
         if !jobs.iter().any(same) {
             jobs.push(Job { mode, offset_hz });

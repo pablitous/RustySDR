@@ -637,11 +637,11 @@ export const en: Dict = {
     dragEdge: 'Drag to move this edge of the filter',
   },
   planes: {
-    label: 'Aircraft (ADS-B)',
+    label: 'Aircraft',
     counts: (planes: number, placed: number) => `${planes} aircraft · ${placed} with position`,
     mapTitle: 'Map of the aircraft, in another tab',
-    listening:
-      'Listening… aircraft show up as they transmit, several times per second. You need a 1090 MHz antenna with a view of the sky.',
+    listening: (mhz: number) =>
+      `Listening… aircraft show up as they transmit, several times per second. You need a ${mhz} MHz antenna with a view of the sky.`,
     ground: 'on the ground',
     messages: (count: number) => n(count, 'message', 'messages'),
     squawkTitle: 'Transponder code (squawk)',

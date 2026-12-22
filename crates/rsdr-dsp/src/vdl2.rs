@@ -7,6 +7,7 @@
 
 use crate::channel::Channel;
 use crate::fir::FirDecimator;
+use crate::rs;
 use num_complex::Complex32;
 use std::collections::VecDeque;
 use std::f32::consts::{FRAC_PI_4, TAU};
@@ -340,7 +341,7 @@ fn data(bits: &[bool], length: usize) -> Option<Vec<Vec<u8>>> {
         block[..row.len()].copy_from_slice(row);
         block[K..K + check.len()].copy_from_slice(check);
         if !check.is_empty() {
-            rs::correct(&mut block, N - K - check.len())?;
+            rs::correct(&mut block, N - K, N - K - check.len())?;
         }
         stream.extend(
             block[..row.len()]
@@ -398,143 +399,6 @@ fn fcs(bytes: &[u8]) -> u16 {
     })
 }
 
-/// Reed-Solomon (255,249) sobre GF(256), con el polinomio 0x187 y raíces desde α^120.
-mod rs {
-    use super::{K, N};
-
-    const ROOTS: usize = N - K;
-    const FIRST: usize = 120;
-
-    const fn tables() -> ([u8; 512], [u8; 256]) {
-        let (mut exp, mut log) = ([0; 512], [0; 256]);
-        let mut x = 1u16;
-        let mut i = 0;
-        while i < 255 {
-            exp[i] = x as u8;
-            exp[i + 255] = x as u8;
-            log[x as usize] = i as u8;
-            x <<= 1;
-            if x & 0x100 != 0 {
-                x ^= 0x187;
-            }
-            i += 1;
-        }
-        (exp, log)
-    }
-    const TABLES: ([u8; 512], [u8; 256]) = tables();
-
-    pub fn mul(a: u8, b: u8) -> u8 {
-        if a == 0 || b == 0 {
-            return 0;
-        }
-        TABLES.0[usize::from(TABLES.1[a as usize]) + usize::from(TABLES.1[b as usize])]
-    }
-
-    pub fn pow(e: usize) -> u8 {
-        TABLES.0[e % 255]
-    }
-
-    fn inv(a: u8) -> u8 {
-        pow(255 - usize::from(TABLES.1[a as usize]))
-    }
-
-    /// Valor de un polinomio, con el término independiente primero.
-    fn eval(p: &[u8], x: u8) -> u8 {
-        p.iter().rev().fold(0, |v, &c| mul(v, x) ^ c)
-    }
-
-    pub fn syndromes(block: &[u8; N]) -> [u8; ROOTS] {
-        std::array::from_fn(|i| {
-            let x = pow(FIRST + i);
-            block.iter().fold(0, |v, &c| mul(v, x) ^ c)
-        })
-    }
-
-    /// Corrige el bloque. Los últimos `missing` bytes no se transmitieron. `None` si no se puede.
-    pub fn correct(block: &mut [u8; N], missing: usize) -> Option<usize> {
-        let s = syndromes(block);
-        if s == [0; ROOTS] {
-            return Some(0);
-        }
-        // Localizador: ya incluye los lugares que faltan (Berlekamp-Massey con borraduras).
-        let mut lambda = [0u8; ROOTS + 1];
-        lambda[0] = 1;
-        for place in 0..missing {
-            let x = pow(place);
-            for j in (1..=ROOTS).rev() {
-                lambda[j] ^= mul(lambda[j - 1], x);
-            }
-        }
-        let mut b = lambda;
-        let mut size = missing;
-        for r in missing + 1..=ROOTS {
-            let d = (0..r).fold(0, |d, i| d ^ mul(lambda[i], s[r - 1 - i]));
-            let mut shifted = [0; ROOTS + 1];
-            shifted[1..].copy_from_slice(&b[..ROOTS]);
-            if d == 0 {
-                b = shifted;
-                continue;
-            }
-            let new: [u8; ROOTS + 1] = std::array::from_fn(|i| lambda[i] ^ mul(d, shifted[i]));
-            if 2 * size < r + missing {
-                size = r + missing - size;
-                let k = inv(d);
-                b = lambda.map(|c| mul(c, k));
-            } else {
-                b = shifted;
-            }
-            lambda = new;
-        }
-        let degree = lambda.iter().rposition(|&c| c != 0)?;
-        // Lugares donde se anula: `place` es el exponente de cada byte (0 el último).
-        let places: Vec<usize> = (0..N)
-            .filter(|&p| eval(&lambda, pow(255 - p % 255)) == 0)
-            .collect();
-        if places.len() != degree || degree == 0 {
-            return None;
-        }
-        let omega: [u8; ROOTS] =
-            std::array::from_fn(|i| (0..=i).fold(0, |v, j| v ^ mul(s[j], lambda[i - j])));
-        for &p in &places {
-            let x = pow(255 - p % 255);
-            // Derivada: quedan los términos impares.
-            let slope = (1..=ROOTS)
-                .step_by(2)
-                .fold(0, |v, i| v ^ mul(lambda[i], pow((255 - p % 255) * (i - 1))));
-            if slope == 0 {
-                return None;
-            }
-            // Forney, con las raíces corridas.
-            let scale = pow((255 - p % 255) * (FIRST + 255 - 1));
-            block[N - 1 - p] ^= mul(mul(eval(&omega, x), scale), inv(slope));
-        }
-        (syndromes(block) == [0; ROOTS]).then_some(places.iter().filter(|&&p| p >= missing).count())
-    }
-
-    /// Bytes de control de 249 datos.
-    pub fn encode(block: &mut [u8; N]) {
-        let mut g = vec![1u8];
-        for i in 0..ROOTS {
-            let mut next = vec![0; g.len() + 1];
-            for (j, &c) in g.iter().enumerate() {
-                next[j] ^= c;
-                next[j + 1] ^= mul(c, pow(FIRST + i));
-            }
-            g = next;
-        }
-        let mut rest = [0u8; ROOTS];
-        for &d in &block[..K] {
-            let f = d ^ rest[0];
-            rest.rotate_left(1);
-            rest[ROOTS - 1] = 0;
-            for (r, &c) in rest.iter_mut().zip(&g[1..]) {
-                *r ^= mul(f, c);
-            }
-        }
-        block[K..].copy_from_slice(&rest);
-    }
-}
-
 /// Transmisiones armadas, para las pruebas.
 #[doc(hidden)]
 pub mod testing {
@@ -575,7 +439,7 @@ pub mod testing {
                 .map(|row| {
                     let mut block = [0; N];
                     block[..row.len()].copy_from_slice(&row);
-                    rs::encode(&mut block);
+                    rs::encode(&mut block, N - K);
                     let n = if row.len() == K {
                         6
                     } else {
@@ -668,28 +532,6 @@ mod tests {
 
     fn body(len: usize, seed: &mut u64) -> Vec<u8> {
         (0..len).map(|_| (256.0 * random(seed)) as u8).collect()
-    }
-
-    #[test]
-    fn block_correction() {
-        let mut seed = 5;
-        for missing in [0, 2, 4] {
-            let mut block = [0; N];
-            block[..60].copy_from_slice(&body(60, &mut seed));
-            rs::encode(&mut block);
-            assert_eq!(rs::syndromes(&block), [0; 6]);
-            let good = block;
-            for _ in 0..200 {
-                let mut b = good;
-                b[N - missing..].fill(0);
-                let errors = (6 - missing) / 2;
-                for _ in 0..errors {
-                    b[(60.0 * random(&mut seed)) as usize] = (256.0 * random(&mut seed)) as u8;
-                }
-                assert!(rs::correct(&mut b, missing).unwrap() <= errors);
-                assert_eq!(b, good);
-            }
-        }
     }
 
     /// Tramas de varios largos, corridas en frecuencia y con ruido.

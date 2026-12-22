@@ -258,7 +258,7 @@ class Connection {
       case 'decoded': {
         const { type: _t, ...d } = msg;
         // De cada avión llega todo lo que se sabe: alcanza con lo último.
-        const known = d.mode === 'adsb' ? app.decoded.filter((o) => o.mode !== 'adsb' || o.callsign !== d.callsign) : app.decoded;
+        const known = d.adsb ? app.decoded.filter((o) => o.mode !== d.mode || o.callsign !== d.callsign) : app.decoded;
         const list = known.length >= MAX_DECODED ? known.slice(-MAX_DECODED + 1) : known;
         app.set({ decoded: [...list, d] });
         break;
