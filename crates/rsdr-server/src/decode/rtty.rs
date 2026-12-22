@@ -151,12 +151,12 @@ const LETTERS: &[u8; 32] = b"\0E\nA SIU\0DRJNFCKTZLWHYPQOBG\0MXV\0";
 const FIGURES: &[u8; 32] = b"\x003\n- '87\0$4\0,!:(5+)2#6019?&\0./=\0";
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::super::text::testing::{RATE, noise, run};
     use super::*;
     use std::f32::consts::TAU;
 
-    const HAM: Params = Params {
+    pub const HAM: Params = Params {
         shift_hz: 170.0,
         baud: 45.45,
         inverted: false,
@@ -170,7 +170,7 @@ mod tests {
     };
 
     /// Transmisor: texto a audio, con 1,5 bits de parada y `idle` segundos de marca al principio.
-    fn modulate(text: &str, p: Params, center: f32, idle: f32) -> Vec<f32> {
+    pub fn modulate(text: &str, p: Params, center: f32, idle: f32) -> Vec<f32> {
         let mut bits: Vec<(bool, f32)> = vec![(true, idle * p.baud)];
         let mut send = |code: u8| {
             bits.push((false, 1.0));

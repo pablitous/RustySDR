@@ -12,6 +12,7 @@
 //! - El fax meteorológico entrega imágenes, como la SSTV.
 //! - CW, RTTY, PSK31/63 y NAVTEX (sobre CW: se sintoniza el centro de la señal y se oye en 700 Hz)
 //!   entregan texto corrido.
+//! - Los skimmers de CW y RTTY leen a la vez todas las estaciones de alrededor (ver [`skimmer`]).
 //! - DMR, YSF y D-Star tampoco usan el audio: del IQ sacan quién habla y a quién. La voz la decodifica un
 //!   programa aparte, codecserver (ver [`codec`]).
 //! - POCSAG y FLEX (mensajes de pagers) también salen del IQ.
@@ -52,6 +53,7 @@ pub mod psk;
 pub mod report;
 pub mod rtty;
 pub mod selcal;
+pub mod skimmer;
 pub mod spots;
 pub mod sstv;
 pub mod text;
@@ -110,6 +112,9 @@ pub enum DigitalMode {
     Rtty85,
     /// Lector de telegrafía.
     CwDecoder,
+    /// Todas las estaciones de CW o de RTTY de los alrededores a la vez.
+    CwSkimmer,
+    RttySkimmer,
     /// PSK31 (BPSK): 31,25 baudios.
     Bpsk31,
     /// PSK63 (BPSK): 62,5 baudios.
@@ -160,7 +165,7 @@ struct Spec {
     interval_ms: u64,
 }
 
-const SPECS: [Spec; 43] = {
+const SPECS: [Spec; 45] = {
     use DigitalMode::*;
     const fn spec(
         mode: DigitalMode,
@@ -207,6 +212,22 @@ const SPECS: [Spec; 43] = {
             "CW Decoder",
             Mode::Cw,
             (-100, 100),
+            0,
+        ),
+        spec(
+            CwSkimmer,
+            "cwskimmer",
+            "CW Skimmer",
+            Mode::Cw,
+            (-250, 250),
+            0,
+        ),
+        spec(
+            RttySkimmer,
+            "rttyskimmer",
+            "RTTY Skimmer",
+            Mode::Cw,
+            (-250, 250),
             0,
         ),
         spec(Bpsk31, "bpsk31", "PSK31", Mode::Cw, (-80, 80), 0),
@@ -318,6 +339,18 @@ impl DigitalMode {
                 false,
                 Box::new(|t| Ok(Box::new(uat::Uat::new(t)?))),
             ))),
+            DigitalMode::CwSkimmer => Some(Box::new(iq::IqDecoder::spawn(
+                ctx,
+                self,
+                true,
+                Box::new(|t| Ok(Box::new(skimmer::CwSkimmer::new(t)?))),
+            ))),
+            DigitalMode::RttySkimmer => Some(Box::new(iq::IqDecoder::spawn(
+                ctx,
+                self,
+                true,
+                Box::new(|t| Ok(Box::new(skimmer::RttySkimmer::new(t)?))),
+            ))),
             DigitalMode::Dmr => Some(Box::new(voice::VoiceDecoder::spawn(
                 ctx,
                 self,
@@ -404,7 +437,9 @@ impl DigitalMode {
 
     /// Entrega texto corrido (los modos sobre CW).
     pub fn gives_text(self) -> bool {
-        self.underlying() == Mode::Cw && !self.gives_notices()
+        self.underlying() == Mode::Cw
+            && !self.gives_notices()
+            && !matches!(self, Self::CwSkimmer | Self::RttySkimmer)
     }
 
     /// Entrega avisos sueltos ya redactados.

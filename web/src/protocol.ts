@@ -35,7 +35,17 @@ export type PagerModeName = 'pocsag' | 'flex';
 export type DeviceModeName = 'acars' | 'ism';
 /** Modos que dan avisos sueltos, ya redactados por el servidor. */
 export type ReportModeName = 'dsc' | 'dscvhf' | 'selcal' | 'selcalusb' | 'tones' | 'eas';
-export type DigitalMode = SpotMode | ReportModeName | TextModeName | ImageModeName | CallModeName | PagerModeName | DeviceModeName;
+/** Modos que leen a la vez todas las estaciones de alrededor. */
+export type SkimmerModeName = 'cwskimmer' | 'rttyskimmer';
+export type DigitalMode =
+  | SpotMode
+  | ReportModeName
+  | SkimmerModeName
+  | TextModeName
+  | ImageModeName
+  | CallModeName
+  | PagerModeName
+  | DeviceModeName;
 
 /** Una llamada de radio digital. */
 export interface CallInfo {
@@ -185,7 +195,7 @@ export interface BookmarksResponse {
 
 /** Un mensaje decodificado (FT8, FT4, WSPR). */
 export interface Decoded {
-  mode: SpotMode | PagerModeName | DeviceModeName | ReportModeName;
+  mode: SpotMode | PagerModeName | DeviceModeName | ReportModeName | SkimmerModeName;
   /** Inicio del ciclo, ms desde 1970 (UTC). */
   time: number;
   db?: number;

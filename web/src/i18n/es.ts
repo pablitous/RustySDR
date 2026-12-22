@@ -160,6 +160,16 @@ export const es = {
       eas: 'Escuchando avisos de emergencia de Estados Unidos y Canadá (162,400 a 162,550 MHz).',
     },
   },
+  skimmer: {
+    label: 'Estaciones de la banda',
+    count: (n: number) => `Estaciones: ${n}`,
+    range: '22 kHz para cada lado',
+    listening: {
+      cwskimmer: 'Buscando estaciones de telegrafía alrededor de la frecuencia sintonizada. Hace falta un perfil de 200 kHz o más.',
+      rttyskimmer: 'Buscando estaciones de RTTY (45 baudios, 170 Hz) alrededor de la frecuencia sintonizada. Hace falta un perfil de 200 kHz o más.',
+    },
+    goTo: 'Escuchar esta estación',
+  },
   pager: {
     label: 'Mensajes de pagers',
     counts: (messages: number, pagers: number) => `Mensajes: ${messages} · pagers: ${pagers}`,

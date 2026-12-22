@@ -14,7 +14,7 @@ use std::f32::consts::TAU;
 use std::sync::Arc;
 
 /// Muestras por segundo después de decimar.
-const RATE: f32 = 500.0;
+pub const RATE: f32 = 500.0;
 /// Muestras en las que se busca el tono (2 s).
 const SEARCH: usize = 1024;
 /// Muestras guardadas: al encontrar el tono se decodifica lo que haya en ellas.
@@ -40,12 +40,7 @@ pub struct Cw {
     phase: f32,
     step: f32,
     decimator: FirDecimator,
-    fft: Arc<dyn Fft<f32>>,
-    history: VecDeque<Complex32>,
-    since_search: usize,
-    /// Tono encontrado en la búsqueda anterior.
-    candidate: Option<f32>,
-    signal: Option<Signal>,
+    station: Station,
 }
 
 impl Cw {
@@ -55,21 +50,108 @@ impl Cw {
             phase: 0.0,
             step: -TAU * center / rate,
             decimator: FirDecimator::new(taps, (rate / RATE).round() as usize),
-            fft: FftPlanner::new().plan_fft_forward(SEARCH),
+            station: Station::new(search_fft(), RANGE_HZ),
+        }
+    }
+}
+
+impl TextDecoder for Cw {
+    fn process(&mut self, audio: &[f32], out: &mut String) {
+        let mixed: Vec<Complex32> = audio
+            .iter()
+            .map(|&x| {
+                self.phase = (self.phase + self.step) % TAU;
+                Complex32::from_polar(x, self.phase)
+            })
+            .collect();
+        let mut base = Vec::new();
+        self.decimator.process(&mixed, &mut base);
+        for x in base {
+            self.station.push(x, out);
+        }
+    }
+
+    fn reset(&mut self) {
+        self.station.reset();
+    }
+}
+
+/// La FFT con la que se busca el tono: la misma sirve para muchas estaciones.
+pub fn search_fft() -> Arc<dyn Fft<f32>> {
+    FftPlanner::new().plan_fft_forward(SEARCH)
+}
+
+/// Una estación cerca de una frecuencia: de la señal centrada ahí, a [`RATE`], a texto.
+pub struct Station {
+    fft: Arc<dyn Fft<f32>>,
+    /// Hasta dónde se la busca, a cada lado (Hz).
+    range: f32,
+    history: VecDeque<Complex32>,
+    since_search: usize,
+    /// Tono encontrado en la búsqueda anterior.
+    candidate: Option<f32>,
+    power: f32,
+    signal: Option<Signal>,
+}
+
+impl Station {
+    pub fn new(fft: Arc<dyn Fft<f32>>, range: f32) -> Self {
+        Self {
+            fft,
+            range,
             history: VecDeque::new(),
             since_search: 0,
             candidate: None,
+            power: 0.0,
             signal: None,
         }
     }
 
+    /// Dónde está, si se la oye.
+    pub fn freq(&self) -> Option<f32> {
+        self.signal.as_ref().map(|s| s.freq)
+    }
+
+    /// Potencia del tono en la última búsqueda (0 si no hay nada).
+    pub fn power(&self) -> f32 {
+        self.power
+    }
+
+    pub fn push(&mut self, x: Complex32, out: &mut String) {
+        self.history.push_back(x);
+        if let Some(signal) = &mut self.signal {
+            signal.push(x, out);
+            if signal.lost() {
+                self.signal = None;
+                self.history.clear();
+            }
+        }
+        self.since_search += 1;
+        if self.history.len() > HISTORY {
+            self.history.pop_front();
+        }
+        if self.history.len() >= SEARCH && self.since_search >= SEARCH_EVERY {
+            self.since_search = 0;
+            self.search(out);
+        }
+    }
+
+    fn reset(&mut self) {
+        self.history.clear();
+        self.signal = None;
+    }
+
     fn search(&mut self, out: &mut String) {
-        let current = self.signal.as_ref().map(|s| s.freq);
+        let current = self.freq();
         let last = self.history.len() - SEARCH;
         let recent = &self.history.make_contiguous()[last..];
-        let Some(freq) = find_tone(&*self.fft, recent, current) else {
+        let Some((freq, power)) = find_tone(&*self.fft, recent, current, self.range) else {
+            if self.signal.is_none() {
+                self.power = 0.0;
+            }
             return;
         };
+        self.power = power;
         if let Some(signal) = &mut self.signal {
             // Sigue la deriva; un salto es otra estación.
             if (signal.freq - freq).abs() < 15.0 {
@@ -91,45 +173,13 @@ impl Cw {
     }
 }
 
-impl TextDecoder for Cw {
-    fn process(&mut self, audio: &[f32], out: &mut String) {
-        let mixed: Vec<Complex32> = audio
-            .iter()
-            .map(|&x| {
-                self.phase = (self.phase + self.step) % TAU;
-                Complex32::from_polar(x, self.phase)
-            })
-            .collect();
-        let mut base = Vec::new();
-        self.decimator.process(&mixed, &mut base);
-        for x in base {
-            self.history.push_back(x);
-            if let Some(signal) = &mut self.signal {
-                signal.push(x, out);
-                if signal.lost() {
-                    self.signal = None;
-                    self.history.clear();
-                }
-            }
-            self.since_search += 1;
-            if self.history.len() > HISTORY {
-                self.history.pop_front();
-            }
-            if self.history.len() >= SEARCH && self.since_search >= SEARCH_EVERY {
-                self.since_search = 0;
-                self.search(out);
-            }
-        }
-    }
-
-    fn reset(&mut self) {
-        self.history.clear();
-        self.signal = None;
-    }
-}
-
-/// Frecuencia (Hz) del tono más fuerte; para dejar el actual, el otro tiene que ser el cuádruple.
-fn find_tone(fft: &dyn Fft<f32>, x: &[Complex32], current: Option<f32>) -> Option<f32> {
+/// Frecuencia (Hz) y potencia del tono más fuerte; para dejar el actual, el otro tiene que ser el cuádruple.
+fn find_tone(
+    fft: &dyn Fft<f32>,
+    x: &[Complex32],
+    current: Option<f32>,
+    range: f32,
+) -> Option<(f32, f32)> {
     let n = x.len();
     let mut spectrum: Vec<Complex32> = x
         .iter()
@@ -138,7 +188,7 @@ fn find_tone(fft: &dyn Fft<f32>, x: &[Complex32], current: Option<f32>) -> Optio
         .collect();
     fft.process(&mut spectrum);
     let bin = RATE / n as f32;
-    let limit = (RANGE_HZ / bin) as i32;
+    let limit = (range / bin) as i32;
     let power = |k: i32| spectrum[k.rem_euclid(n as i32) as usize].norm_sqr();
     // La manipulación ensancha el tono: se suman los casilleros vecinos.
     let smooth: Vec<f32> = (-limit..=limit)
@@ -162,10 +212,10 @@ fn find_tone(fft: &dyn Fft<f32>, x: &[Complex32], current: Option<f32>) -> Optio
             .map(|i| (i, near(i)))
             .max_by(|a, b| a.1.total_cmp(&b.1))?;
         if here * 4.0 > level {
-            return Some((k - limit) as f32 * bin);
+            return Some(((k - limit) as f32 * bin, here));
         }
     }
-    Some((best as i32 - limit) as f32 * bin)
+    Some(((best as i32 - limit) as f32 * bin, level))
 }
 
 /// Una estación: de muestras a signos.
@@ -485,14 +535,14 @@ const CODES: [(u32, &str); 55] = [
 ];
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::super::text::testing::{RATE, noise, run};
     use super::*;
 
     const TEXT: &str = "CQ CQ DE LU1ABC LU1ABC PSE K 599 = PUERTO MADRYN, 73 <SK>";
 
     /// Transmisor con flancos de 5 ms; `jitter` desparrama las duraciones, como a mano.
-    fn modulate(text: &str, freq: f32, wpm: f32, jitter: f32) -> Vec<f32> {
+    pub fn modulate(text: &str, freq: f32, wpm: f32, jitter: f32) -> Vec<f32> {
         let dit = 1.2 / wpm;
         let mut rnd = noise(jitter);
         let mut keys: Vec<(bool, f32)> = vec![(false, 0.5)];

@@ -162,6 +162,16 @@ export const en: Dict = {
       eas: 'Listening for emergency alerts from the United States and Canada (162.400 to 162.550 MHz).',
     },
   },
+  skimmer: {
+    label: 'Stations on the band',
+    count: (n: number) => `Stations: ${n}`,
+    range: '22 kHz each way',
+    listening: {
+      cwskimmer: 'Looking for Morse stations around the tuned frequency. A profile of 200 kHz or more is needed.',
+      rttyskimmer: 'Looking for RTTY stations (45 baud, 170 Hz) around the tuned frequency. A profile of 200 kHz or more is needed.',
+    },
+    goTo: 'Listen to this station',
+  },
   pager: {
     label: 'Pager messages',
     counts: (messages: number, pagers: number) => `Messages: ${messages} · pagers: ${pagers}`,

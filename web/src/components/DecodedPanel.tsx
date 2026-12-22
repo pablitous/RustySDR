@@ -12,6 +12,7 @@ import { PagerPanel } from './PagerPanel';
 import { PlanePanel } from './PlanePanel';
 import { ReportPanel } from './ReportPanel';
 import { SensorPanel } from './SensorPanel';
+import { SkimmerPanel } from './SkimmerPanel';
 import { TextPanel } from './TextPanel';
 import { useT } from '../i18n';
 
@@ -43,6 +44,7 @@ const PANELS = {
   acars: AcarsPanel,
   sensor: SensorPanel,
   report: ReportPanel,
+  skimmer: SkimmerPanel,
 };
 
 /** Un llamado general. En JS8 va después de quien llama: `LU1ABC: CQ CQ CQ GF05`. */

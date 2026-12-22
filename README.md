@@ -144,6 +144,13 @@ sintonizar el **centro** de la señal; conviene acercar el zoom.
 
 En NAVTEX, `_` marca un carácter que llegó dañado y no se pudo corregir.
 
+### Toda la banda a la vez: los skimmers
+
+**CW Skimmer** y **RTTY Skimmer** (45 baudios, 170 Hz) leen a la vez todas las estaciones que haya hasta 22 kHz para cada
+lado de la frecuencia sintonizada. El panel las muestra ordenadas por frecuencia, con el indicativo de quien transmite,
+si se pudo reconocer, y lo último que mandó. Al tocar una se la sintoniza y pasa a CW Decoder o a RTTY 45/170. Hace falta un
+perfil de 200 kHz o más. Dos estaciones de CW a menos de unos 100 Hz pueden aparecer como una sola.
+
 ## Imágenes: SSTV
 
 **SSTV USB** (por ejemplo 14.230 kHz), **SSTV LSB** (7.171 y 3.845 kHz) y **SSTV FM** (2 m, y la Estación Espacial en

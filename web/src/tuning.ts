@@ -32,7 +32,7 @@ export const DIGITAL: Record<
   {
     label: string;
     /** Con qué panel se muestran los mensajes. */
-    panel: 'wsjt' | 'aprs' | 'ais' | 'text' | 'image' | 'call' | 'pager' | 'plane' | 'acars' | 'sensor' | 'report';
+    panel: 'wsjt' | 'aprs' | 'ais' | 'text' | 'image' | 'call' | 'pager' | 'plane' | 'acars' | 'sensor' | 'report' | 'skimmer';
     /** Paso de sintonía (Hz). */
     step: number;
     /** Duración del ciclo (ms), en los modos que decodifican por ciclos. */
@@ -58,6 +58,8 @@ export const DIGITAL: Record<
   hfdl: { label: 'HFDL', panel: 'acars', step: 1000 },
   ism: { label: 'ISM', panel: 'sensor', step: 10_000 },
   cwdecoder: { label: 'CW Decoder', panel: 'text', step: 10 },
+  cwskimmer: { label: 'CW Skimmer', panel: 'skimmer', step: 1_000 },
+  rttyskimmer: { label: 'RTTY Skimmer', panel: 'skimmer', step: 1_000 },
   rtty170: { label: 'RTTY 45/170', panel: 'text', step: 10 },
   rtty450: { label: 'RTTY 50/450', panel: 'text', step: 10 },
   rtty85: { label: 'RTTY 50/85', panel: 'text', step: 10 },
@@ -132,6 +134,8 @@ function filterLimits(mode: ModeName): [number, number] {
       return [0, 5_000];
     case 'cw':
     case 'cwdecoder':
+    case 'cwskimmer':
+    case 'rttyskimmer':
     case 'rtty170':
     case 'rtty450':
     case 'rtty85':

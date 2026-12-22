@@ -257,8 +257,12 @@ class Connection {
         break;
       case 'decoded': {
         const { type: _t, ...d } = msg;
-        // De cada avión llega todo lo que se sabe: alcanza con lo último.
-        const known = d.adsb ? app.decoded.filter((o) => o.mode !== d.mode || o.callsign !== d.callsign) : app.decoded;
+        // De cada avión llega todo lo que se sabe: alcanza con lo último. Lo mismo con lo leído en
+        // cada frecuencia por un skimmer.
+        const skimmer = d.mode === 'cwskimmer' || d.mode === 'rttyskimmer';
+        const same = (o: typeof d) =>
+          o.mode === d.mode && (skimmer ? Math.abs(o.freq - d.freq) < 30 : o.callsign === d.callsign);
+        const known = d.adsb || skimmer ? app.decoded.filter((o) => !same(o)) : app.decoded;
         const list = known.length >= MAX_DECODED ? known.slice(-MAX_DECODED + 1) : known;
         app.set({ decoded: [...list, d] });
         break;

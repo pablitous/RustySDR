@@ -27,7 +27,7 @@ Una parte del manual se leyó resumida: conviene confirmar los detalles antes de
 - [x] Aviones en 978 MHz (UAT), que se usan en Estados Unidos. Los mensajes están comparados con los de dump978, pero
   falta probarlo con una grabación de la señal.
 - [ ] Satélites meteorológicos (OpenWebRX+ usa SatDump)
-- [ ] Decodificar todos los CW o RTTY de la banda a la vez (skimmer)
+- [x] Decodificar todos los CW o RTTY de la banda a la vez (skimmer), 22 kHz para cada lado
 
 ## Funciones que faltan
 

@@ -33,8 +33,6 @@ impl ToneFilter {
     }
 }
 
-thread_local! { pub static GAIN: std::cell::Cell<f32> = const { std::cell::Cell::new(0.15) }; pub static DECAY: std::cell::Cell<f32> = const { std::cell::Cell::new(0.96) }; }
-
 /// Bits de una señal de dos tonos: uno por bit, de −1 (espacio) a 1 (marca).
 pub struct FskBits {
     mark: ToneFilter,
