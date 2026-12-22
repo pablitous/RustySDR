@@ -463,7 +463,7 @@ impl Default for ServerConfig {
         Self {
             bind: "0.0.0.0".into(),
             port: 8073,
-            name: "Receptor RustySDR".into(),
+            name: "RustySDR".into(),
             location: None,
             fft_size: 16384,
             fft_fps: 25,

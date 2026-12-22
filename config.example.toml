@@ -5,7 +5,7 @@
 [server]
 bind = "0.0.0.0"
 port = 8073
-name = "Receptor RustySDR"
+name = "RustySDR"
 # location = { lat = -34.6, lon = -58.4 }  # ubica el receptor en el mapa y elige las bandas de tu región
 fft_size = 16384          # puntos de la cascada: más dan mejor detalle al hacer zoom y usan más red
 fft_fps = 25              # filas por segundo
