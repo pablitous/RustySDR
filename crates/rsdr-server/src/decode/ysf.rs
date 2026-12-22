@@ -171,34 +171,6 @@ impl Ysf {
         }
     }
 
-    /// Dónde empieza la próxima trama: donde se espera, o donde apareció un sincronismo.
-    fn next_frame(&mut self) -> Option<Sync> {
-        let Some((last, misses)) = self.track else {
-            return self.finder.found.pop_front();
-        };
-        let near = 3.0 * self.signal.sps;
-        let expected = last.at + FRAME as f64 * self.signal.sps;
-        while let Some(&s) = self.finder.found.front() {
-            if s.at > expected + near {
-                break;
-            }
-            self.finder.found.pop_front();
-            // Antes de lo esperado solo vale si ya venía mal: si no, es voz que se le parece.
-            if s.at > expected - near || misses > 0 {
-                return Some(s);
-            }
-        }
-        // Todavía puede estar por aparecer.
-        if self.finder.scan < expected + 2.0 * near {
-            return None;
-        }
-        Some(Sync {
-            at: expected,
-            quality: 0.0,
-            ..last
-        })
-    }
-
     fn on_frame(&mut self, s: Sync, out: &mut Vec<Event>) {
         let bits = self.signal.bits(&s, s.at, SYNC as i32, FRAME - SYNC);
         let (fich, payload) = bits.split_at(2 * FICH);
@@ -354,7 +326,10 @@ impl Protocol for Ysf {
         self.finder.search(&self.signal);
         let sps = self.signal.sps;
         let ready = self.signal.end() - (FRAME as f64 + 1.0) * sps;
-        while let Some(s) = self.next_frame() {
+        while let Some(s) = self
+            .finder
+            .next_frame(self.track, FRAME as f64 * sps, 3.0 * sps)
+        {
             if s.at > ready {
                 // Falta que llegue el resto de la trama.
                 if s.quality > 0.0 {

@@ -54,7 +54,19 @@ pub const IMBE_7200: Rate = Rate {
     bytes: 18,
 };
 
-/// Conexión con codecserver, en su propio hilo mientras exista.
+/// Codec 2 de 3200 y 1600 bits por segundo: M17. Es libre, y se decodifica acá mismo.
+pub const CODEC2_3200: Rate = Rate {
+    name: "codec2",
+    value: "3200",
+    bytes: 8,
+};
+pub const CODEC2_1600: Rate = Rate {
+    name: "codec2",
+    value: "1600",
+    bytes: 8,
+};
+
+/// Un decodificador de voz, en su propio hilo mientras exista.
 pub struct Codec {
     frames: Sender<Vec<u8>>,
 }
@@ -69,7 +81,29 @@ impl Codec {
         Self { frames }
     }
 
-    /// Manda una trama de voz comprimida (20 ms).
+    /// Lo mismo con Codec 2, sin codecserver.
+    pub fn local(rate: Rate, out: mpsc::Sender<DspOutput>) -> Self {
+        let (frames, input) = channel::<Vec<u8>>();
+        let _ = std::thread::Builder::new()
+            .name("codec2".into())
+            .spawn(move || {
+                let mode = if rate == CODEC2_1600 {
+                    codec2::Codec2Mode::MODE_1600
+                } else {
+                    codec2::Codec2Mode::MODE_3200
+                };
+                let mut codec = codec2::Codec2::new(mode);
+                let mut resampler = Resampler::new();
+                let mut pcm = vec![0; codec.samples_per_frame()];
+                while let Ok(frame) = input.recv() {
+                    codec.decode(&mut pcm, &frame);
+                    let _ = out.try_send(DspOutput::Voice(resampler.process(&pcm)));
+                }
+            });
+        Self { frames }
+    }
+
+    /// Manda una trama de voz comprimida.
     pub fn decode(&self, frame: &[u8]) {
         let _ = self.frames.send(frame.to_vec());
     }
@@ -377,6 +411,34 @@ impl Resampler {
 mod tests {
     use super::*;
     use std::net::TcpListener;
+
+    #[test]
+    fn codec2_gives_audio_at_the_right_rate() {
+        for (rate, mode, length) in [
+            (CODEC2_3200, codec2::Codec2Mode::MODE_3200, 160),
+            (CODEC2_1600, codec2::Codec2Mode::MODE_1600, 320),
+        ] {
+            // Un tono grave con armónicos, como una vocal.
+            let speech: Vec<i16> = (0..length * 30)
+                .map(|i| if i % 64 < 8 { 9_000 } else { -1_200 })
+                .collect();
+            let mut encoder = codec2::Codec2::new(mode);
+            let (tx, mut rx) = mpsc::channel(100);
+            let codec = Codec::local(rate, tx);
+            for c in speech.chunks(length) {
+                let mut frame = [0; 8];
+                encoder.encode(&mut frame, c);
+                codec.decode(&frame);
+            }
+            drop(codec);
+            let mut out = Vec::new();
+            while let Some(DspOutput::Voice(pcm)) = rx.blocking_recv() {
+                out.extend(pcm);
+            }
+            assert!(out.len().abs_diff(length * 45) < 60, "{}", out.len());
+            assert!(out.iter().any(|v| v.abs() > 1_000));
+        }
+    }
 
     #[test]
     fn default_port() {

@@ -2,7 +2,7 @@
 //! IQ del receptor y se lo pasa al decodificador del protocolo, que entrega las llamadas; la voz
 //! comprimida va a codecserver (ver [`super::codec`]). También sirve a POCSAG y FLEX, que solo traen mensajes.
 
-use super::codec::{AMBE_3600, AMBE2_2450, AMBE2_3600, Codec, Rate};
+use super::codec::{AMBE_3600, AMBE2_2450, AMBE2_3600, CODEC2_3200, Codec, Rate};
 use super::fsk::Discriminator;
 use super::{Context, DigitalMode};
 use crate::dsp::DspOutput;
@@ -96,13 +96,14 @@ impl VoiceDecoder {
         let usual = match mode {
             DigitalMode::Ysf => AMBE2_2450,
             DigitalMode::Dstar => AMBE_3600,
+            DigitalMode::M17 => CODEC2_3200,
             _ => AMBE2_3600,
         };
         let codecserver = ctx
             .codecserver
             .clone()
             .filter(|_| !matches!(mode, DigitalMode::Pocsag | DigitalMode::Flex));
-        let has_voice = codecserver.is_some();
+        let has_voice = codecserver.is_some() || mode == DigitalMode::M17;
         let voice = VoiceOut::new(codecserver, usual, ctx.tx.clone());
         let (s, out) = (shared.clone(), ctx.tx.clone());
         let _ = std::thread::Builder::new()
@@ -187,12 +188,15 @@ impl VoiceOut {
     }
 
     fn connect(&mut self, rate: Rate) {
-        if let Some(address) = &self.address
-            && self.codec.as_ref().is_none_or(|c| c.0 != rate)
-        {
-            let codec = Codec::spawn(address.clone(), rate, self.tx.clone());
-            self.codec = Some((rate, codec));
+        if self.codec.as_ref().is_some_and(|c| c.0 == rate) {
+            return;
         }
+        let codec = match &self.address {
+            _ if rate.name == CODEC2_3200.name => Codec::local(rate, self.tx.clone()),
+            Some(address) => Codec::spawn(address.clone(), rate, self.tx.clone()),
+            None => return,
+        };
+        self.codec = Some((rate, codec));
     }
 
     /// Si esta es la llamada que se oye.
@@ -237,6 +241,7 @@ impl Channel {
     fn new(setup: (u64, u64, f64), mode: DigitalMode, make: Make) -> Self {
         let width = match mode {
             DigitalMode::Dstar => 4_000.0,
+            DigitalMode::Nxdn => 3_500.0,
             DigitalMode::Pocsag | DigitalMode::Flex => 8_000.0,
             _ => 6_000.0,
         };

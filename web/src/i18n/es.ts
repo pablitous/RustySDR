@@ -117,6 +117,7 @@ export const es = {
     via: (repeater: string) => `por ${repeater}`,
     color: (code: number) => `código de color ${code}`,
     slot: (slot: number) => `Canal ${slot}`,
+    channel: (channel: number) => `pasó al canal ${channel}`,
     simplex: 'En directo',
     free: 'libre',
     unknown: 'sin identificar',

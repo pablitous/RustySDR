@@ -44,7 +44,9 @@ pub mod iq;
 pub mod ism;
 pub mod js8;
 pub mod locator;
+pub mod m17;
 pub mod navtex;
+pub mod nxdn;
 pub mod pocsag;
 pub mod psk;
 pub mod report;
@@ -121,6 +123,10 @@ pub enum DigitalMode {
     Dmr,
     /// YSF (C4FM de Yaesu).
     Ysf,
+    /// NXDN en canales de 6,25 kHz y de 12,5.
+    Nxdn,
+    Nxdn96,
+    M17,
     /// D-Star (GMSK de Icom).
     Dstar,
     /// POCSAG y FLEX: mensajes de pagers.
@@ -151,7 +157,7 @@ struct Spec {
     interval_ms: u64,
 }
 
-const SPECS: [Spec; 39] = {
+const SPECS: [Spec; 42] = {
     use DigitalMode::*;
     const fn spec(
         mode: DigitalMode,
@@ -208,6 +214,9 @@ const SPECS: [Spec; 39] = {
         spec(Fax, "fax", "Fax", Mode::Usb, (900, 2900), 0),
         spec(Dmr, "dmr", "DMR", Mode::Nfm, (-6000, 6000), 0),
         spec(Ysf, "ysf", "YSF", Mode::Nfm, (-6000, 6000), 0),
+        spec(M17, "m17", "M17", Mode::Nfm, (-6000, 6000), 0),
+        spec(Nxdn, "nxdn", "NXDN", Mode::Nfm, (-3500, 3500), 0),
+        spec(Nxdn96, "nxdn96", "NXDN 12.5k", Mode::Nfm, (-6000, 6000), 0),
         spec(Dstar, "dstar", "D-Star", Mode::Nfm, (-4000, 4000), 0),
         spec(Pocsag, "pocsag", "POCSAG", Mode::Nfm, (-7500, 7500), 0),
         spec(Flex, "flex", "FLEX", Mode::Nfm, (-7500, 7500), 0),
@@ -308,6 +317,21 @@ impl DigitalMode {
                 ctx,
                 self,
                 |rate, freq| Box::new(ysf::Ysf::new(rate, freq)),
+            ))),
+            DigitalMode::M17 => Some(Box::new(voice::VoiceDecoder::spawn(
+                ctx,
+                self,
+                |rate, freq| Box::new(m17::M17::new(rate, freq)),
+            ))),
+            DigitalMode::Nxdn => Some(Box::new(voice::VoiceDecoder::spawn(
+                ctx,
+                self,
+                |rate, freq| Box::new(nxdn::Nxdn::new(rate, freq, false)),
+            ))),
+            DigitalMode::Nxdn96 => Some(Box::new(voice::VoiceDecoder::spawn(
+                ctx,
+                self,
+                |rate, freq| Box::new(nxdn::Nxdn::new(rate, freq, true)),
             ))),
             DigitalMode::Dstar => Some(Box::new(voice::VoiceDecoder::spawn(
                 ctx,

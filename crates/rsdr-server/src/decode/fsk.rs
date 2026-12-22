@@ -34,22 +34,21 @@ fn gaussian(sps: f64, bt: f64) -> Vec<f32> {
     h.iter().map(|x| (x / sum) as f32).collect()
 }
 
-/// Filtro de raíz de coseno realzado (α = 0,2), igual al del transmisor.
-fn rrc(sps: f64) -> Vec<f32> {
+/// Filtro de raíz de coseno realzado, igual al del transmisor: 0,2 es lo común en `alpha`.
+fn rrc(sps: f64, alpha: f64) -> Vec<f32> {
     use std::f64::consts::PI;
-    const A: f64 = 0.2;
     let half = (4.0 * sps).round() as i64;
     let h: Vec<f64> = (-half..=half)
         .map(|n| {
             let t = n as f64 / sps;
-            let d = 1.0 - (4.0 * A * t).powi(2);
+            let d = 1.0 - (4.0 * alpha * t).powi(2);
             if n == 0 {
-                1.0 - A + 4.0 * A / PI
+                1.0 - alpha + 4.0 * alpha / PI
             } else if d.abs() < 1e-6 {
-                let x = PI / (4.0 * A);
-                A / 2f64.sqrt() * ((1.0 + 2.0 / PI) * x.sin() + (1.0 - 2.0 / PI) * x.cos())
+                let x = PI / (4.0 * alpha);
+                alpha / 2f64.sqrt() * ((1.0 + 2.0 / PI) * x.sin() + (1.0 - 2.0 / PI) * x.cos())
             } else {
-                ((PI * t * (1.0 - A)).sin() + 4.0 * A * t * (PI * t * (1.0 + A)).cos())
+                ((PI * t * (1.0 - alpha)).sin() + 4.0 * alpha * t * (PI * t * (1.0 + alpha)).cos())
                     / (PI * t * d)
             }
         })
@@ -85,8 +84,27 @@ pub struct Signal {
 impl Signal {
     /// Para 4 tonos.
     pub fn new(rate: f64) -> Self {
+        Self::shaped(rate, 0.2)
+    }
+
+    /// Para 4 tonos, con otro filtro.
+    pub fn shaped(rate: f64, alpha: f64) -> Self {
         let sps = rate / BAUD;
-        Self::with(sps, rrc(sps))
+        Self::with(sps, rrc(sps, alpha))
+    }
+
+    /// Para 4 tonos cuando el transmisor los manda sin aplanar el filtro (NXDN): el receptor
+    /// además promedia lo que dura un símbolo.
+    pub fn integrated(rate: f64, baud: f64) -> Self {
+        let sps = rate / baud;
+        let taps = rrc(sps, 0.2);
+        let width = sps.round() as usize;
+        let sum = |i: usize| -> f32 {
+            let first = (i + 1).saturating_sub(width);
+            taps[first..taps.len().min(i + 1)].iter().sum()
+        };
+        let both = (0..taps.len() + width - 1).map(|i| sum(i) / width as f32);
+        Self::with(sps, both.collect())
     }
 
     /// Para dos tonos, que no tiene un filtro del receptor establecido: este es el que mejor
@@ -278,6 +296,36 @@ impl Finder {
     }
 }
 
+impl Finder {
+    /// Dónde empieza la próxima trama: donde se espera (`step` después de la última, que viene con
+    /// las que llevan sin sincronismo), o donde apareció uno. `near`: cuánto puede correrse.
+    pub fn next_frame(&mut self, track: Option<(Sync, u32)>, step: f64, near: f64) -> Option<Sync> {
+        let Some((last, misses)) = track else {
+            return self.found.pop_front();
+        };
+        let expected = last.at + step;
+        while let Some(&s) = self.found.front() {
+            if s.at > expected + near {
+                break;
+            }
+            self.found.pop_front();
+            // Antes de lo esperado solo vale si ya venía mal: si no, es voz que se le parece.
+            if s.at > expected - near || misses > 0 {
+                return Some(s);
+            }
+        }
+        // Todavía puede estar por aparecer.
+        if self.scan < expected + 2.0 * near {
+            return None;
+        }
+        Some(Sync {
+            at: expected,
+            quality: 0.0,
+            ..last
+        })
+    }
+}
+
 /// IQ del canal ya centrado → frecuencia instantánea (Hz).
 pub struct Discriminator {
     filter: ComplexFir,
@@ -324,8 +372,18 @@ pub mod testing {
 
     /// Símbolos → frecuencia, con el filtro del transmisor.
     pub fn modulate(syms: &[f32], unit: f32, center: f32, noise_hz: f32) -> Vec<f32> {
+        modulate_with(syms, unit, center, noise_hz, 0.2)
+    }
+
+    pub fn modulate_with(
+        syms: &[f32],
+        unit: f32,
+        center: f32,
+        noise_hz: f32,
+        alpha: f64,
+    ) -> Vec<f32> {
         let sps = (RATE / BAUD) as usize;
-        let taps = rrc(sps as f64);
+        let taps = rrc(sps as f64, alpha);
         let mut x = vec![0.0f32; syms.len() * sps + taps.len()];
         for (i, s) in syms.iter().enumerate() {
             for (k, t) in taps.iter().enumerate() {

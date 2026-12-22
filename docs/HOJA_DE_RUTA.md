@@ -18,7 +18,9 @@ Una parte del manual se leyó resumida: conviene confirmar los detalles antes de
 
 - [x] HFDL (aviones en onda corta)
 - [x] DSC (llamadas y socorro de barcos, en HF y VHF)
-- [ ] NXDN, M17, FreeDV
+- [x] NXDN y M17. M17 está probado solo con señales generadas acá: sus tablas son iguales a las de la biblioteca
+  oficial, pero falta oír una transmisión real.
+- [ ] FreeDV
 - [ ] DRM, DAB, HD Radio
 - [x] SELCALL (cinco tonos), DTMF y SELCAL de aviones
 - [x] EAS

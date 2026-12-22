@@ -118,6 +118,7 @@ export const en: Dict = {
     everyone: '→ everyone',
     via: (repeater: string) => `via ${repeater}`,
     color: (code: number) => `color code ${code}`,
+    channel: (channel: number) => `moved to channel ${channel}`,
     slot: (slot: number) => `Slot ${slot}`,
     simplex: 'Simplex',
     free: 'idle',

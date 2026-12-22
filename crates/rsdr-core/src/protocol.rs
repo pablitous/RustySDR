@@ -321,7 +321,7 @@ pub struct CallInfo {
     pub freq: u64,
     /// Canal de tiempo (1 o 2), si se sabe.
     pub slot: Option<u8>,
-    /// Código de color.
+    /// Código de color; en NXDN es el RAN, y en M17, el CAN.
     pub color: Option<u8>,
     /// Principio y final, en milisegundos desde 1970; sin final mientras sigue.
     pub start: i64,
@@ -335,7 +335,9 @@ pub struct CallInfo {
     pub alias: Option<String>,
     /// Repetidor por el que pasa.
     pub via: Option<String>,
-    /// Mensaje corto que manda la radio (D-Star).
+    /// Canal que la red le asignó (NXDN, en el canal de control).
+    pub channel: Option<u16>,
+    /// Mensaje corto (D-Star y M17).
     pub message: Option<String>,
     pub encrypted: bool,
     pub emergency: bool,

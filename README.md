@@ -162,7 +162,7 @@ corridas 1,9 kHz como hace falta en USB). La imagen aparece a medida que llega y
 tarda unos 10 minutos. Si se llega con la transmisión empezada se recibe desde ahí, pero el borde puede quedar corrido:
 dónde empieza cada renglón se avisa solo al principio. Lo que dura menos de medio minuto no se guarda.
 
-## Radio digital: DMR, YSF y D-Star
+## Radio digital: DMR, YSF, D-Star, NXDN y M17
 
 En **DMR** el panel muestra quién habla en cada canal de tiempo, a qué grupo o radio, el nombre que manda la radio si lo
 manda, el código de color y si la llamada va cifrada o es de emergencia. Abajo quedan las llamadas anteriores. Anda con
@@ -174,7 +174,14 @@ se agarra la transmisión empezada.
 En **D-Star** (la voz digital de Icom) muestra lo mismo, y además el mensaje corto que manda la radio. Si se agarra la
 transmisión empezada, el indicativo puede tardar en aparecer o faltar, porque no todas las radios lo repiten.
 
-La **voz** de los tres va comprimida con AMBE, un códec propietario que RustySDR no incluye. Para oírla hace falta
+En **NXDN** (Kenwood NEXEDGE e Icom IDAS) muestra quién habla y a qué grupo, el número de red (RAN) y si va cifrada.
+**NXDN** es el de canales de 6,25 kHz, y **NXDN 12.5k**, el de 12,5. En las redes con canal de control también se ve a
+qué canal pasa cada llamada, si se escucha ese canal.
+
+En **M17**, la radio digital abierta de los radioaficionados, muestra los indicativos y los mensajes de texto, y la voz se
+oye sin instalar nada: su códec (Codec 2) es libre y viene incluido.
+
+La **voz** de los demás va comprimida con AMBE, un códec propietario que RustySDR no incluye. Para oírla hace falta
 [codecserver](https://github.com/jketterl/codecserver), el mismo programa que usa OpenWebRX, con un chip AMBE (por
 ejemplo, un dongle USB) o una biblioteca equivalente. Corre en Linux, en la misma máquina o en otra de la red, con el
 servidor TCP prendido (`[server:tcp]` en su configuración). Su dirección va en Configuración → General, o en

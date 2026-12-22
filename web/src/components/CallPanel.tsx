@@ -18,6 +18,10 @@ const who = (c: CallInfo, t: Dict) => c.alias ?? c.from ?? t.calls.unknown;
 const target = (c: CallInfo, t: Dict) =>
   c.to === null ? (c.mode !== 'dmr' && c.from ? t.calls.everyone : '') : c.group ? t.calls.group(c.to) : t.calls.direct(c.to);
 
+/** El número que distingue a las redes que comparten la frecuencia: cada protocolo lo llama a su modo. */
+const color = (mode: DigitalMode, code: number, t: Dict) =>
+  mode === 'm17' ? `CAN ${code}` : mode.startsWith('nxdn') ? `RAN ${code}` : t.calls.color(code);
+
 /** Radio digital: quién habla (en DMR, en cada canal de tiempo) y, abajo, las llamadas anteriores. */
 export function CallPanel() {
   const mode = useApp((s) => s.mode) as DigitalMode;
@@ -52,7 +56,7 @@ export function CallPanel() {
         <div>
           <strong>{MODE_LABELS[mode]}</strong>
           <span className="muted"> · {formatMHz(dial)} MHz</span>
-          <div className="muted small">{!heard ? t.calls.noSignal : signal.color === null ? t.calls.signal : t.calls.color(signal.color)}</div>
+          <div className="muted small">{!heard ? t.calls.noSignal : signal.color === null ? t.calls.signal : color(mode, signal.color, t)}</div>
         </div>
         <div className="decoded-actions">
           <button
@@ -108,7 +112,8 @@ export function CallPanel() {
                     c.via && t.calls.via(c.via),
                     formatMHz(c.freq),
                     c.slot && t.calls.slot(c.slot),
-                    c.color !== null && t.calls.color(c.color),
+                    c.color !== null && color(mode, c.color, t),
+                    c.channel !== null && t.calls.channel(c.channel),
                   ]
                     .filter(Boolean)
                     .join(' · ')}
