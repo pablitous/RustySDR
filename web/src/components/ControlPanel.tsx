@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { connection } from '../connection';
 import { audioPlayer } from '../audio';
-import { autoStep, useApp } from '../store';
+import { autoStep, useApp, type Level } from '../store';
 import { RigButton } from './RigButton';
 import { ScanRecord } from './ScanRecord';
 import { TuneButtons } from './TuneButtons';
@@ -26,7 +26,8 @@ export function ControlPanel() {
   const volume = useApp((s) => s.volume);
   const muted = useApp((s) => s.muted);
   const squelchAuto = useApp((s) => s.squelchAuto);
-  const nrOn = useApp((s) => s.nrOn);
+  const nr = useApp((s) => s.nr);
+  const nrAutoDb = useApp((s) => s.nrAutoDb);
   const nrDb = useApp((s) => s.nrDb);
   const status = useApp((s) => s.status);
   const set = useApp((s) => s.set);
@@ -150,59 +151,30 @@ export function ControlPanel() {
           </select>
         </label>
 
-        <div
-          className={`group slider ${digital ? 'disabled' : ''}`}
+        <LevelControl
+          label="SQ"
+          name={t.controls.squelch}
           title={digital ? t.controls.squelchDigital : t.controls.squelchTitle}
-        >
-          <button
-            className={`chip ${squelchAuto && !digital ? 'active' : ''}`}
-            disabled={digital}
-            aria-pressed={squelchAuto}
-            aria-label={t.controls.squelchAuto}
-            title={digital ? undefined : squelchAuto ? t.controls.squelchAutoOn : t.controls.squelchAutoOff}
-            onClick={() => connection.setSquelchAuto(!squelchAuto)}
-          >
-            SQ
-          </button>
-          <input
-            type="range"
-            min={-120}
-            max={-10}
-            step={1}
-            disabled={digital}
-            value={squelchDb ?? -120}
-            aria-label={t.controls.squelchTitle}
-            onChange={(e) => {
-              const v = Number(e.target.value);
-              connection.setSquelch(v <= -120 ? null : v);
-            }}
-          />
-          <span className="value">{squelchDb === null ? t.controls.squelchOpen : `${squelchDb} dB`}</span>
-        </div>
-
-        <div className={`group slider ${noNr ? 'disabled' : ''}`} title={noNr ? t.controls.nrUnused : t.controls.nrTitle}>
-          <button
-            className={`chip ${nrOn && !noNr ? 'active' : ''}`}
-            disabled={noNr}
-            aria-pressed={nrOn}
-            aria-label={t.controls.nr}
-            title={noNr ? undefined : nrOn ? t.controls.nrOn : t.controls.nrOff}
-            onClick={() => connection.setNoiseReduction(!nrOn, nrDb)}
-          >
-            NR
-          </button>
-          <input
-            type="range"
-            min={5}
-            max={30}
-            step={1}
-            disabled={noNr}
-            value={nrDb}
-            aria-label={t.controls.nrTitle}
-            onChange={(e) => connection.setNoiseReduction(true, Number(e.target.value))}
-          />
-          <span className="value">{nrOn && !noNr ? `${nrDb} dB` : t.controls.nrIdle}</span>
-        </div>
+          disabled={digital}
+          state={squelchAuto ? 'auto' : squelchDb === null ? 'off' : 'manual'}
+          min={-120}
+          max={-10}
+          value={squelchDb}
+          onNext={() => connection.nextSquelch()}
+          onChange={(v) => connection.setSquelch(v)}
+        />
+        <LevelControl
+          label="NR"
+          name={t.controls.nr}
+          title={noNr ? t.controls.nrUnused : t.controls.nrTitle}
+          disabled={noNr}
+          state={nr}
+          min={0}
+          max={30}
+          value={nr === 'auto' ? nrAutoDb : nrDb}
+          onNext={() => connection.setNoiseReduction(NEXT[nr])}
+          onChange={(v) => connection.setNoiseReduction(v === null ? 'off' : 'manual', v ?? nrDb)}
+        />
 
         <div className="group slider">
           <button
@@ -236,5 +208,58 @@ export function ControlPanel() {
         <RigButton />
       </div>
     </section>
+  );
+}
+
+const NEXT: Record<Level, Level> = { off: 'manual', manual: 'auto', auto: 'off' };
+
+/** Un botón que pasa por apagado, manual y automático, con su barra. En el mínimo queda apagado, y moverla
+ *  lo pone en manual. */
+function LevelControl(p: {
+  label: string;
+  name: string;
+  title: string;
+  disabled: boolean;
+  state: Level;
+  min: number;
+  max: number;
+  value: number | null;
+  onNext: () => void;
+  /** `null` = al mínimo. */
+  onChange: (value: number | null) => void;
+}) {
+  const t = useT();
+  const state = p.disabled ? 'off' : p.state;
+  const value = state === 'off' ? null : p.value;
+  return (
+    <div className={`group slider ${p.disabled ? 'disabled' : ''}`} title={p.title}>
+      <button
+        className={`chip level ${state}`}
+        disabled={p.disabled}
+        aria-label={`${p.name}: ${t.controls.level[state]}`}
+        title={p.disabled ? undefined : `${p.name}: ${t.controls.level[state]}. ${t.controls.levelNext[state]}`}
+        onClick={p.onNext}
+      >
+        {p.label}
+      </button>
+      <input
+        type="range"
+        min={p.min}
+        max={p.max}
+        step={1}
+        disabled={p.disabled}
+        // En automático, sin escuchar todavía no hay nivel: en el medio, para que no parezca apagado.
+        value={value ?? (state === 'off' ? p.min : (p.min + p.max) / 2)}
+        aria-label={p.title}
+        onChange={(e) => {
+          const v = Number(e.target.value);
+          p.onChange(v <= p.min ? null : v);
+        }}
+      />
+      <span className="value">
+        {state === 'auto' && <span className="auto-word">{t.common.auto} </span>}
+        {state === 'off' ? t.controls.level.off : value === null ? '—' : `${value} dB`}
+      </span>
+    </div>
   );
 }

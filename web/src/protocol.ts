@@ -107,7 +107,7 @@ export type ClientMessage =
   | { type: 'select_profile'; receiver: string; profile: number }
   | { type: 'tune'; offset_hz: number; mode: ModeName; low_cut?: number; high_cut?: number }
   | { type: 'set_squelch'; db: number | null; auto: boolean }
-  | { type: 'set_noise_reduction'; db: number | null }
+  | { type: 'set_noise_reduction'; db: number | null; auto: boolean }
   | { type: 'audio'; enabled: boolean }
   | { type: 'voice_slot'; slot: number | null }
   | { type: 'waterfall'; width: number | null; lo?: number; span?: number }
@@ -367,6 +367,7 @@ export type ServerMessage =
   | { type: 'audio_format'; codec: 'adpcm' | 'pcm16'; sample_rate: number }
   | { type: 'smeter'; db: number }
   | { type: 'squelch'; db: number }
+  | { type: 'noise_reduction'; db: number }
   | { type: 'pong'; t: number }
   | { type: 'error'; message: string }
   | ({ type: 'decoded' } & Decoded)

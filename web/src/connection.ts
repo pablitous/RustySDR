@@ -1,7 +1,7 @@
 // Conexión WebSocket con el servidor RustySDR (protocolo v2), con reconexión automática.
 // Las filas de cascada y el audio NO pasan por React: van directo a WebGL y al AudioWorklet.
 
-import { MAX_CALLS, MAX_DECODED, MAX_TEXT, useApp } from './store';
+import { MAX_CALLS, MAX_DECODED, MAX_TEXT, useApp, type Level } from './store';
 import { audioPlayer } from './audio';
 import { decodeAdpcm, decodePcm16 } from './adpcm';
 import { loadBookmarks } from './bookmarks';
@@ -40,6 +40,10 @@ class Connection {
   // Cambios de filtro: se envían espaciados, y mientras duran manda lo que muestra la pantalla.
   private filterSend: ReturnType<typeof setTimeout> | null = null;
   private filterHold: ReturnType<typeof setTimeout> | null = null;
+  /** El último squelch puesto a mano, para volver a él. */
+  private manualSquelch: number | null = null;
+  /** Se está midiendo el ruido para arrancar el squelch manual. */
+  private measuring = false;
   private heldFilter: { lowCut: number; highCut: number } | null = null;
 
   connect() {
@@ -52,8 +56,8 @@ class Connection {
     ws.onopen = () => {
       this.retry = 0;
       this.send({ type: 'hello', protocol: PROTOCOL_VERSION, client: 'rsdr-web', lang: currentLang() });
-      const { audioOn, nrOn, nrDb } = useApp.getState();
-      if (nrOn) this.send({ type: 'set_noise_reduction', db: nrDb });
+      const { audioOn, nr, nrDb } = useApp.getState();
+      if (nr !== 'off') this.send({ type: 'set_noise_reduction', db: nrDb, auto: nr === 'auto' });
       if (audioOn) this.send({ type: 'audio', enabled: true });
       useApp.getState().set({ status: 'open', error: null });
     };
@@ -167,25 +171,40 @@ class Connection {
   }
 
   setSquelch(db: number | null) {
+    this.measuring = false;
+    if (db !== null) this.manualSquelch = db;
     useApp.getState().set({ squelchDb: db, squelchAuto: false });
     this.send({ type: 'set_squelch', db, auto: false });
   }
 
-  /** Al apagarlo queda en el nivel donde estaba. */
-  setSquelchAuto(auto: boolean) {
-    const { squelchDb, set } = useApp.getState();
-    set({ squelchAuto: auto });
-    this.send({ type: 'set_squelch', db: squelchDb, auto });
+  setSquelchAuto() {
+    this.measuring = false;
+    useApp.getState().set({ squelchAuto: true });
+    this.send({ type: 'set_squelch', db: null, auto: true });
+  }
+
+  /** Apagado → manual → automático. A mano vuelve al último nivel que se puso; si no hubo, arranca
+   *  apenas por encima del ruido: el automático lo mide y ahí se deja fijo. */
+  nextSquelch() {
+    const { squelchDb, squelchAuto } = useApp.getState();
+    if (squelchAuto && !this.measuring) this.setSquelch(null);
+    else if (squelchDb !== null || this.measuring) this.setSquelchAuto();
+    else if (this.manualSquelch !== null) this.setSquelch(this.manualSquelch);
+    else {
+      this.setSquelchAuto();
+      this.measuring = true;
+    }
   }
 
   /** Con `remember`, queda para las próximas visitas. */
-  setNoiseReduction(on: boolean, db: number, remember = true) {
+  setNoiseReduction(nr: Level, db = useApp.getState().nrDb, remember = true) {
     if (remember) {
-      localStorage.setItem('rustysdr.nr', on ? 'on' : 'off');
+      localStorage.setItem('rustysdr.nr', nr === 'manual' ? 'on' : nr);
       localStorage.setItem('rustysdr.nrDb', String(db));
     }
-    useApp.getState().set({ nrOn: on, nrDb: db });
-    this.send({ type: 'set_noise_reduction', db: on ? db : null });
+    const { nr: before, nrAutoDb, set } = useApp.getState();
+    set({ nr, nrDb: db, nrAutoDb: before === 'auto' ? nrAutoDb : null });
+    this.send({ type: 'set_noise_reduction', db: nr === 'off' ? null : db, auto: nr === 'auto' });
   }
 
   setVoiceSlot(slot: number | null) {
@@ -235,6 +254,8 @@ class Connection {
         const { type: _t, ...rx } = msg;
         // Al cambiar de perfil, el contraste automático sigue lo que pide el perfil.
         const changed = !app.rx || app.rx.receiver !== rx.receiver || app.rx.profile !== rx.profile;
+        // Un nivel puesto a mano en otra banda no sirve en esta.
+        if (changed) this.manualSquelch = null;
         app.set(changed ? { rx, wfAuto: rx.waterfall_auto } : { rx });
         break;
       }
@@ -242,6 +263,7 @@ class Connection {
         const filter = { lowCut: msg.low_cut, highCut: msg.high_cut };
         if (msg.mode !== app.mode) this.releaseFilter();
         if (this.filterHold) this.heldFilter = filter;
+        if (!msg.squelch_auto && msg.squelch_db !== null) this.manualSquelch = msg.squelch_db;
         app.set({
           mode: msg.mode,
           tunedOffset: msg.offset_hz,
@@ -260,7 +282,11 @@ class Connection {
         app.set({ smeterDb: msg.db });
         break;
       case 'squelch':
-        if (app.squelchAuto) app.set({ squelchDb: msg.db });
+        if (this.measuring) this.setSquelch(msg.db);
+        else if (app.squelchAuto) app.set({ squelchDb: msg.db });
+        break;
+      case 'noise_reduction':
+        app.set({ nrAutoDb: msg.db });
         break;
       case 'error':
         app.set({ error: msg.message });

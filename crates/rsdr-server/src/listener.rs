@@ -9,7 +9,7 @@ use crate::persist::Tuning;
 use crate::{Live, ReceiverHandle};
 use rsdr_core::Text;
 use rsdr_core::protocol::ServerMessage;
-use rsdr_dsp::{DemodParams, Mode};
+use rsdr_dsp::{DemodParams, Mode, Reduction};
 use std::collections::VecDeque;
 use std::sync::Arc;
 use tokio::sync::mpsc;
@@ -35,7 +35,7 @@ pub struct Listener {
     pub mode: ListenMode,
     auto_squelch: Option<AutoSquelch>,
     /// Reducción de ruido en dB. Es de cada oyente: no depende del perfil ni del modo.
-    noise_reduction_db: Option<f32>,
+    noise_reduction: Option<Reduction>,
     dsp: Option<ClientDsp>,
     /// El oyente pidió escuchar el audio.
     want_audio: bool,
@@ -65,7 +65,7 @@ impl Listener {
                 params,
                 mode,
                 auto_squelch: None,
-                noise_reduction_db: None,
+                noise_reduction: None,
                 dsp: None,
                 want_audio: false,
                 tx,
@@ -244,8 +244,14 @@ impl Listener {
         self.remember();
     }
 
-    pub fn set_noise_reduction(&mut self, db: Option<f32>) {
-        self.noise_reduction_db = db.filter(|d| d.is_finite()).map(|d| d.clamp(3.0, 40.0));
+    /// Con `auto` se ajusta sola a la señal e ignora `db`.
+    pub fn set_noise_reduction(&mut self, db: Option<f32>, auto: bool) {
+        self.noise_reduction = if auto {
+            Some(Reduction::Auto)
+        } else {
+            db.filter(|d| d.is_finite())
+                .map(|d| Reduction::Fixed(d.clamp(1.0, 40.0)))
+        };
         self.push();
     }
 
@@ -359,7 +365,7 @@ impl Listener {
             p.squelch_db = None;
             p.slow_agc = d.underlying() == Mode::Cw;
         } else {
-            p.noise_reduction_db = self.noise_reduction_db;
+            p.noise_reduction = self.noise_reduction;
         }
         p
     }

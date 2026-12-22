@@ -62,7 +62,7 @@ export function buildLink(full: boolean): string {
     parts.push(
       ['step', s.stepOverride ? String(s.stepOverride) : 'auto'],
       ['sq', s.squelchAuto ? 'auto' : s.squelchDb === null ? 'off' : String(Math.round(s.squelchDb))],
-      ['nr', s.nrOn ? String(s.nrDb) : 'off'],
+      ['nr', s.nr === 'manual' ? String(s.nrDb) : s.nr],
       ['vol', String(Math.round(s.volume * 100))],
       ['mute', onOff(s.muted)],
       ['play', onOff(s.audioOn)],
@@ -216,17 +216,17 @@ async function applyTuning(q: URLSearchParams, inHz: boolean, entering: boolean,
 
 /** Los controles que dependen de dónde se está sintonizado. */
 function applyControls(q: URLSearchParams) {
-  const { set, nrDb, rx } = useApp.getState();
+  const { set, rx } = useApp.getState();
   const step = q.get('step');
   if (step === 'auto') set({ stepOverride: null });
   else if (STEPS.includes(Number(step))) set({ stepOverride: Number(step) });
   const sq = q.get('sq');
-  if (sq === 'auto') connection.setSquelchAuto(true);
+  if (sq === 'auto') connection.setSquelchAuto();
   else if (sq === 'off') connection.setSquelch(null);
   else if (number(sq) < 0) connection.setSquelch(clamp(Math.round(number(sq)), -119, -10));
   const nr = q.get('nr');
-  if (nr === 'off') connection.setNoiseReduction(false, nrDb, false);
-  else if (number(nr) > 0) connection.setNoiseReduction(true, clamp(Math.round(number(nr)), 5, 30), false);
+  if (nr === 'off' || nr === 'auto') connection.setNoiseReduction(nr, undefined, false);
+  else if (number(nr) > 0) connection.setNoiseReduction('manual', clamp(Math.round(number(nr)), 1, 30), false);
   if (q.has('contrast')) set({ wfAuto: q.get('contrast') !== 'off' });
   const zoom = number(q.get('zoom'));
   if (zoom >= 1 && rx) {

@@ -48,8 +48,12 @@ pub enum ClientMessage {
         auto: bool,
     },
     /// Reducción de ruido: cuántos dB bajarlo como mucho; `null` la apaga.
+    /// Con `auto`, el servidor la ajusta a la señal e ignora `db`.
     SetNoiseReduction {
+        #[serde(default)]
         db: Option<f32>,
+        #[serde(default)]
+        auto: bool,
     },
     /// Encender o apagar el audio (y la demodulación) de este oyente.
     Audio {
@@ -136,6 +140,10 @@ pub enum ServerMessage {
     },
     /// El squelch automático cambió de nivel.
     Squelch {
+        db: f32,
+    },
+    /// La reducción de ruido automática cambió de nivel.
+    NoiseReduction {
         db: f32,
     },
     /// Formato de los frames de audio que siguen. `codec`: `adpcm` o `pcm16`.

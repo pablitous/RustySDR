@@ -142,16 +142,16 @@ La misma página se acomoda sola a la pantalla:
 - **Tocar** la cascada sintoniza; **◀ ▶** mueven la frecuencia de a un paso (mantenerlos apretados repite).
 - **Pellizcar** con dos dedos hace zoom, y con zoom, arrastrar mueve la vista.
 - El filtro se corre arrastrando la curva amarilla.
-- El botón de los controles deslizantes, abajo a la derecha, abre filtro, paso, squelch, reducción de ruido y volumen. El botón **SQ** pone el squelch
-  en automático (sigue solo al ruido de fondo); con el control deslizante queda fijo.
+- El botón de los controles deslizantes, abajo a la derecha, abre filtro, paso, squelch, reducción de ruido y volumen. Los botones **SQ** (squelch) y **NR**
+  (reducción de ruido) pasan por tres estados: apagado, a mano y automático. Mover el control deslizante lo pone a mano.
 - El menú (las tres rayas) tiene el perfil, el mapa, la configuración, el idioma y qué partes se muestran.
 - **Ahorro de datos** (en el menú) viene prendido: la cascada llega con el detalle justo para la pantalla y se pausa con
   la página oculta, mientras el audio sigue. Vale también para el ancho de banda de tu servidor.
 
 ## Reducción de ruido
 
-El botón **NR** baja el ruido de fondo en SSB, AM, FM angosta y CW; el control deslizante elige cuánto (15 dB es un buen
-punto de partida). En la voz se mezclan un filtro que sigue el ruido de cada frecuencia y una red neuronal
+El botón **NR** baja el ruido de fondo en SSB, AM, FM angosta y CW. A mano, el control deslizante elige cuánto (15 dB es un buen
+punto de partida); en automático se ajusta solo a la señal: a las débiles las limpia más y a las fuertes casi no las toca. En la voz se mezclan un filtro que sigue el ruido de cada frecuencia y una red neuronal
 ([RNNoise](https://github.com/xiph/rnnoise), en su [versión para Rust](https://github.com/jneem/nnnoiseless)); en CW se usa
 solo el filtro. Se procesa en el servidor, agrega 32 ms de retraso y cada oyente lo prende por su cuenta. Los
 decodificadores reciben siempre el audio original. No es para música: los tonos largos se van apagando.

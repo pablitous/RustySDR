@@ -14,6 +14,9 @@ export const MAX_CALLS = 300;
 
 export type ConnectionStatus = 'connecting' | 'open' | 'closed';
 
+/** Cómo está un control que se apaga, se pone a mano o se ajusta solo (squelch y reducción de ruido). */
+export type Level = 'off' | 'manual' | 'auto';
+
 export interface AppStore {
   status: ConnectionStatus;
   serverName: string;
@@ -29,8 +32,11 @@ export interface AppStore {
   squelchDb: number | null;
   squelchAuto: boolean;
   /** Reducción de ruido y cuántos dB baja (se recuerda en este navegador). */
-  nrOn: boolean;
+  nr: Level;
+  /** El nivel puesto a mano, aunque ahora esté apagada o en automático. */
   nrDb: number;
+  /** El que eligió el automático; `null` si todavía no se sabe. */
+  nrAutoDb: number | null;
   // Zoom de la cascada (1 = toda la banda) y centro de la vista (Hz respecto del centro)
   zoom: number;
   viewCenter: number;
@@ -90,6 +96,8 @@ export interface AppStore {
   set: (patch: Partial<AppStore>) => void;
 }
 
+const savedLevel = (v: string | null): Level => (v === 'auto' ? 'auto' : v === 'on' ? 'manual' : 'off');
+
 export const useApp = create<AppStore>((set) => ({
   status: 'connecting',
   serverName: '',
@@ -103,8 +111,9 @@ export const useApp = create<AppStore>((set) => ({
   highCut: 6000,
   squelchDb: null,
   squelchAuto: false,
-  nrOn: localStorage.getItem('rustysdr.nr') === 'on',
+  nr: savedLevel(localStorage.getItem('rustysdr.nr')),
   nrDb: Number(localStorage.getItem('rustysdr.nrDb')) || 15,
+  nrAutoDb: null,
   zoom: 1,
   viewCenter: 0,
   bandplan: null,

@@ -22,6 +22,15 @@ const FRAME: usize = 384;
 const HOP: usize = 96;
 const BINS: usize = FRAME / 2 + 1;
 
+/// Cuánto bajar el ruido como mucho.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Reduction {
+    /// Los dB que se pidan.
+    Fixed(f32),
+    /// Según lo que sobresalga la señal: cuanto más débil, más.
+    Auto,
+}
+
 pub struct Denoiser {
     spectral: Spectral,
     neural: Option<Neural>,
@@ -35,7 +44,7 @@ pub struct Denoiser {
 
 impl Denoiser {
     /// `voice`: usar también la red neuronal.
-    pub fn new(voice: bool, max_db: f32) -> Self {
+    pub fn new(voice: bool, reduction: Reduction) -> Self {
         let mut d = Self {
             spectral: Spectral::new(),
             neural: voice.then(Neural::new),
@@ -44,18 +53,34 @@ impl Denoiser {
             a: Vec::new(),
             b: Vec::new(),
         };
-        d.set_max(max_db);
+        d.set(reduction);
         d
     }
 
-    /// Cuánto se baja como mucho el ruido, en dB.
-    pub fn set_max(&mut self, db: f32) {
-        self.spectral.floor = 10f32.powf(-db.max(0.0) / 20.0);
+    pub fn set(&mut self, reduction: Reduction) {
+        match reduction {
+            Reduction::Fixed(db) => {
+                self.spectral.auto = None;
+                self.spectral.floor = gain(-db.max(0.0));
+            }
+            Reduction::Auto if self.spectral.auto.is_none() => {
+                self.spectral.auto = Some(Auto::default());
+            }
+            Reduction::Auto => {}
+        }
+    }
+
+    /// Los dB que eligió el automático, si está puesto.
+    pub fn auto_db(&self) -> Option<f32> {
+        self.spectral.auto.as_ref().map(|a| a.db)
     }
 
     /// Se sintonizó otra cosa: el ruido se mide de nuevo.
     pub fn retune(&mut self) {
         self.spectral.seen = 0;
+        if let Some(a) = &mut self.spectral.auto {
+            a.peak = Auto::NOTHING;
+        }
     }
 
     /// Limpia `audio`, que llega sin control de ganancia para que el ruido sea parejo, y le aplica
@@ -90,6 +115,49 @@ impl Denoiser {
     }
 }
 
+fn gain(db: f32) -> f32 {
+    10f32.powf(db / 20.0)
+}
+
+/// Elige cuánto bajar el ruido para que quede a la misma distancia de la señal: a una fuerte casi no
+/// hace falta tocarla, y limpiarla de más le saca naturalidad.
+struct Auto {
+    /// Potencia de cada tramo respecto del ruido, suavizada.
+    ratio: f32,
+    /// Lo más que sobresalió la señal en los últimos segundos (dB): las pausas al hablar no cuentan.
+    peak: f32,
+    db: f32,
+}
+
+impl Auto {
+    /// A cuántos dB de la señal tiene que quedar el ruido.
+    const TARGET: f32 = 36.0;
+    const RANGE: (f32, f32) = (6.0, 24.0);
+    /// Lo que mide cuando hay solo ruido.
+    const NOTHING: f32 = -10.0;
+    /// Cuánto baja `peak` por segundo.
+    const DECAY: f32 = 3.0;
+
+    fn follow(&mut self, ratio: f32) {
+        self.ratio += (ratio - self.ratio) * 0.2;
+        let now = 10.0 * (self.ratio - 1.0).max(0.1).log10();
+        self.peak = now.max(self.peak - Self::DECAY * HOP as f32 / RATE as f32);
+        let want = (Self::TARGET - self.peak).clamp(Self::RANGE.0, Self::RANGE.1);
+        // De a poco (un cuarto de segundo), para que no se note el cambio.
+        self.db += (want - self.db) * 0.03;
+    }
+}
+
+impl Default for Auto {
+    fn default() -> Self {
+        Self {
+            ratio: 1.0,
+            peak: Self::NOTHING,
+            db: 15.0,
+        }
+    }
+}
+
 struct Spectral {
     forward: Arc<dyn Fft<f32>>,
     inverse: Arc<dyn Fft<f32>>,
@@ -106,6 +174,7 @@ struct Spectral {
     /// Potencia limpia del tramo anterior.
     clean: [f32; BINS],
     floor: f32,
+    auto: Option<Auto>,
     buf: Vec<Complex32>,
     scratch: Vec<Complex32>,
 }
@@ -137,6 +206,7 @@ impl Spectral {
             presence: [0.0; BINS],
             clean: [0.0; BINS],
             floor: 0.1,
+            auto: None,
             buf: vec![Complex32::default(); FRAME],
             scratch: vec![Complex32::default(); scratch],
         }
@@ -167,6 +237,12 @@ impl Spectral {
             *p = c.norm_sqr() + 1e-14;
         }
         self.follow_noise(&power);
+        if let Some(a) = &mut self.auto
+            && self.seen >= Self::LEARN
+        {
+            a.follow(power.iter().sum::<f32>() / self.noise.iter().sum::<f32>());
+            self.floor = gain(-a.db);
+        }
         let gains = self.gains(&power);
         for (k, g) in gains.into_iter().enumerate() {
             self.buf[k] *= g;
@@ -358,11 +434,39 @@ mod tests {
         for voice in [false, true] {
             for db in [10.0, 20.0] {
                 let x = noise(60_000, 0.05);
-                let y = run(&mut Denoiser::new(voice, db), &x);
+                let y = run(&mut Denoiser::new(voice, Reduction::Fixed(db)), &x);
                 let got = 20.0 * (rms(&x[24_000..]) / rms(&y[24_000..])).log10();
                 assert!((db - 4.0..db + 4.0).contains(&got), "{voice} {db}: {got}");
             }
         }
+    }
+
+    /// Algo parecido a alguien hablando, con pausas, a `level` sobre un ruido de 0,01.
+    fn talk(n: usize, level: f32) -> Vec<f32> {
+        let mut x = noise(n, 0.01);
+        for (i, v) in x.iter_mut().enumerate() {
+            let t = i as f32 / RATE as f32;
+            let on = (t * 2.0).fract() < 0.4 && (t * 0.4).fract() < 0.7;
+            for h in 1..20 {
+                *v += (TAU * 130.0 * h as f32 * t).sin() * level * f32::from(on);
+            }
+        }
+        x
+    }
+
+    #[test]
+    fn auto_cleans_weak_signals_more() {
+        let mut d = Denoiser::new(true, Reduction::Auto);
+        let mut level = |voice: f32| {
+            run(&mut d, &talk(12 * RATE as usize, voice));
+            d.auto_db().unwrap()
+        };
+        let (none, weak, strong, gone) = (level(0.0), level(0.02), level(0.1), level(0.0));
+        assert!(none > 23.0, "{none}");
+        assert!((15.0..22.0).contains(&weak), "{weak}");
+        assert!(strong < 10.0, "{strong}");
+        // Al irse la señal vuelve a limpiar más.
+        assert!(gone > 20.0, "{gone}");
     }
 
     /// Los dos caminos salen alineados: si no, la mezcla sonaría a eco.
@@ -408,7 +512,7 @@ mod tests {
             })
             .collect();
         x.iter_mut().zip(&clean).for_each(|(x, c)| *x += c);
-        let y = run(&mut Denoiser::new(false, 20.0), &x);
+        let y = run(&mut Denoiser::new(false, Reduction::Fixed(20.0)), &x);
         let (clean, y) = (&clean[24_000 - DELAY..60_000 - DELAY], &y[24_000..]);
         let error: Vec<f32> = y.iter().zip(clean).map(|(y, c)| y - c).collect();
         let (before, after) = (0.03, rms(&error));
@@ -429,13 +533,18 @@ mod tests {
             .collect();
         let secs = x.len() as f32 / RATE as f32;
         let mut agc = crate::agc::Agc::new(RATE as f32);
-        let mut d = Denoiser::new(var("NR_VOICE") == "1", var("NR_DB").parse().unwrap());
+        let reduction = match var("NR_DB").as_str() {
+            "auto" => Reduction::Auto,
+            db => Reduction::Fixed(db.parse().unwrap()),
+        };
+        let mut d = Denoiser::new(var("NR_VOICE") == "1", reduction);
         let start = std::time::Instant::now();
         for block in x.chunks_mut(131) {
             let mut gains = Vec::new();
             agc.gains(block, &mut gains);
             d.process(block, &gains);
         }
+        println!("auto {:?}", d.auto_db());
         println!("cpu {:.2} %", start.elapsed().as_secs_f32() / secs * 100.0);
         let out: Vec<u8> = x.iter().flat_map(|v| v.to_le_bytes()).collect();
         std::fs::write(var("NR_OUT"), out).unwrap();

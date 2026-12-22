@@ -19,6 +19,7 @@ pub mod viterbi;
 pub mod waterfall;
 
 pub use demod::{DemodChain, DemodParams, Mode};
+pub use denoise::Reduction;
 pub use num_complex::Complex32;
 pub use rds::Rds;
 pub use waterfall::{AudioSpectrum, WaterfallFft, channel_noise, quantize_db, reduce_row};

@@ -284,6 +284,11 @@ html, body, #root { height: 100%; margin: 0; background: var(--bg); color: var(-
 }
 .chip:hover:not(:disabled), .play:hover:not(:disabled) { border-color: var(--accent); }
 .chip.active { background: rgb(var(--accent-rgb) / 0.18); border-color: var(--accent); color: var(--accent); }
+/* Apagado, gris; a mano, con borde; automático, lleno. */
+.chip.level.off { color: var(--muted); opacity: 0.55; }
+.chip.level.manual { background: rgb(var(--accent-rgb) / 0.18); border-color: var(--accent); color: var(--accent); }
+.chip.level.auto { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.auto-word { display: none; }
 .chip:disabled, .play:disabled { opacity: 0.5; cursor: default; }
 .play { font-weight: 600; padding: 8px 16px; background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .play.on { background: transparent; color: var(--accent); }
@@ -635,6 +640,7 @@ select.chip { padding: 5px 8px; }
   .more { display: none; }
   .more.open { display: flex; flex-wrap: wrap; gap: 8px 16px; flex: 1 1 100%; }
   .more .slider { flex: 1 1 100%; }
+  .auto-word { display: inline; }
   .more .slider input[type='range'] { flex: 1; width: auto; min-width: 0; height: 32px; }
 
   /* Con letra más chica, el iPhone amplía la página al tocar un campo. */

@@ -15,6 +15,8 @@ pub enum DspOutput {
     Audio { rate: u32, pcm: Vec<i16> },
     /// Nivel en dBFS.
     Level(f32),
+    /// La reducción de ruido automática cambió de nivel (dB).
+    NoiseReduction(f32),
     /// Cambiaron los datos de la FM comercial; `None` si dejó de haber.
     Rds(Option<RdsInfo>),
     /// Mensaje del decodificador digital.
@@ -147,6 +149,8 @@ fn run(
     let mut chain = DemodChain::new(rate as f64, shared.params.lock().expect("lock").clone());
     let mut audio: Vec<f32> = Vec::new();
     let mut blocks = 0u32;
+    // Lo último que se avisó de la reducción de ruido automática.
+    let mut reduction = None;
     let mut rds = RdsTap::default();
 
     while !shared.stop.load(Ordering::Acquire) {
@@ -203,6 +207,13 @@ fn run(
         blocks += 1;
         if blocks.is_multiple_of(5) {
             let _ = out.try_send(DspOutput::Level(chain.level_db()));
+            let now = chain.auto_reduction_db().map(f32::round);
+            if now != reduction {
+                reduction = now;
+                if let Some(db) = now {
+                    let _ = out.try_send(DspOutput::NoiseReduction(db));
+                }
+            }
         }
     }
 }

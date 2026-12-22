@@ -239,6 +239,9 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>, who: Visitor) -> any
                     Some(DspOutput::Level(db)) => {
                         socket.send(text(&ServerMessage::Smeter { db: (db * 10.0).round() / 10.0 })).await?;
                     }
+                    Some(DspOutput::NoiseReduction(db)) => {
+                        socket.send(text(&ServerMessage::NoiseReduction { db })).await?;
+                    }
                     Some(DspOutput::Rds(station)) => {
                         socket.send(text(&ServerMessage::Rds { station })).await?;
                     }
@@ -332,7 +335,7 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>, who: Visitor) -> any
                         l.set_squelch(db, auto);
                         socket.send(text(&demod_state(&l))).await?;
                     }
-                    Ok(ClientMessage::SetNoiseReduction { db }) => l.set_noise_reduction(db),
+                    Ok(ClientMessage::SetNoiseReduction { db, auto }) => l.set_noise_reduction(db, auto),
                     Ok(ClientMessage::Audio { enabled }) => {
                         l.set_audio(enabled);
                         l.report(&seat);

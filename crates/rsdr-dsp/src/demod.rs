@@ -2,7 +2,7 @@
 //! demodular → remuestrear a la tasa de audio → AGC / squelch.
 
 use crate::agc::Agc;
-use crate::denoise::Denoiser;
+use crate::denoise::{Denoiser, Reduction};
 use crate::fir::{ComplexFir, Decimator, complex_bandpass, smooth_decimation};
 use crate::nco::Shifter;
 use crate::resample::Resampler;
@@ -112,8 +112,8 @@ pub struct DemodParams {
     pub wfm_deemphasis_us: f32,
     /// AGC de caída lenta, para decodificar texto.
     pub slow_agc: bool,
-    /// Reducción de ruido: cuántos dB bajarlo como mucho. En WFM no se usa.
-    pub noise_reduction_db: Option<f32>,
+    /// Reducción de ruido; `None` = apagada. En WFM no se usa.
+    pub noise_reduction: Option<Reduction>,
 }
 
 impl DemodParams {
@@ -127,7 +127,7 @@ impl DemodParams {
             squelch_db: None,
             wfm_deemphasis_us: 50.0,
             slow_agc: false,
-            noise_reduction_db: None,
+            noise_reduction: None,
         }
     }
 }
@@ -210,8 +210,8 @@ fn channel_taps(p: &DemodParams, if_rate: f64) -> Vec<Complex32> {
 
 /// La red neuronal borra los tonos de CW, así que es solo para los modos de voz.
 fn denoiser(p: &DemodParams) -> Option<Denoiser> {
-    let db = p.noise_reduction_db.filter(|_| p.mode != Mode::Wfm)?;
-    Some(Denoiser::new(p.mode != Mode::Cw, db))
+    let reduction = p.noise_reduction.filter(|_| p.mode != Mode::Wfm)?;
+    Some(Denoiser::new(p.mode != Mode::Cw, reduction))
 }
 
 impl DemodChain {
@@ -277,6 +277,11 @@ impl DemodChain {
         self.level
     }
 
+    /// Los dB que eligió la reducción de ruido automática, si está puesta.
+    pub fn auto_reduction_db(&self) -> Option<f32> {
+        self.denoiser.as_ref()?.auto_db()
+    }
+
     /// La señal completa del último bloque de WFM, a la tasa `if_rate` (vacía en otros modos).
     pub fn mpx(&self) -> &[f32] {
         &self.mpx
@@ -312,9 +317,9 @@ impl DemodChain {
         {
             agc.set_slow(p.slow_agc);
         }
-        match (&mut self.denoiser, p.noise_reduction_db) {
-            (Some(d), Some(db)) => {
-                d.set_max(db);
+        match (&mut self.denoiser, p.noise_reduction) {
+            (Some(d), Some(reduction)) => {
+                d.set(reduction);
                 // En un ajuste fino el ruido es el mismo.
                 if (p.offset_hz - self.params.offset_hz).abs() > 1_000.0 {
                     d.retune();
