@@ -45,6 +45,12 @@ passcode = ""             # el código de APRS-IS de tu indicativo
 server = "rotate.aprs2.net:14580"
 beacon = false            # publicar la posición exacta del receptor
 
+# Equipo de radio que se sintoniza a la par, con rigctld de Hamlib.
+# (Ver «Sintonizar a la par con un equipo de radio» en el README.)
+# [rig]
+# enabled = true
+# server = "localhost:4532"
+
 # Cada mensaje decodificado, en JSON, en el tema rustysdr/<modo>.
 [reports.mqtt]
 enabled = false

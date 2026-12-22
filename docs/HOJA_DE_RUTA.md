@@ -43,7 +43,8 @@ Una parte del manual se leyó resumida: conviene confirmar los detalles antes de
 - Otros receptores web en el mapa: no se hace. La lista de WebSDR prohíbe reusarla sin permiso, la de KiwiSDR está puesta
   detrás de un botón para que no la lean programas, y receiverbook.de no ofrece una para descargar.
 - [x] Administración: ver y bloquear IP, límites por visitante
-- [ ] Plugins y control de equipos con Hamlib
+- [x] Plugins (`.js` y `.css` propios) y sintonía a la par con un equipo de radio, con Hamlib. Falta probarla con un
+  `rigctld` real.
 
 ## Otros SDR
 

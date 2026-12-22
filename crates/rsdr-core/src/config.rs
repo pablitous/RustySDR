@@ -22,6 +22,26 @@ pub struct Config {
     pub access: AccessConfig,
     /// Reportes a otros sitios.
     pub reports: ReportsConfig,
+    /// Equipo de radio que se sintoniza a la par.
+    pub rig: RigConfig,
+}
+
+/// Un equipo de radio controlado con Hamlib, a través de su programa `rigctld`.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct RigConfig {
+    pub enabled: bool,
+    /// Dirección de `rigctld` (`equipo:puerto`).
+    pub server: String,
+}
+
+impl Default for RigConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            server: "localhost:4532".into(),
+        }
+    }
 }
 
 /// Reportes de lo que se decodifica. Todo apagado hasta que lo prenda quien opera el receptor.
@@ -1213,6 +1233,7 @@ impl Config {
         for (on, server) in [
             (r.aprs.enabled, &r.aprs.server),
             (r.mqtt.enabled, &r.mqtt.server),
+            (self.rig.enabled, &self.rig.server),
         ] {
             if on && !looks_like_server(server) {
                 return bad(text!(

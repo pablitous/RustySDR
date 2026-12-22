@@ -292,6 +292,11 @@ export const es = {
     via: (path: string) => `vía ${path}`,
   },
   general: {
+    rig: 'Equipo de radio',
+    rigEnable: 'Sintonizar a la par con un equipo de radio',
+    rigHint: 'Agrega el botón TRX al receptor, solo para quien inició sesión. Mueve la frecuencia y el modo; nunca transmite.',
+    rigServer: 'Dirección de rigctld (Hamlib)',
+    rigServerHint: 'El programa se arranca aparte, con el modelo del equipo y su puerto. Por ejemplo:',
     receiver: 'Receptor',
     name: 'Nombre',
     nameHint: 'Se ve en la barra superior, en la pestaña del navegador y en los listados públicos.',
@@ -565,6 +570,11 @@ export const es = {
     } as Record<string, string | undefined>,
     sides: { C: 'centro', E: 'este', N: 'norte', S: 'sur', W: 'oeste' } as Record<string, string>,
     side: (side: string, area?: string) => `el ${side} de ${area}`,
+  },
+  rig: {
+    label: 'Sintonizar a la par con el equipo de radio',
+    on: 'El receptor y el equipo de radio se siguen. Clic para soltarlos',
+    off: 'Sintonizar a la par con el equipo de radio: al mover uno se mueve el otro',
   },
   visitors: {
     connected: 'Conectados',

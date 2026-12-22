@@ -10,6 +10,7 @@ import { ControlPanel } from './components/ControlPanel';
 import { tuneSteps } from './steps';
 import { isDigital } from './tuning';
 import { DecodedPanel } from './components/DecodedPanel';
+import { loadPlugins } from './plugins';
 import { listenForTuning } from './tuneLink';
 import { scanner, useScan } from './scanner';
 import { audioPlayer } from './audio';
@@ -27,6 +28,7 @@ export function App() {
 
   useEffect(() => connection.connect(), []);
   useEffect(() => listenForTuning(), []);
+  useEffect(() => void loadPlugins(), []);
 
   // Flechas izquierda/derecha: sintonía por pasos (Shift = ×10).
   useEffect(() => {

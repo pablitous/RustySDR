@@ -339,6 +339,26 @@ se manda es público y lleva tu indicativo. Reporta lo que escuchan los visitant
 
 La misma pantalla muestra cuántos reportes se mandaron y si algo falla.
 
+## Sintonizar a la par con un equipo de radio
+
+Con [Hamlib](https://hamlib.github.io/) el receptor y un transceptor se pueden seguir: al mover la frecuencia o el modo de uno, se mueve
+el otro. Hay que arrancar su programa `rigctld` con el modelo del equipo y el puerto (`rigctld -m 3073 -r COM5`; `rigctld -l` muestra
+los modelos) y prenderlo en **Configuración → General → Equipo de radio**. Aparece el botón **TRX** junto a SCAN, solo para quien
+inició sesión. Nunca hace transmitir al equipo.
+
+## Agregados propios
+
+Los archivos `.js` y `.css` de la carpeta `plugins`, junto a `config.toml`, se cargan en la página del receptor, en orden alfabético.
+Los ven todos los visitantes, así que conviene poner solo código de confianza. Desde un `.js` se puede usar `window.RustySDR`:
+
+```js
+RustySDR.tune(9420000, 'am');            // cambia de perfil si hace falta
+RustySDR.state();                        // { freq_hz, mode, low_cut, high_cut, smeter_db, audio }
+RustySDR.subscribe((s) => { document.title = `${s.freq_hz / 1e6} MHz`; });
+```
+
+Los plugins de OpenWebRX+ no sirven tal cual, porque dependen de su página.
+
 ## Configuración desde la web
 
 Botón **⚙ Configuración** arriba a la derecha (o `http://localhost:8073/settings`). Ahí se elige el hardware

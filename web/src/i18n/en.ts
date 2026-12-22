@@ -294,6 +294,11 @@ export const en: Dict = {
     via: (path: string) => `via ${path}`,
   },
   general: {
+    rig: 'Radio',
+    rigEnable: 'Tune together with a radio',
+    rigHint: 'Adds the TRX button to the receiver, only for signed-in users. It changes the frequency and mode; it never transmits.',
+    rigServer: 'Address of rigctld (Hamlib)',
+    rigServerHint: 'The program is started separately, with the radio model and its port. For example:',
     receiver: 'Receiver',
     name: 'Name',
     nameHint: 'Shown in the top bar, in the browser tab and in public listings.',
@@ -564,6 +569,11 @@ export const en: Dict = {
     },
     sides: { C: 'central', E: 'eastern', N: 'northern', S: 'southern', W: 'western' },
     side: (side: string, area?: string) => `${side} ${area}`,
+  },
+  rig: {
+    label: 'Tune together with the radio',
+    on: 'The receiver and the radio follow each other. Click to release them',
+    off: 'Tune together with the radio: moving one moves the other',
   },
   visitors: {
     connected: 'Connected',

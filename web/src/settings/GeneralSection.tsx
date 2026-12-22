@@ -189,6 +189,32 @@ export function GeneralSection({
       </section>
 
       <section className="card">
+        <h2>{g.rig}</h2>
+        <Toggle
+          label={g.rigEnable}
+          checked={config.rig.enabled}
+          onChange={(v) => update((c) => void (c.rig.enabled = v))}
+          hint={g.rigHint}
+        />
+        {config.rig.enabled && (
+          <Field
+            label={g.rigServer}
+            hint={
+              <>
+                {g.rigServerHint} <code>rigctld -m 3073 -r COM5</code>
+              </>
+            }
+          >
+            <input
+              value={config.rig.server}
+              placeholder="localhost:4532"
+              onChange={(e) => update((c) => void (c.rig.server = e.target.value.trim()))}
+            />
+          </Field>
+        )}
+      </section>
+
+      <section className="card">
         <h2>{g.network}</h2>
         <div className="row">
           <Field

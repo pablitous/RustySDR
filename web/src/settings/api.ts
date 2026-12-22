@@ -146,6 +146,7 @@ export interface Config {
   decoders: DecodersCfg;
   access: AccessCfg;
   reports: ReportsCfg;
+  rig: { enabled: boolean; server: string };
 }
 
 export interface Visitors {

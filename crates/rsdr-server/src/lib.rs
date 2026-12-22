@@ -14,8 +14,10 @@ mod http;
 mod legacy;
 mod listener;
 pub mod persist;
+mod plugins;
 mod receiver;
 mod reports;
+mod rig;
 mod stats;
 mod ws;
 
@@ -114,6 +116,7 @@ pub struct AppState {
     pub spots: Arc<decode::spots::SpotStore>,
     pub images: Arc<decode::images::ImageStore>,
     pub(crate) broadcasts: broadcasts::Broadcasts,
+    pub(crate) rig: rig::Rig,
     pub(crate) reports: reports::Reports,
     pub(crate) bookmarks: bookmarks::BookmarkStore,
     pub(crate) clients: Arc<clients::Clients>,
@@ -242,6 +245,7 @@ pub fn state(mut config: Config, config_path: PathBuf) -> anyhow::Result<AppStat
     reports.configure(&config, &spots);
     Ok(AppState {
         broadcasts: broadcasts::Broadcasts::new(broadcasts::Broadcasts::path_for(&config_path)),
+        rig: rig::Rig::default(),
         reports,
         bookmarks,
         clients,
@@ -264,6 +268,8 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v2/status", get(status))
         .route("/api/v2/stats", get(server_stats))
         .route("/api/v2/bandplan", get(bandplan))
+        .route("/api/v2/plugins", get(plugins::list))
+        .route("/plugins/{file}", get(plugins::file))
         .route("/api/v2/broadcasts", get(broadcasts::now))
         .route("/api/v2/images", get(images))
         .route("/api/v2/images/{file}", get(image))
@@ -271,7 +277,8 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v2/ws", get(ws::handler))
         .route("/api/v2/map/ws", get(ws::map_handler))
         .merge(admin::routes())
-        .merge(bookmarks::routes());
+        .merge(bookmarks::routes())
+        .merge(rig::routes());
     if state.started.legacy_protocol {
         app = app.route("/ws/", get(legacy::handler));
     }
