@@ -7,6 +7,14 @@ La misma aplicación funciona como **servidor web en Docker** y como **app de es
 > con audio, squelch y S-meter, configuración web, y decodificación de **FT8, WSPR, JS8, APRS, barcos (AIS), aviones (ADS-B, ACARS, VDL2), sensores** y más, con mapa de estaciones.
 > Arquitectura completa: [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md).
 
+## Descargar
+
+Los instaladores para Windows, macOS y Linux están en [Releases](https://github.com/pablitous/RustySDR/releases/latest),
+y la imagen de Docker, en `ghcr.io/pablitous/rustysdr` (ver [Docker](#docker)).
+
+Los instaladores todavía no están firmados. En Windows, si aparece el aviso azul: **Más información → Ejecutar de todas formas**.
+En macOS, la primera vez hay que autorizarlo en **Ajustes del Sistema → Privacidad y seguridad → Abrir igualmente**.
+
 ## Estructura
 
 | Carpeta | Contenido |
@@ -593,9 +601,12 @@ El panel de mensajes de los modos digitales se oculta y se vuelve a abrir con la
 ## Docker
 
 ```bash
-docker compose up -d --build
+docker compose up -d
 # abrir http://localhost:8073
 ```
+
+Usa la última versión publicada, para PC o ARM de 64 bits (Raspberry Pi). Para actualizar:
+`docker compose pull && docker compose up -d`. Para compilar la imagen con el código de la carpeta: `docker compose up -d --build`.
 
 La configuración vive en `./data/config.toml` (ver [config.example.toml](config.example.toml)).
 Cualquier valor se puede pisar con variables de entorno: `RSDR_SERVER__PORT=8080`, `RSDR_SERVER__NAME="Mi receptor"`.
@@ -608,6 +619,17 @@ cargo clippy --workspace
 cargo run --release -p rsdr-dsp --example bench   # CPU por oyente y por modo
 cd web && npm run typecheck
 ```
+
+## Publicar una versión
+
+```bash
+node version.mjs parche   # arreglos: 0.1.0 → 0.1.1 (también: menor, mayor)
+git push
+```
+
+El número está solo en `Cargo.toml`; el comando lo sube y hace el commit. Con cada push a `main`, GitHub corre las pruebas y, si el
+número es nuevo, arma los instaladores y la imagen de Docker y publica todo junto, con la lista de commits como novedades
+([versiones.yml](.github/workflows/versiones.yml)). Si algo falla, no se publica nada: se corrige y se vuelve a subir, sin cambiar el número.
 
 ## Licencia
 

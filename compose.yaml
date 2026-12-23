@@ -1,10 +1,12 @@
 # Uso: docker compose up -d   y abrir http://localhost:8073
+# Para actualizar: docker compose pull && docker compose up -d
 services:
   rustysdr:
+    image: ghcr.io/pablitous/rustysdr:latest
+    # Solo se usa para compilar la imagen en esta máquina: docker compose up -d --build
     build:
       context: .
       dockerfile: docker/Dockerfile
-    image: rustysdr:latest
     ports:
       - "8073:8073"
     volumes:
