@@ -5,7 +5,8 @@ const line = (d: string) => `<path d="${d}"/>`;
 const solid = (d: string) => `<path d="${d}" fill="currentColor"/>`;
 const ring = (x: number, y: number, r: number) => `<circle cx="${x}" cy="${y}" r="${r}"/>`;
 
-const SPEAKER = 'M4 9.5v5h3.5l4.5 4v-13l-4.5 4z';
+/** Pensado para verse de 20 px: las líneas rectas caen justo en los píxeles. */
+const SPEAKER = 'M3 9v6h4.2l5.4 4.8V4.2L7.2 9z';
 
 const GLYPHS = {
   // Botones
@@ -21,8 +22,8 @@ const GLYPHS = {
   colors: ring(12, 12, 8.5) + solid('M12 3.5a8.5 8.5 0 0 1 0 17z'),
   share: ring(18, 5, 3) + ring(6, 12, 3) + ring(18, 19, 3) + line('M8.6 10.5l6.8-4M8.6 13.5l6.8 4'),
   bookmark: line('M7 4h10v16l-5-4-5 4z'),
-  sound: line(`${SPEAKER}M15.5 9a4.2 4.2 0 0 1 0 6M18 6.3a8 8 0 0 1 0 11.4`),
-  muted: line(`${SPEAKER}M16 9.5l5 5M21 9.5l-5 5`),
+  sound: line(`${SPEAKER}M16.2 8.7a4.7 4.7 0 0 1 0 6.6M19 5.9a8.6 8.6 0 0 1 0 12.2`),
+  muted: line(`${SPEAKER}M16.2 9.6l4.8 4.8M21 9.6l-4.8 4.8`),
   /** Un radar: gira entero, con el centro en el medio del cuadro. */
   scan: ring(12, 12, 9) + ring(12, 12, 1.5) + line('M12 10.5V3M12 7a5 5 0 1 0 5 5'),
   cassette: line('M3.5 6h17v12.5h-17zM8.5 18.5l1.2-3h4.6l1.2 3M8.5 11h7') + ring(8, 11, 1.6) + ring(16, 11, 1.6),

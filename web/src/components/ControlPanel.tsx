@@ -189,7 +189,7 @@ export function ControlPanel() {
               audioPlayer.setVolume(muted ? volume : 0);
             }}
           >
-            <Icon name={muted ? 'muted' : 'sound'} />
+            <Icon name={muted ? 'muted' : 'sound'} size={20} />
           </button>
           <input
             type="range"
