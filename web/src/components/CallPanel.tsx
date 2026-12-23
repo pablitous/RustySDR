@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { goTo } from '../bookmarks';
 import { connection } from '../connection';
 import { formatMHz } from '../format';
 import { type Dict, useT } from '../i18n';
@@ -20,7 +21,13 @@ const target = (c: CallInfo, t: Dict) =>
 
 /** El número que distingue a las redes que comparten la frecuencia: cada protocolo lo llama a su modo. */
 const color = (mode: DigitalMode, code: number, t: Dict) =>
-  mode === 'm17' ? `CAN ${code}` : mode.startsWith('nxdn') ? `RAN ${code}` : t.calls.color(code);
+  mode === 'm17'
+    ? `CAN ${code}`
+    : mode.startsWith('nxdn')
+      ? `RAN ${code}`
+      : mode === 'p25'
+        ? `NAC ${code.toString(16).toUpperCase().padStart(3, '0')}`
+        : t.calls.color(code);
 
 /** Radio digital: quién habla (en DMR, en cada canal de tiempo) y, abajo, las llamadas anteriores. */
 export function CallPanel() {
@@ -47,8 +54,9 @@ export function CallPanel() {
     return () => clearInterval(id);
   }, [running]);
 
-  // En DMR hay una por canal de tiempo, salvo en directo.
-  const single = active.find((c) => c.slot === null);
+  // En DMR hay una por canal de tiempo, salvo en directo. En los demás, primero la que se oye acá, y si no, una de las
+  // que la red mandó a otro canal.
+  const single = mode === 'dmr' ? active.find((c) => c.slot === null) : (active.find((c) => c.channel === null) ?? active[0]);
 
   return (
     <aside className="decoded" aria-label={t.calls.label}>
@@ -109,14 +117,19 @@ export function CallPanel() {
                 <div className="aprs-detail call">
                   {[
                     c.alias && c.from,
-                    c.via && t.calls.via(c.via),
+                    c.via && (mode === 'p25' ? t.calls.network(c.via) : t.calls.via(c.via)),
                     formatMHz(c.freq),
                     c.slot && t.calls.slot(c.slot),
                     c.color !== null && color(mode, c.color, t),
-                    c.channel !== null && t.calls.channel(c.channel),
+                    c.channel !== null && c.channel_freq === null && t.calls.channel(c.channel),
                   ]
                     .filter(Boolean)
                     .join(' · ')}
+                  {c.channel_freq !== null && (
+                    <button className="chip" title={t.calls.movedToTitle} onClick={() => goTo({ freq_hz: c.channel_freq!, mode })}>
+                      {t.calls.movedTo(formatMHz(c.channel_freq))}
+                    </button>
+                  )}
                 </div>
               </li>
             ))}

@@ -46,7 +46,7 @@ export type TextModeName = 'cwdecoder' | 'rtty170' | 'rtty450' | 'rtty85' | 'bps
 /** Modos que dan imágenes. */
 export type ImageModeName = 'sstv' | 'sstvlsb' | 'sstvfm' | 'fax' | 'meteor';
 /** Radio digital: da llamadas (quién habla y a quién). */
-export type CallModeName = 'dmr' | 'ysf' | 'dstar' | 'nxdn' | 'nxdn96' | 'm17';
+export type CallModeName = 'dmr' | 'ysf' | 'dstar' | 'nxdn' | 'nxdn96' | 'p25' | 'm17';
 /** Modos que dan mensajes sin estación. */
 export type PagerModeName = 'pocsag' | 'flex';
 /** Mensajes de aparatos sin posición: aviones por ACARS, y sensores. */
@@ -73,7 +73,7 @@ export interface CallInfo {
   freq: number;
   /** Canal de tiempo (1 o 2), si se sabe. */
   slot: number | null;
-  /** Código de color; en NXDN es el RAN, y en M17, el CAN. */
+  /** Código de color; en NXDN es el RAN; en M17, el CAN, y en P25, el NAC. */
   color: number | null;
   /** ms desde 1970; sin final mientras sigue. */
   start: number;
@@ -85,10 +85,11 @@ export interface CallInfo {
   group: boolean | null;
   /** Nombre que manda la radio de quien habla. */
   alias: string | null;
-  /** Repetidor por el que pasa. */
+  /** Repetidor por el que pasa; en P25, la red. */
   via: string | null;
-  /** Canal que la red le asignó (NXDN). */
+  /** Canal que la red le asignó (NXDN y P25), y su frecuencia si se sabe. */
   channel: number | null;
+  channel_freq: number | null;
   /** Mensaje corto (D-Star y M17). */
   message: string | null;
   encrypted: boolean;

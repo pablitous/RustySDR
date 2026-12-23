@@ -32,7 +32,7 @@ pub enum DspOutput {
     Signal {
         mode: crate::decode::DigitalMode,
         on: bool,
-        color: Option<u8>,
+        color: Option<u16>,
     },
     /// Voz digital decodificada, a 12 kHz.
     Voice(Vec<i16>),

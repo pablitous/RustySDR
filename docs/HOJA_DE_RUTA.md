@@ -21,7 +21,16 @@ Una parte del manual se leyó resumida: conviene confirmar los detalles antes de
 - [x] DSC (llamadas y socorro de barcos, en HF y VHF)
 - [x] NXDN y M17. M17 está probado solo con señales generadas acá: sus tablas son iguales a las de la biblioteca
   oficial, pero falta oír una transmisión real.
-- FreeDV: no se hace por ahora. Los modos que se pueden portar (700D y 1600) se están retirando del programa oficial,
+- [x] P25 fase 1: llamadas y canal de control. Probado con grabaciones reales de tres redes (canales de control de Australia
+  y de Estados Unidos, y una llamada cifrada entera, con sus 270 tramas de voz iguales a las de referencia). La voz sale por
+  codecserver: falta oírla con uno real.
+- [ ] P25 fase 2 (dos tiempos): falta. La voz usa otra modulación y otro códec (AMBE+2).
+- [ ] TETRA: falta. Es una radio entera aparte (π/4-DQPSK, cuatro tiempos), y su voz usa un códec que solo se consigue como
+  código de la norma, sin permiso claro para distribuirlo. Se puede hacer sin voz: redes, celdas y llamadas.
+- [ ] Transcribir voz a texto: OpenWebRX+ usa Whisper. Haría falta un servidor de Whisper aparte, configurable.
+- [ ] Bajar el IQ crudo de lo que se escucha.
+- [ ] Imágenes del satélite Elektro-L (LRIT en banda L, 1691 MHz): hace falta una antena parabólica y un amplificador.
+- FreeDV y RADE: no se hacen por ahora. Los modos de FreeDV que se pueden portar (700D y 1600) se están retirando del programa oficial,
   y el que los reemplaza (RADE) es una red neuronal que necesita sus propios archivos y bibliotecas.
 - DRM, DAB y HD Radio: no se hacen por ahora. El audio viene en HE-AAC, xHE-AAC y HDC, y no hay decodificadores en
   Rust: habría que sumar una biblioteca en C. En la Argentina, además, no hay emisoras de DAB ni de HD Radio.

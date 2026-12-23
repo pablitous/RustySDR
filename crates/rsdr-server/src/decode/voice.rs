@@ -2,7 +2,7 @@
 //! IQ del receptor y se lo pasa al decodificador del protocolo, que entrega las llamadas; la voz
 //! comprimida va a codecserver (ver [`super::codec`]). También sirve a POCSAG y FLEX, que solo traen mensajes.
 
-use super::codec::{AMBE_3600, AMBE2_2450, AMBE2_3600, CODEC2_3200, Codec, Rate};
+use super::codec::{AMBE_3600, AMBE2_2450, AMBE2_3600, CODEC2_3200, Codec, IMBE_7200, Rate};
 use super::fsk::Discriminator;
 use super::{Context, DigitalMode};
 use crate::dsp::DspOutput;
@@ -21,7 +21,7 @@ pub enum Event {
     /// Empezó, cambió o terminó una llamada.
     Call(CallInfo),
     /// Apareció la señal (con su código de color, si tiene) o se perdió.
-    Signal { on: bool, color: Option<u8> },
+    Signal { on: bool, color: Option<u16> },
     /// Un mensaje suelto.
     Message(Box<Decoded>),
     /// Voz comprimida de la llamada `call`: varias tramas de 20 ms.
@@ -96,6 +96,7 @@ impl VoiceDecoder {
         let usual = match mode {
             DigitalMode::Ysf => AMBE2_2450,
             DigitalMode::Dstar => AMBE_3600,
+            DigitalMode::P25 => IMBE_7200,
             DigitalMode::M17 => CODEC2_3200,
             _ => AMBE2_3600,
         };

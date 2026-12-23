@@ -284,7 +284,7 @@ impl Nxdn {
             (self.on, self.ran) = (true, ran);
             out.push(Event::Signal {
                 on: true,
-                color: ran,
+                color: ran.map(u16::from),
             });
         }
         if lich.function() == 2 && lich.voice() != [false; 2] {
@@ -401,7 +401,7 @@ impl Nxdn {
                 };
             }
             new.kind = kind.into();
-            new.color = self.ran;
+            new.color = self.ran.map(u16::from);
             if self.call.as_ref() != Some(&new) {
                 out.push(Event::Call(new.clone()));
             }
@@ -414,7 +414,7 @@ impl Nxdn {
             };
             let mut new = new_call(self.mode, kind, self.freq, self.now);
             m.fill(&mut new);
-            new.color = self.ran;
+            new.color = self.ran.map(u16::from);
             new.channel = Some(m.channel);
             let same =
                 |c: &CallInfo| (&c.from, &c.to, c.channel) == (&new.from, &new.to, new.channel);

@@ -217,7 +217,7 @@ pub enum ServerMessage {
     Signal {
         mode: String,
         on: bool,
-        color: Option<u8>,
+        color: Option<u16>,
     },
     /// Empezó a llegar una imagen (SSTV); sus renglones van en frames [`FrameKind::Image`].
     ImageStart {
@@ -402,8 +402,8 @@ pub struct CallInfo {
     pub freq: u64,
     /// Canal de tiempo (1 o 2), si se sabe.
     pub slot: Option<u8>,
-    /// Código de color; en NXDN es el RAN, y en M17, el CAN.
-    pub color: Option<u8>,
+    /// Código de color; en NXDN es el RAN; en M17, el CAN, y en P25, el NAC.
+    pub color: Option<u16>,
     /// Principio y final, en milisegundos desde 1970; sin final mientras sigue.
     pub start: i64,
     pub end: Option<i64>,
@@ -414,10 +414,11 @@ pub struct CallInfo {
     pub group: Option<bool>,
     /// Nombre que manda la radio de quien habla.
     pub alias: Option<String>,
-    /// Repetidor por el que pasa.
+    /// Repetidor por el que pasa; en P25, la red.
     pub via: Option<String>,
-    /// Canal que la red le asignó (NXDN, en el canal de control).
+    /// Canal que la red le asignó (NXDN y P25, en el canal de control), y su frecuencia si se sabe.
     pub channel: Option<u16>,
+    pub channel_freq: Option<u64>,
     /// Mensaje corto (D-Star y M17).
     pub message: Option<String>,
     pub encrypted: bool,

@@ -79,6 +79,7 @@ export const DIGITAL: Record<
   m17: { label: 'M17', panel: 'call', step: 2_500 },
   nxdn: { label: 'NXDN', panel: 'call', step: 6_250 },
   nxdn96: { label: 'NXDN 12.5k', panel: 'call', step: 12_500 },
+  p25: { label: 'P25', panel: 'call', step: 12_500 },
   pocsag: { label: 'POCSAG', panel: 'pager', step: 12_500 },
   flex: { label: 'FLEX', panel: 'pager', step: 12_500 },
   dsc: { label: 'DSC HF', panel: 'report', step: 100 },

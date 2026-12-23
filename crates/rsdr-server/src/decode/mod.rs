@@ -53,6 +53,7 @@ pub mod lrpt;
 pub mod m17;
 pub mod navtex;
 pub mod nxdn;
+pub mod p25;
 pub mod pocsag;
 pub mod psk;
 pub mod report;
@@ -146,6 +147,8 @@ pub enum DigitalMode {
     /// NXDN en canales de 6,25 kHz y de 12,5.
     Nxdn,
     Nxdn96,
+    /// P25 fase 1: la de policías, bomberos y servicios.
+    P25,
     M17,
     /// D-Star (GMSK de Icom).
     Dstar,
@@ -177,7 +180,7 @@ struct Spec {
     interval_ms: u64,
 }
 
-const SPECS: [Spec; 48] = {
+const SPECS: [Spec; 49] = {
     use DigitalMode::*;
     const fn spec(
         mode: DigitalMode,
@@ -264,6 +267,7 @@ const SPECS: [Spec; 48] = {
         spec(M17, "m17", "M17", Mode::Nfm, (-6000, 6000), 0),
         spec(Nxdn, "nxdn", "NXDN", Mode::Nfm, (-3500, 3500), 0),
         spec(Nxdn96, "nxdn96", "NXDN 12.5k", Mode::Nfm, (-6000, 6000), 0),
+        spec(P25, "p25", "P25", Mode::Nfm, (-6000, 6000), 0),
         spec(Dstar, "dstar", "D-Star", Mode::Nfm, (-4000, 4000), 0),
         spec(Pocsag, "pocsag", "POCSAG", Mode::Nfm, (-7500, 7500), 0),
         spec(Flex, "flex", "FLEX", Mode::Nfm, (-7500, 7500), 0),
@@ -418,6 +422,11 @@ impl DigitalMode {
                 ctx,
                 self,
                 |rate, freq| Box::new(nxdn::Nxdn::new(rate, freq, true)),
+            ))),
+            DigitalMode::P25 => Some(Box::new(voice::VoiceDecoder::spawn(
+                ctx,
+                self,
+                |rate, freq| Box::new(p25::P25::new(rate, freq)),
             ))),
             DigitalMode::Dstar => Some(Box::new(voice::VoiceDecoder::spawn(
                 ctx,

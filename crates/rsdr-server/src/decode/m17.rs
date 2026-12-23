@@ -214,7 +214,7 @@ impl M17 {
             self.on = true;
             out.push(Event::Signal {
                 on: true,
-                color: can,
+                color: can.map(u16::from),
             });
         }
     }
@@ -241,7 +241,7 @@ impl M17 {
             kind: kind.into(),
             from: h.from.clone(),
             to: h.to.clone(),
-            color: Some(h.can),
+            color: Some(h.can.into()),
             encrypted: h.encrypted,
             ..base
         };

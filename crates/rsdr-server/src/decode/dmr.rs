@@ -350,7 +350,7 @@ impl Dmr {
         c.alias = [None; 4];
         let call = CallInfo {
             slot: c.slot(),
-            color: Some(self.color_run.0),
+            color: Some(self.color_run.0.into()),
             ..new_call(DigitalMode::Dmr, kind, self.freq, self.now)
         };
         out.push(Event::Call(call.clone()));
@@ -392,7 +392,7 @@ impl Dmr {
                 self.color = Some(color);
                 out.push(Event::Signal {
                     on: true,
-                    color: self.color,
+                    color: self.color.map(u16::from),
                 });
             }
         }
