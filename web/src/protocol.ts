@@ -46,7 +46,7 @@ export type TextModeName = 'cwdecoder' | 'rtty170' | 'rtty450' | 'rtty85' | 'bps
 /** Modos que dan imágenes. */
 export type ImageModeName = 'sstv' | 'sstvlsb' | 'sstvfm' | 'fax' | 'meteor';
 /** Radio digital: da llamadas (quién habla y a quién). */
-export type CallModeName = 'dmr' | 'ysf' | 'dstar' | 'nxdn' | 'nxdn96' | 'p25' | 'm17';
+export type CallModeName = 'dmr' | 'ysf' | 'dstar' | 'nxdn' | 'nxdn96' | 'p25' | 'tetra' | 'm17';
 /** Modos que dan mensajes sin estación. */
 export type PagerModeName = 'pocsag' | 'flex';
 /** Mensajes de aparatos sin posición: aviones por ACARS, y sensores. */
@@ -71,7 +71,7 @@ export interface CallInfo {
   mode: CallModeName;
   kind: 'voice' | 'data';
   freq: number;
-  /** Canal de tiempo (1 o 2), si se sabe. */
+  /** Canal de tiempo (1 o 2; en TETRA, 1 a 4), si se sabe. */
   slot: number | null;
   /** Código de color; en NXDN es el RAN; en M17, el CAN, y en P25, el NAC. */
   color: number | null;
@@ -85,15 +85,29 @@ export interface CallInfo {
   group: boolean | null;
   /** Nombre que manda la radio de quien habla. */
   alias: string | null;
-  /** Repetidor por el que pasa; en P25, la red. */
+  /** Repetidor por el que pasa; en P25 y TETRA, la red. */
   via: string | null;
-  /** Canal que la red le asignó (NXDN y P25), y su frecuencia si se sabe. */
+  /** Canal que la red le asignó (NXDN, P25 y TETRA), y su frecuencia si se sabe. */
   channel: number | null;
   channel_freq: number | null;
-  /** Mensaje corto (D-Star y M17). */
+  /** Mensaje corto (D-Star, M17 y TETRA). */
   message: string | null;
+  /** Aviso que se manda como un número (TETRA): cada red les da su significado. */
+  status: number | null;
   encrypted: boolean;
   emergency: boolean;
+}
+
+/** La celda de una red TETRA. */
+export interface CellInfo {
+  /** País y red. */
+  mcc: number;
+  mnc: number;
+  /** Zona, y frecuencia del canal de control. */
+  area: number | null;
+  freq: number | null;
+  /** Frecuencias de las celdas vecinas. */
+  neighbors: number[];
 }
 
 /** Lo que dice de sí misma una FM comercial (RDS). */
@@ -508,7 +522,7 @@ export type ServerMessage =
   | { type: 'decoded_text'; mode: DigitalMode; text: string }
   | ({ type: 'call' } & CallInfo)
   | { type: 'rds'; station: RdsInfo | null }
-  | { type: 'signal'; mode: CallModeName; on: boolean; color: number | null }
+  | { type: 'signal'; mode: CallModeName; on: boolean; color: number | null; cell: CellInfo | null }
   | { type: 'image_start'; mode: DigitalMode; id: number; format: string; width: number; height: number }
   | { type: 'image_end'; mode: DigitalMode; id: number; image: ImageInfo | null }
   | { type: 'decoder_status'; mode: DigitalMode | null; problem: string | null; voice: boolean };

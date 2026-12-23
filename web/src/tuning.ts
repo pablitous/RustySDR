@@ -80,6 +80,7 @@ export const DIGITAL: Record<
   nxdn: { label: 'NXDN', panel: 'call', step: 6_250 },
   nxdn96: { label: 'NXDN 12.5k', panel: 'call', step: 12_500 },
   p25: { label: 'P25', panel: 'call', step: 12_500 },
+  tetra: { label: 'TETRA', panel: 'call', step: 12_500 },
   pocsag: { label: 'POCSAG', panel: 'pager', step: 12_500 },
   flex: { label: 'FLEX', panel: 'pager', step: 12_500 },
   dsc: { label: 'DSC HF', panel: 'report', step: 100 },

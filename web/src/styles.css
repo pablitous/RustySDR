@@ -581,6 +581,9 @@ select.chip { padding: 5px 8px; }
 
 /* --- Llamadas de radio digital --- */
 .call-slots { display: flex; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.call-slots.four { display: grid; grid-template-columns: 1fr 1fr; }
+.call-cell { padding: 8px 12px; border-bottom: 1px solid var(--line); display: grid; gap: 6px; }
+.call-cell > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .call-slot { flex: 1; min-width: 0; min-height: 84px; display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; overflow-wrap: anywhere; }
 .call-slot-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .call-slot.on { border-color: var(--ok); background: rgb(var(--ok-rgb) / 0.08); }

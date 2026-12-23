@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type { RecordFormat } from './encoders';
 import { tuningStep } from './tuning';
-import type { Bandplan, Bookmark, CallInfo, ChatLine, CallModeName, Decoded, DigitalMode, ImageInfo, ModeInfo, ModeName, ProfileChange, RdsInfo, ReceiverInfo, ReceiverState, Rewind, Station } from './protocol';
+import type { Bandplan, Bookmark, CallInfo, CellInfo, ChatLine, CallModeName, Decoded, DigitalMode, ImageInfo, ModeInfo, ModeName, ProfileChange, RdsInfo, ReceiverInfo, ReceiverState, Rewind, Station } from './protocol';
 
 /** Letras que se guardan de cada modo de texto. */
 export const MAX_TEXT = 20_000;
@@ -71,7 +71,7 @@ export interface AppStore {
   /** Llamadas de radio digital, la más nueva primero. */
   calls: CallInfo[];
   /** Señal de radio digital a la vista, y su código de color si tiene. */
-  signal: { mode: CallModeName; on: boolean; color: number | null } | null;
+  signal: { mode: CallModeName; on: boolean; color: number | null; cell: CellInfo | null } | null;
   /** Imagen que está llegando, o la última que llegó (los puntos están en `liveImage`). El alto es 0
    *  si no se sabe hasta el final (fax). */
   image: { format: string; height: number; rows: number; done: boolean; saved: boolean } | null;

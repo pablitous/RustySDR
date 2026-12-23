@@ -63,6 +63,7 @@ pub mod skimmer;
 pub mod sonde;
 pub mod spots;
 pub mod sstv;
+pub mod tetra;
 pub mod text;
 pub mod tone;
 pub mod tones;
@@ -149,6 +150,8 @@ pub enum DigitalMode {
     Nxdn96,
     /// P25 fase 1: la de policías, bomberos y servicios.
     P25,
+    /// TETRA, sin la voz.
+    Tetra,
     M17,
     /// D-Star (GMSK de Icom).
     Dstar,
@@ -180,7 +183,7 @@ struct Spec {
     interval_ms: u64,
 }
 
-const SPECS: [Spec; 49] = {
+const SPECS: [Spec; 50] = {
     use DigitalMode::*;
     const fn spec(
         mode: DigitalMode,
@@ -268,6 +271,7 @@ const SPECS: [Spec; 49] = {
         spec(Nxdn, "nxdn", "NXDN", Mode::Nfm, (-3500, 3500), 0),
         spec(Nxdn96, "nxdn96", "NXDN 12.5k", Mode::Nfm, (-6000, 6000), 0),
         spec(P25, "p25", "P25", Mode::Nfm, (-6000, 6000), 0),
+        spec(Tetra, "tetra", "TETRA", Mode::Nfm, (-12_500, 12_500), 0),
         spec(Dstar, "dstar", "D-Star", Mode::Nfm, (-4000, 4000), 0),
         spec(Pocsag, "pocsag", "POCSAG", Mode::Nfm, (-7500, 7500), 0),
         spec(Flex, "flex", "FLEX", Mode::Nfm, (-7500, 7500), 0),
@@ -427,6 +431,11 @@ impl DigitalMode {
                 ctx,
                 self,
                 |rate, freq| Box::new(p25::P25::new(rate, freq)),
+            ))),
+            DigitalMode::Tetra => Some(Box::new(voice::VoiceDecoder::spawn(
+                ctx,
+                self,
+                |rate, freq| Box::new(tetra::Tetra::new(rate, freq)),
             ))),
             DigitalMode::Dstar => Some(Box::new(voice::VoiceDecoder::spawn(
                 ctx,

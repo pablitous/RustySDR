@@ -236,7 +236,7 @@ Con **Recibirlos automáticamente**, en cada pase el receptor cambia solo al per
 - Las órbitas se bajan de [Celestrak](https://celestrak.org) dos veces por día y quedan en `orbits.json`. No se manda ningún dato del
   receptor: los pases se calculan en tu equipo.
 
-## Radio digital: DMR, YSF, D-Star, NXDN, P25 y M17
+## Radio digital: DMR, YSF, D-Star, NXDN, P25, TETRA y M17
 
 En **DMR** el panel muestra quién habla en cada canal de tiempo, a qué grupo o radio, el nombre que manda la radio si lo
 manda, el código de color y si la llamada va cifrada o es de emergencia. Abajo quedan las llamadas anteriores. Anda con
@@ -256,6 +256,12 @@ En **P25** (APCO-25, la de policías, bomberos y servicios en América y Oceaní
 de la red (NAC) y si va cifrada o es de emergencia. Si se escucha el canal de control de una red, se ve además a qué
 frecuencia pasa cada llamada, con un botón para sintonizarla. Es la fase 1: las llamadas de la fase 2, que reparte el canal en dos
 tiempos, se ven en el canal de control pero no se pueden oír. En algunos países escuchar a estos servicios está prohibido.
+
+En **TETRA** (la de policías, transportes y empresas en buena parte del mundo) muestra la red, la zona y las antenas vecinas, quién
+habla y a qué grupo en cada uno de los cuatro canales de tiempo, y los mensajes cortos: textos, posiciones y estados. Conviene escuchar el
+canal de control: desde ahí se ve a qué frecuencia pasa cada llamada. Las redes que cifran la señal, que son muchas, dejan ver
+poco más que la red y que alguien habla. La voz no se puede oír, porque su códec no se puede distribuir. En algunos países escuchar a
+estos servicios está prohibido.
 
 En **M17**, la radio digital abierta de los radioaficionados, muestra los indicativos y los mensajes de texto, y la voz se
 oye sin instalar nada: su códec (Codec 2) es libre y viene incluido.

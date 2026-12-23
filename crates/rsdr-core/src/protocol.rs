@@ -231,11 +231,13 @@ pub enum ServerMessage {
     Rds {
         station: Option<RdsInfo>,
     },
-    /// Apareció o se perdió una señal de radio digital, con su código de color si tiene.
+    /// Apareció o se perdió una señal de radio digital, con su código de color si tiene y, en TETRA, lo que se sabe
+    /// de la celda.
     Signal {
         mode: String,
         on: bool,
         color: Option<u16>,
+        cell: Option<Box<CellInfo>>,
     },
     /// Empezó a llegar una imagen (SSTV); sus renglones van en frames [`FrameKind::Image`].
     ImageStart {
@@ -418,7 +420,7 @@ pub struct CallInfo {
     pub kind: String,
     /// Frecuencia absoluta en Hz.
     pub freq: u64,
-    /// Canal de tiempo (1 o 2), si se sabe.
+    /// Canal de tiempo (1 o 2; en TETRA, 1 a 4), si se sabe.
     pub slot: Option<u8>,
     /// Código de color; en NXDN es el RAN; en M17, el CAN, y en P25, el NAC.
     pub color: Option<u16>,
@@ -432,15 +434,36 @@ pub struct CallInfo {
     pub group: Option<bool>,
     /// Nombre que manda la radio de quien habla.
     pub alias: Option<String>,
-    /// Repetidor por el que pasa; en P25, la red.
+    /// Repetidor por el que pasa; en P25 y TETRA, la red.
     pub via: Option<String>,
-    /// Canal que la red le asignó (NXDN y P25, en el canal de control), y su frecuencia si se sabe.
+    /// Canal que la red le asignó (NXDN, P25 y TETRA, en el canal de control), y su frecuencia si se sabe.
     pub channel: Option<u16>,
     pub channel_freq: Option<u64>,
-    /// Mensaje corto (D-Star y M17).
+    /// Mensaje corto (D-Star, M17 y TETRA).
     pub message: Option<String>,
+    /// Aviso que se manda como un número (TETRA): cada red les da su significado.
+    pub status: Option<u16>,
     pub encrypted: bool,
     pub emergency: bool,
+}
+
+/// La celda de una red TETRA.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+pub struct CellInfo {
+    /// País y red.
+    pub mcc: u16,
+    pub mnc: u16,
+    /// Zona, y frecuencia del canal de control.
+    pub area: Option<u16>,
+    pub freq: Option<u64>,
+    /// Frecuencias de las celdas vecinas.
+    pub neighbors: Vec<u64>,
+}
+
+impl CellInfo {
+    pub fn network(&self) -> String {
+        format!("{:03}-{}", self.mcc, self.mnc)
+    }
 }
 
 /// Lo que dice de sí misma una FM comercial (RDS).

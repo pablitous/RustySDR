@@ -35,7 +35,7 @@ fn gaussian(sps: f64, bt: f64) -> Vec<f32> {
 }
 
 /// Filtro de raíz de coseno realzado, igual al del transmisor: 0,2 es lo común en `alpha`.
-fn rrc(sps: f64, alpha: f64) -> Vec<f32> {
+pub fn rrc(sps: f64, alpha: f64) -> Vec<f32> {
     use std::f64::consts::PI;
     let half = (4.0 * sps).round() as i64;
     let h: Vec<f64> = (-half..=half)

@@ -25,8 +25,9 @@ Una parte del manual se leyó resumida: conviene confirmar los detalles antes de
   y de Estados Unidos, y una llamada cifrada entera, con sus 270 tramas de voz iguales a las de referencia). La voz sale por
   codecserver: falta oírla con uno real.
 - [ ] P25 fase 2 (dos tiempos): falta. La voz usa otra modulación y otro códec (AMBE+2).
-- [ ] TETRA: falta. Es una radio entera aparte (π/4-DQPSK, cuatro tiempos), y su voz usa un códec que solo se consigue como
-  código de la norma, sin permiso claro para distribuirlo. Se puede hacer sin voz: redes, celdas y llamadas.
+- [x] TETRA, sin voz: red, zona, celdas vecinas, llamadas y mensajes cortos. Probado con grabaciones reales de dos redes;
+  los mensajes cortos y las llamadas que pasan a otra frecuencia, solo con señales generadas. La voz usa un códec que solo se consigue
+  como código de la norma, sin permiso claro para distribuirlo.
 - [ ] Transcribir voz a texto: OpenWebRX+ usa Whisper. Haría falta un servidor de Whisper aparte, configurable.
 - [x] Bajar el IQ crudo de lo que se escucha, configurable y apagado por defecto.
 - [ ] Imágenes del satélite Elektro-L (LRIT en banda L, 1691 MHz): hace falta una antena parabólica y un amplificador.

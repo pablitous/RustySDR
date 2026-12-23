@@ -33,6 +33,7 @@ pub enum DspOutput {
         mode: crate::decode::DigitalMode,
         on: bool,
         color: Option<u16>,
+        cell: Option<Box<rsdr_core::protocol::CellInfo>>,
     },
     /// Voz digital decodificada, a 12 kHz.
     Voice(Vec<i16>),

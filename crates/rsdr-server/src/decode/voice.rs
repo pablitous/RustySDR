@@ -7,7 +7,8 @@ use super::fsk::Discriminator;
 use super::{Context, DigitalMode};
 use crate::dsp::DspOutput;
 use crate::receiver::IqBlock;
-use rsdr_core::protocol::{CallInfo, Decoded};
+use rsdr_core::protocol::{CallInfo, CellInfo, Decoded};
+use rsdr_dsp::Complex32;
 use rsdr_dsp::fir::{Decimator, smooth_decimation};
 use rsdr_dsp::nco::Shifter;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -22,6 +23,8 @@ pub enum Event {
     Call(CallInfo),
     /// Apareció la señal (con su código de color, si tiene) o se perdió.
     Signal { on: bool, color: Option<u16> },
+    /// Hay señal, y se supo algo de la celda (TETRA).
+    Cell { color: u16, cell: Box<CellInfo> },
     /// Un mensaje suelto.
     Message(Box<Decoded>),
     /// Voz comprimida de la llamada `call`: varias tramas de 20 ms.
@@ -36,6 +39,8 @@ pub enum Event {
 /// Decodificador de un protocolo, a partir de la frecuencia instantánea en Hz.
 pub trait Protocol: Send {
     fn push(&mut self, hz: &[f32], now: i64, out: &mut Vec<Event>);
+    /// La señal misma, para los que necesitan la fase. Llega antes que su frecuencia.
+    fn push_iq(&mut self, _iq: &[Complex32], _now: i64, _out: &mut Vec<Event>) {}
     /// Termina lo que estaba en curso.
     fn finish(&mut self, out: &mut Vec<Event>);
 }
@@ -100,10 +105,12 @@ impl VoiceDecoder {
             DigitalMode::M17 => CODEC2_3200,
             _ => AMBE2_3600,
         };
-        let codecserver = ctx
-            .codecserver
-            .clone()
-            .filter(|_| !matches!(mode, DigitalMode::Pocsag | DigitalMode::Flex));
+        let codecserver = ctx.codecserver.clone().filter(|_| {
+            !matches!(
+                mode,
+                DigitalMode::Pocsag | DigitalMode::Flex | DigitalMode::Tetra
+            )
+        });
         let has_voice = codecserver.is_some() || mode == DigitalMode::M17;
         let voice = VoiceOut::new(codecserver, usual, ctx.tx.clone());
         let (s, out) = (shared.clone(), ctx.tx.clone());
@@ -246,6 +253,10 @@ impl Channel {
             DigitalMode::Pocsag | DigitalMode::Flex => 8_000.0,
             _ => 6_000.0,
         };
+        let protect = match mode {
+            DigitalMode::Tetra => super::tetra::CUTOFF,
+            _ => 9_000.0,
+        };
         let (center, rate, offset) = setup;
         let rate = rate as f64;
         let total = smooth_decimation((rate / 48_000.0).floor() as usize);
@@ -253,7 +264,7 @@ impl Channel {
         Self {
             setup,
             shifter: Shifter::new(rate, -offset),
-            decim: Decimator::new(rate, total, 9_000.0),
+            decim: Decimator::new(rate, total, protect),
             disc: Discriminator::new(low, width),
             protocol: make(low, (center as f64 + offset).max(0.0) as u64),
         }
@@ -298,8 +309,10 @@ fn run(
             c.shifter.process_in_place(&mut work);
             low.clear();
             c.decim.process(&work, &mut low);
+            let now = super::wsjt::now_ms();
+            c.protocol.push_iq(&low, now, &mut events);
             c.disc.process(&mut low, &mut hz);
-            c.protocol.push(&hz, super::wsjt::now_ms(), &mut events);
+            c.protocol.push(&hz, now, &mut events);
         }
         for e in events.drain(..) {
             let e = match e {
@@ -314,7 +327,18 @@ fn run(
                 }
                 Event::Call(c) => DspOutput::Call(Box::new(c)),
                 Event::Message(d) => DspOutput::Decoded(d),
-                Event::Signal { on, color } => DspOutput::Signal { mode, on, color },
+                Event::Signal { on, color } => DspOutput::Signal {
+                    mode,
+                    on,
+                    color,
+                    cell: None,
+                },
+                Event::Cell { color, cell } => DspOutput::Signal {
+                    mode,
+                    on: true,
+                    color: Some(color),
+                    cell: Some(cell),
+                },
             };
             if out.blocking_send(e).is_err() {
                 return;

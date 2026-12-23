@@ -384,7 +384,7 @@ class Connection {
         app.set({ rds: app.audioOn ? msg.station : null });
         break;
       case 'signal':
-        app.set({ signal: { mode: msg.mode, on: msg.on, color: msg.color } });
+        app.set({ signal: { mode: msg.mode, on: msg.on, color: msg.color, cell: msg.cell } });
         break;
       case 'image_start':
         liveImage.start(msg.id, msg.width, msg.height);

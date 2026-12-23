@@ -3,7 +3,7 @@ import { goTo } from '../bookmarks';
 import { connection } from '../connection';
 import { formatMHz } from '../format';
 import { type Dict, useT } from '../i18n';
-import type { CallInfo, DigitalMode } from '../protocol';
+import type { CallInfo, CellInfo, DigitalMode } from '../protocol';
 import { useApp } from '../store';
 import { MODE_LABELS } from '../tuning';
 
@@ -54,9 +54,12 @@ export function CallPanel() {
     return () => clearInterval(id);
   }, [running]);
 
-  // En DMR hay una por canal de tiempo, salvo en directo. En los demás, primero la que se oye acá, y si no, una de las
-  // que la red mandó a otro canal.
-  const single = mode === 'dmr' ? active.find((c) => c.slot === null) : (active.find((c) => c.channel === null) ?? active[0]);
+  // En DMR y TETRA hay una por canal de tiempo, salvo en directo. En los demás, primero la que se oye acá, y si no, una
+  // de las que la red mandó a otro canal.
+  const slots = mode === 'dmr' ? [1, 2] : mode === 'tetra' ? [1, 2, 3, 4] : null;
+  const here = active.filter((c) => c.channel === null);
+  const single = slots ? here.find((c) => c.slot === null) : (here[0] ?? active[0]);
+  const cell = heard ? signal.cell : null;
 
   return (
     <aside className="decoded" aria-label={t.calls.label}>
@@ -81,15 +84,16 @@ export function CallPanel() {
           {decoder.problem}
         </div>
       )}
-      <div className="call-slots" aria-live="polite">
-        {single || mode !== 'dmr' ? (
-          <Slot name={mode === 'dmr' ? t.calls.simplex : t.calls.onAir} call={single} now={now} t={t} />
+      {cell && <Cell cell={cell} dial={dial} t={t} />}
+      <div className={`call-slots ${mode === 'tetra' ? 'four' : ''}`} aria-live="polite">
+        {single || !slots ? (
+          <Slot name={slots ? t.calls.simplex : t.calls.onAir} call={single} now={now} t={t} />
         ) : (
-          [1, 2].map((n) => (
+          slots.map((n) => (
             <Slot
               key={n}
               name={t.calls.slot(n)}
-              call={active.find((c) => c.slot === n)}
+              call={here.find((c) => c.slot === n)}
               now={now}
               t={t}
               // Sin voz no hay nada que elegir.
@@ -101,7 +105,7 @@ export function CallPanel() {
       </div>
       <div className="decoded-list">
         {calls.length === 0 ? (
-          <p className="muted empty">{t.calls.listening(decoder.voice, audioOn)}</p>
+          <p className="muted empty">{mode === 'tetra' ? t.calls.tetra : t.calls.listening(decoder.voice, audioOn)}</p>
         ) : (
           <ul className="aprs-list">
             {calls.map((c) => (
@@ -117,7 +121,8 @@ export function CallPanel() {
                 <div className="aprs-detail call">
                   {[
                     c.alias && c.from,
-                    c.via && (mode === 'p25' ? t.calls.network(c.via) : t.calls.via(c.via)),
+                    c.status !== null && t.calls.status(c.status),
+                    c.via && (mode === 'p25' || mode === 'tetra' ? t.calls.network(c.via) : t.calls.via(c.via)),
                     formatMHz(c.freq),
                     c.slot && t.calls.slot(c.slot),
                     c.color !== null && color(mode, c.color, t),
@@ -137,6 +142,34 @@ export function CallPanel() {
         )}
       </div>
     </aside>
+  );
+}
+
+/** De qué red y zona es lo que se oye, y sus antenas vecinas (TETRA). */
+function Cell({ cell, dial, t }: { cell: CellInfo; dial: number; t: Dict }) {
+  const tune = (hz: number) => (
+    <button key={hz} className="chip num" title={t.calls.movedToTitle} onClick={() => goTo({ freq_hz: hz, mode: 'tetra' })}>
+      {formatMHz(hz)}
+    </button>
+  );
+  const network = `${String(cell.mcc).padStart(3, '0')}-${cell.mnc}`;
+  return (
+    <div className="call-cell small">
+      <div>
+        {t.calls.network(network)}
+        {cell.area !== null && ` · ${t.calls.area(cell.area)}`}
+      </div>
+      {cell.freq !== null && Math.abs(cell.freq - dial) >= 12_500 && (
+        <div>
+          <span className="muted">{t.calls.control}</span> {tune(cell.freq)}
+        </div>
+      )}
+      {cell.neighbors.length > 0 && (
+        <div>
+          <span className="muted">{t.calls.neighbors}</span> {cell.neighbors.map(tune)}
+        </div>
+      )}
+    </div>
   );
 }
 
