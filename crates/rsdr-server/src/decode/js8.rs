@@ -9,7 +9,7 @@
 //! (`assets/js8_words.z`) son los de JS8Call, © Jordan Sherer KN4CRD, GPL-3.0.
 
 use super::DigitalMode;
-use super::wsjt::{Chopper, Cycle, Period, RATE, now_ms};
+use super::wsjt::{Chopper, Cycle, Period, RATE};
 use crate::dsp::DspOutput;
 use num_complex::Complex32;
 use rsdr_core::protocol::Decoded;
@@ -672,6 +672,7 @@ impl Speakers {
 
 /// Un modo en marcha: graba los ciclos de cada velocidad y los decodifica al terminar.
 pub struct Js8Decoder {
+    rx: Arc<crate::ReceiverHandle>,
     choppers: Vec<Chopper>,
     speakers: Arc<Mutex<Speakers>>,
     tx: mpsc::Sender<DspOutput>,
@@ -687,6 +688,7 @@ fn choppers() -> Vec<Chopper> {
 impl Js8Decoder {
     pub fn new(ctx: &super::Context) -> Self {
         Self {
+            rx: ctx.rx.clone(),
             choppers: choppers(),
             speakers: Arc::default(),
             tx: ctx.tx.clone(),
@@ -696,7 +698,7 @@ impl Js8Decoder {
 
 impl super::Decoder for Js8Decoder {
     fn audio(&mut self, pcm: &[i16], dial: u64) {
-        let now = now_ms();
+        let now = self.rx.clock();
         for cycle in self.choppers.iter_mut().filter_map(|c| c.push(pcm, now)) {
             let (tx, speakers) = (self.tx.clone(), self.speakers.clone());
             tokio::spawn(async move {

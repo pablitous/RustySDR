@@ -111,9 +111,17 @@ export type ClientMessage =
   | { type: 'audio'; enabled: boolean }
   | { type: 'voice_slot'; slot: number | null }
   | { type: 'waterfall'; width: number | null; lo?: number; span?: number }
+  | { type: 'rewind'; seconds: number | null }
   | { type: 'active' }
   | { type: 'ping'; t: number }
   | { type: 'chat'; name: string; text: string };
+
+/** Para volver atrás en el tiempo, en segundos. */
+export interface Rewind {
+  available: number;
+  /** Cuánto hace que pasó lo que se está oyendo; `null` = en vivo. */
+  delay: number | null;
+}
 
 export interface ChatLine {
   /** ms desde 1970. */
@@ -398,6 +406,7 @@ export type ServerMessage =
   | { type: 'smeter'; db: number }
   | { type: 'idle'; seconds: number }
   | { type: 'squelch'; db: number }
+  | ({ type: 'rewind' } & Rewind)
   | { type: 'noise_reduction'; db: number }
   | { type: 'pong'; t: number }
   | { type: 'error'; message: string }

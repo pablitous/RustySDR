@@ -23,6 +23,8 @@ export interface ServerCfg {
   record_format: RecordFormat;
   audio_codec: 'adpcm' | 'opus';
   audio_quality: 'low' | 'normal' | 'high';
+  /** Memoria para volver atrás, en MB por receptor; 0 = apagado. */
+  rewind_mb: number;
 }
 
 export interface ProfileCfg {

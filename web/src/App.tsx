@@ -25,6 +25,7 @@ import { StationLabel } from './components/StationLabel';
 import { Greeting } from './components/Greeting';
 import { IdlePrompt } from './components/IdlePrompt';
 import { ListenLock, SignInLink } from './components/ListenLock';
+import { RewindBar } from './components/Rewind';
 import { LinkPrompt } from './components/LinkPrompt';
 
 export function App() {
@@ -131,6 +132,7 @@ export function App() {
         </main>
         <DecodedPanel />
       </div>
+      <RewindBar />
       <ControlPanel />
       <footer className="footer">
         <span>RustySDR {version}</span>

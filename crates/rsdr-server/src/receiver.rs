@@ -2,14 +2,16 @@
 //! reparte tanto las filas de cascada como los bloques IQ (para la demodulación de cada oyente).
 
 use crate::decode::ListenMode;
+use crate::decode::wsjt::now_ms;
 use crate::persist::{LastState, StateFile, Tuning};
+use crate::rewind::History;
 use num_complex::Complex32;
 use rsdr_core::Config;
 use rsdr_core::config::{Profile, ReceiverConfig};
 use rsdr_core::protocol::{ProfileInfo, ReceiverInfo};
 use rsdr_device::DeviceOptions;
 use rsdr_dsp::{Mode, WaterfallFft};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
@@ -27,6 +29,49 @@ const GRACE: Duration = Duration::from_secs(30);
 pub struct Row {
     pub seq: u32,
     pub db: Vec<f32>,
+}
+
+/// Arma las filas de la cascada: hasta `MAX_FFTS_PER_ROW` FFT por fila, una cada 1/fps segundos.
+pub struct Rows {
+    fft: WaterfallFft,
+    size: usize,
+    fps: u32,
+    seq: u32,
+    since: u64,
+}
+
+impl Rows {
+    pub fn new(size: usize, fps: u32) -> Self {
+        Self {
+            fft: WaterfallFft::new(size),
+            size,
+            fps,
+            seq: 0,
+            since: 0,
+        }
+    }
+
+    /// Empieza de nuevo: lo que sigue es de otra frecuencia.
+    fn restart(&mut self) {
+        self.since = 0;
+    }
+
+    pub fn push(&mut self, samples: &[Complex32], rate: u64, mut out: impl FnMut(Row)) {
+        let per_row = (rate / self.fps as u64).max(self.size as u64);
+        for chunk in samples.chunks_exact(self.size) {
+            if self.fft.pending() < MAX_FFTS_PER_ROW {
+                self.fft.push(chunk);
+            }
+            self.since += self.size as u64;
+            if self.since >= per_row {
+                self.since -= per_row;
+                if let Some(db) = self.fft.take_row() {
+                    self.seq = self.seq.wrapping_add(1);
+                    out(Row { seq: self.seq, db });
+                }
+            }
+        }
+    }
 }
 
 /// Un bloque de muestras IQ (unos 20 ms) para los demoduladores.
@@ -76,9 +121,47 @@ pub struct ReceiverHandle {
     chosen: Arc<AtomicUsize>,
     thread: Mutex<Option<JoinHandle<()>>>,
     saved: Arc<StateFile>,
+    /// Los últimos minutos, para volver atrás.
+    pub history: Arc<History>,
+    /// Cuánto hace que pasó lo que entrega (ms). En vivo, 0.
+    delay: Arc<AtomicI64>,
 }
 
 impl ReceiverHandle {
+    /// El mismo receptor, con la señal de otro momento.
+    pub fn delayed(
+        &self,
+        rows: broadcast::Sender<Arc<Row>>,
+        iq: broadcast::Sender<Arc<IqBlock>>,
+        delay: Arc<AtomicI64>,
+    ) -> Self {
+        Self {
+            id: self.id.clone(),
+            name: self.name.clone(),
+            profiles: self.profiles.clone(),
+            fft_size: self.fft_size,
+            fft_fps: self.fft_fps,
+            rows,
+            iq,
+            state: self.state.clone(),
+            ctl: self.ctl.clone(),
+            chosen: self.chosen.clone(),
+            thread: Mutex::new(None),
+            saved: self.saved.clone(),
+            history: self.history.clone(),
+            delay,
+        }
+    }
+
+    /// Cuándo se recibió lo que está entregando ahora (ms desde 1970).
+    pub fn clock(&self) -> i64 {
+        crate::decode::wsjt::now_ms() - self.delay.load(Ordering::Relaxed)
+    }
+
+    pub fn subscribe_rows(&self) -> broadcast::Receiver<Arc<Row>> {
+        self.rows.subscribe()
+    }
+
     pub fn start(
         cfg: ReceiverConfig,
         config: &Config,
@@ -87,6 +170,7 @@ impl ReceiverHandle {
         let server = &config.server;
         let (rows, _) = broadcast::channel(8);
         let (iq, _) = broadcast::channel(16);
+        let history = Arc::new(History::new(crate::rewind::limit(config)));
         // Arranca en el último perfil usado, si todavía existe con el mismo nombre.
         let start_profile = saved
             .get(&cfg.id)
@@ -127,6 +211,8 @@ impl ReceiverHandle {
             chosen: chosen.clone(),
             thread: Mutex::new(None),
             saved: saved.clone(),
+            history: history.clone(),
+            delay: Arc::default(),
         });
         let worker = Worker {
             cfg,
@@ -140,6 +226,7 @@ impl ReceiverHandle {
             reset: config.access.reset_profile,
             chosen,
             saved,
+            history,
         };
         let thread = std::thread::Builder::new()
             .name(format!("rx-{}", handle.id))
@@ -294,6 +381,7 @@ struct Worker {
     reset: bool,
     chosen: Arc<AtomicUsize>,
     saved: Arc<StateFile>,
+    history: Arc<History>,
 }
 
 fn show(s: &mut RxState, p: &Profile, profile: usize, background: bool) {
@@ -382,11 +470,11 @@ impl Worker {
         }
         self.state.send_modify(|s| s.notice = opened.notice.clone());
 
-        let mut fft = WaterfallFft::new(self.fft_size);
-        let mut seq = 0u32;
+        let mut rows = Rows::new(self.fft_size, self.fps);
         let mut active = false;
-        let mut since_row = 0u64;
         let mut profile = wanted.chosen;
+        // De qué perfil es lo guardado para volver atrás.
+        let mut stored = profile;
         // Cuándo se vio a la última persona.
         let mut last_seen: Option<Instant> = None;
         let started = Instant::now();
@@ -440,6 +528,7 @@ impl Worker {
                     device.stop();
                     active = false;
                 }
+                self.history.expire(now_ms());
                 std::thread::sleep(Duration::from_millis(100));
                 continue;
             }
@@ -481,7 +570,11 @@ impl Worker {
                     s.error = None;
                 });
                 active = true;
-                since_row = 0;
+                rows.restart();
+                if stored != profile {
+                    self.history.clear();
+                    stored = profile;
+                }
             }
 
             // Bloques de ~20 ms (y nunca menos que una FFT).
@@ -498,21 +591,11 @@ impl Worker {
                 }
             }
 
-            // Cascada: hasta MAX_FFTS_PER_ROW FFT por fila, una fila cada 1/fps segundos.
-            let per_row = (p.sample_rate.0 / self.fps as u64).max(self.fft_size as u64);
-            let rows = if people { &samples[..] } else { &[] };
-            for chunk in rows.chunks_exact(self.fft_size) {
-                if fft.pending() < MAX_FFTS_PER_ROW {
-                    fft.push(chunk);
-                }
-                since_row += self.fft_size as u64;
-                if since_row >= per_row {
-                    since_row -= per_row;
-                    if let Some(db) = fft.take_row() {
-                        seq = seq.wrapping_add(1);
-                        let _ = self.rows.send(Arc::new(Row { seq, db }));
-                    }
-                }
+            self.history.push(&samples, p.sample_rate.0, now_ms());
+            if people {
+                rows.push(&samples, p.sample_rate.0, |row| {
+                    let _ = self.rows.send(Arc::new(row));
+                });
             }
 
             if self.iq.receiver_count() > 0 {

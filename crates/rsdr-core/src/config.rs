@@ -556,6 +556,8 @@ pub struct ServerConfig {
     pub audio_codec: AudioCodec,
     /// Calidad de Opus.
     pub audio_quality: AudioQuality,
+    /// Memoria para volver atrás en el tiempo, en megabytes por receptor. 0 = apagado.
+    pub rewind_mb: u32,
 }
 
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -855,6 +857,7 @@ impl Default for ServerConfig {
             record_format: RecordFormat::default(),
             audio_codec: AudioCodec::default(),
             audio_quality: AudioQuality::default(),
+            rewind_mb: 0,
         }
     }
 }
@@ -1440,6 +1443,12 @@ impl Config {
             return bad(text!(
                 "server.fft_fps debe estar entre 1 y 60",
                 "server.fft_fps must be between 1 and 60"
+            ));
+        }
+        if self.server.rewind_mb > 65_536 {
+            return bad(text!(
+                "server.rewind_mb no puede pasar de 65536",
+                "server.rewind_mb cannot be more than 65536"
             ));
         }
         for s in &self.satellites.list {

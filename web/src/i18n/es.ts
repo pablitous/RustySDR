@@ -103,6 +103,15 @@ export const es = {
   smeter: {
     title: 'Nivel de la señal sintonizada',
   },
+  rewind: {
+    title: 'Volver atrás en el tiempo',
+    back: 'Volver atrás 15 segundos',
+    behind: 'En diferido',
+    ago: (time: string) => `hace ${time}`,
+    live: 'Volver al vivo',
+    position: 'Momento que se está oyendo',
+    empty: 'Todavía no hay nada guardado: se junta mientras el receptor está encendido.',
+  },
   controls: {
     label: 'Controles de recepción',
     stop: 'Detener',
@@ -405,6 +414,11 @@ export const es = {
     },
     recording: 'Grabaciones (REC)',
     recordFormat: 'Formato del archivo',
+    rewind: 'Volver atrás en el tiempo',
+    rewindEnable: 'Guardar los últimos minutos de la banda',
+    rewindHint: 'Cada persona puede volver atrás y oír de nuevo lo que pasó, aunque sea en otra frecuencia de la banda. Usa memoria RAM, y se vacía al cambiar de perfil.',
+    rewindMb: 'Memoria por receptor (MB)',
+    rewindTime: (time: string, rate: string) => `${time} a ${rate}`,
     recordFormats: { wav: 'WAV', mp3: 'MP3', flac: 'FLAC', opus: 'Opus (OGG)' },
     recordHints: {
       wav: 'Sin comprimir: lo abre cualquier programa. Unos 86 MB por hora (346 en FM comercial).',

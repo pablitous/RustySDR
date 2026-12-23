@@ -76,6 +76,10 @@ pub enum ClientMessage {
         #[serde(default = "whole")]
         span: f32,
     },
+    /// Volver atrás esa cantidad de segundos; `null` = en vivo.
+    Rewind {
+        seconds: Option<f64>,
+    },
     /// Hay alguien usando la página: la visita no está inactiva.
     Active,
     Ping {
@@ -166,6 +170,12 @@ pub enum ServerMessage {
         high_cut: i32,
         squelch_db: Option<f32>,
         squelch_auto: bool,
+    },
+    /// Cuántos segundos se puede volver atrás, y cuántos se volvió (`None` = en vivo). Llega cada
+    /// dos segundos, solo si está prendido en la configuración.
+    Rewind {
+        available: u32,
+        delay: Option<f64>,
     },
     /// El squelch automático cambió de nivel.
     Squelch {

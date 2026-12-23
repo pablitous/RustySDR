@@ -6,6 +6,7 @@ use crate::clients::{Bye, Notice, Visitor};
 use crate::decode::ListenMode;
 use crate::dsp::DspOutput;
 use crate::listener::Listener;
+use crate::rewind::Replay;
 use axum::extract::ws::{Message, Utf8Bytes, WebSocket, WebSocketUpgrade};
 use axum::extract::{ConnectInfo, State};
 use axum::http::HeaderMap;
@@ -111,6 +112,17 @@ fn demod_state(l: &Listener) -> ServerMessage {
     }
 }
 
+/// Menos que esto es lo mismo que en vivo (ms).
+const LIVE: i64 = 2_000;
+
+fn rewind_state(live: &crate::ReceiverHandle, replay: Option<&Replay>) -> Message {
+    let now = crate::decode::wsjt::now_ms();
+    text(&ServerMessage::Rewind {
+        available: (live.history.available(now) / 1000) as u32,
+        delay: replay.map(|r| r.delay() as f64 / 1000.0),
+    })
+}
+
 async fn session(mut socket: WebSocket, app: Arc<AppState>, who: Visitor) -> anyhow::Result<()> {
     let clients = app.clients.clone();
     // Configuración vigente al conectar; si se cambia desde la web, la sesión se cierra y el cliente se reconecta.
@@ -188,6 +200,10 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>, who: Visitor) -> any
     let mut rows = l.rx.attend().await;
     let mut state = l.rx.state();
     state.mark_changed();
+    // El receptor en vivo, aunque se esté oyendo otro momento.
+    let mut live = l.rx.clone();
+    let mut replay: Option<Replay> = None;
+    let mut rewind_tick = tokio::time::interval(Duration::from_secs(2));
     let started = Instant::now();
     // Ahorro de datos: ancho de la pantalla y parte de la banda que muestra.
     let mut screen: Option<(u32, f32, f32)> = None;
@@ -225,6 +241,13 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>, who: Visitor) -> any
             changed = state.changed() => {
                 changed?;
                 let s = state.borrow_and_update().clone();
+                // Lo guardado era del perfil anterior.
+                if replay.is_some() && l.profile() != Some(s.profile) {
+                    rows = live.subscribe_rows();
+                    l.switch_moment(live.clone());
+                    replay = None;
+                    socket.send(rewind_state(&live, None)).await?;
+                }
                 if let Some(e) = &s.error {
                     socket.send(error(e, lang)).await?;
                 }
@@ -246,6 +269,14 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>, who: Visitor) -> any
                     socket.send(text(&l.decoder_status(lang))).await?;
                 }
                 l.report(&seat);
+            }
+            _ = rewind_tick.tick(), if live.history.enabled() => {
+                if replay.as_ref().is_some_and(Replay::ended) {
+                    rows = live.subscribe_rows();
+                    l.switch_moment(live.clone());
+                    replay = None;
+                }
+                socket.send(rewind_state(&live, replay.as_ref())).await?;
             }
             row = rows.recv() => {
                 let row = match row {
@@ -327,8 +358,18 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>, who: Visitor) -> any
                     Some(DspOutput::Rds(station)) => {
                         socket.send(text(&ServerMessage::Rds { station })).await?;
                     }
-                    Some(DspOutput::Decoded(d)) => {
-                        app.spots.add(&d, &l.rx.id);
+                    Some(DspOutput::Decoded(mut d)) => {
+                        match &replay {
+                            // Lo de antes ya se contó, o llega tarde para el mapa y los reportes.
+                            Some(r) => {
+                                if d.time > l.rx.clock() + 1_000 {
+                                    d.time -= r.delay();
+                                }
+                            }
+                            None => {
+                                app.spots.add(&d, &l.rx.id);
+                            }
+                        }
                         socket.send(text(&ServerMessage::Decoded(d))).await?;
                     }
                     Some(DspOutput::Text { mode, text: t }) => {
@@ -388,7 +429,9 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>, who: Visitor) -> any
                         match r {
                             Some(r) if r.select_profile(profile) => {
                                 if r.id != l.rx.id {
+                                    replay = None;
                                     l.switch_receiver(r.clone());
+                                    live = r.clone();
                                     rows = l.rx.attend().await;
                                     state = l.rx.state();
                                 }
@@ -436,6 +479,20 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>, who: Visitor) -> any
                         screen = width.map(|w| (w, lo, span));
                     }
                     Ok(ClientMessage::VoiceSlot { slot }) => l.set_voice_slot(slot),
+                    Ok(ClientMessage::Rewind { seconds }) => {
+                        let ago = seconds.filter(|s| s.is_finite()).map_or(0, |s| (s * 1000.0) as i64);
+                        // Se suelta al final: es lo que mantiene encendido el receptor.
+                        let before = replay.take();
+                        if ago >= LIVE && live.history.enabled() {
+                            replay = Replay::start(&live, ago);
+                        }
+                        if before.is_some() || replay.is_some() {
+                            let rx = replay.as_ref().map_or(&live, |r| &r.rx).clone();
+                            rows = rx.subscribe_rows();
+                            l.switch_moment(rx);
+                            socket.send(rewind_state(&live, replay.as_ref())).await?;
+                        }
+                    }
                     Ok(ClientMessage::Active) => seat.active(),
                     Ok(ClientMessage::Ping { t }) => socket.send(text(&ServerMessage::Pong { t })).await?,
                     Ok(ClientMessage::SetLang { lang: new }) => {

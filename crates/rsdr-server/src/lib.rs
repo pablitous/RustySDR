@@ -19,6 +19,7 @@ mod plugins;
 mod receiver;
 mod recordings;
 mod reports;
+mod rewind;
 mod rig;
 mod satellites;
 mod statistics;

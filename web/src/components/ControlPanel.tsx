@@ -3,6 +3,7 @@ import { connection } from '../connection';
 import { audioPlayer } from '../audio';
 import { autoStep, useApp, type Level } from '../store';
 import { RigButton } from './RigButton';
+import { RewindButton } from './Rewind';
 import { ScanRecord } from './ScanRecord';
 import { TuneButtons } from './TuneButtons';
 import { MODE_LABELS, STEPS, isDigital, scaleFilter } from '../tuning';
@@ -103,6 +104,7 @@ export function ControlPanel() {
       </div>
 
       <TuneButtons />
+      <RewindButton />
 
       <button
         className={`chip more-button ${more ? 'active' : ''}`}

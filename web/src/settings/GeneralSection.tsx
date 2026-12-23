@@ -1,6 +1,6 @@
 import { StatisticsCard } from './StatisticsCard';
 import { Suspense, lazy, useState } from 'react';
-import type { Config, ConfigResponse } from './api';
+import { formatHz, parseHz, type Config, type ConfigResponse } from './api';
 import { Field, NumberInput, RestartBadge, Toggle } from './fields';
 import { RECORD_FORMATS, type RecordFormat } from '../encoders';
 import { LANGS, type Lang, locale, useT } from '../i18n';
@@ -9,6 +9,20 @@ import { LANGS, type Lang, locale, useT } from '../i18n';
 const LocationPicker = lazy(() => import('./LocationPicker'));
 
 const FFT_SIZES = [1024, 2048, 4096, 8192, 16384, 32768];
+
+/** Lo que se reserva al prenderlo: unos dos minutos con un RTL-SDR a 2 MHz. */
+const REWIND_MB = 512;
+
+/** Cuánto tiempo entra en esa memoria, con el perfil más angosto y el más ancho. */
+function rewindTimes(config: Config, text: (time: string, rate: string) => string) {
+  const rates = config.receiver.flatMap((r) => r.profile.map((p) => parseHz(p.sample_rate) ?? 0)).filter(Boolean);
+  const seconds = (rate: number) => (config.server.rewind_mb * 1e6) / (2 * rate);
+  const show = (rate: number) => {
+    const s = Math.round(seconds(rate));
+    return text(s < 120 ? `${s} s` : `${Math.round(s / 60)} min`, formatHz(rate));
+  };
+  return [...new Set([Math.max(...rates), Math.min(...rates)])].filter(Number.isFinite).map(show).join(' · ');
+}
 
 export function GeneralSection({
   config,
@@ -134,6 +148,26 @@ export function GeneralSection({
             </Field>
           )}
         </div>
+      </section>
+
+      <section className="card">
+        <h2>{g.rewind}</h2>
+        <Toggle
+          label={g.rewindEnable}
+          checked={s.rewind_mb > 0}
+          onChange={(v) => update((c) => void (c.server.rewind_mb = v ? REWIND_MB : 0))}
+          hint={g.rewindHint}
+        />
+        {s.rewind_mb > 0 && (
+          <Field label={g.rewindMb} hint={rewindTimes(config, g.rewindTime)}>
+            <NumberInput
+              value={s.rewind_mb}
+              min={1}
+              max={65536}
+              onChange={(v) => update((c) => void (c.server.rewind_mb = Number.isNaN(v) ? REWIND_MB : Math.max(1, Math.round(v))))}
+            />
+          </Field>
+        )}
       </section>
 
       <section className="card">

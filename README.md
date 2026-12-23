@@ -331,6 +331,18 @@ persona y 192 en FM comercial) u **Opus**, que suena mejor con menos de la mitad
 comprime [ropus](https://crates.io/crates/ropus) y usa entre un 2 y un 5 % de un núcleo por persona. Las aplicaciones de
 OpenWebRX siguen recibiendo ADPCM.
 
+## Volver atrás en el tiempo
+
+En **Configuración → General** se puede reservar memoria para guardar los últimos minutos de toda la banda (viene apagado). Con eso,
+el botón de la flecha circular, al lado de los modos, vuelve 15 segundos cada vez que se toca, y la barra que aparece permite ir a
+cualquier momento guardado. Como se guarda la banda entera, se puede oír lo que pasó **en otra frecuencia o en otro modo**, también en
+los digitales. **Volver al vivo** termina.
+
+- Cada persona lo usa por separado: los demás siguen en vivo.
+- A 2 MHz de ancho se usan unos 250 MB por minuto. Nunca se ocupa más de la mitad de la memoria del equipo.
+- Se guarda mientras el receptor está encendido, y se vacía al cambiar de perfil o al minuto de que se fue la última persona.
+- Lo que se decodifica volviendo atrás se ve en la lista, pero no va al mapa ni a los reportes.
+
 ## Grabar y escanear
 
 **REC** graba lo que estás escuchando y, al parar, descarga un archivo con la hora UTC, la frecuencia y el modo en el nombre.

@@ -498,6 +498,7 @@ fn parse_wspr(d: &mut Decoded) {
 pub struct WsjtDecoder {
     mode: DigitalMode,
     choppers: Vec<Chopper>,
+    rx: Arc<crate::ReceiverHandle>,
     tools: Arc<Tools>,
     tx: tokio::sync::mpsc::Sender<crate::dsp::DspOutput>,
 }
@@ -514,6 +515,7 @@ impl WsjtDecoder {
         Self {
             mode,
             choppers: choppers(mode),
+            rx: ctx.rx.clone(),
             tools: ctx.tools.clone(),
             tx: ctx.tx.clone(),
         }
@@ -522,7 +524,7 @@ impl WsjtDecoder {
 
 impl super::Decoder for WsjtDecoder {
     fn audio(&mut self, pcm: &[i16], dial: u64) {
-        let now = now_ms();
+        let now = self.rx.clock();
         for cycle in self.choppers.iter_mut().filter_map(|c| c.push(pcm, now)) {
             spawn_decode(self.tools.clone(), cycle, dial, self.tx.clone());
         }

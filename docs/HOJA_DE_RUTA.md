@@ -53,7 +53,7 @@ Una parte del manual se leyó resumida: conviene confirmar los detalles antes de
 - [x] Pases de satélites, con recepción automática. Los horarios coinciden con los de Skyfield; falta probar la recepción
   automática con un pase real.
 - [x] Estadísticas de recepción y de visitas
-- [ ] Volver atrás en el tiempo
+- [x] Volver atrás en el tiempo, en cualquier frecuencia de la banda
 
 ## Otros SDR
 

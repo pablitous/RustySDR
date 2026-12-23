@@ -119,6 +119,11 @@ impl Listener {
         self.decoder.as_ref().is_some_and(|d| d.needs_audio())
     }
 
+    /// El perfil en el que está sintonizado.
+    pub fn profile(&self) -> Option<usize> {
+        self.profile
+    }
+
     pub fn digital(&self) -> Option<DigitalMode> {
         self.mode.digital
     }
@@ -171,6 +176,15 @@ impl Listener {
         self.rx = rx;
         self.profile = None;
         self.update_dsp();
+    }
+
+    /// Pasa a oír el mismo receptor en otro momento, o en vivo: no cambia la sintonía.
+    pub fn switch_moment(&mut self, rx: Arc<ReceiverHandle>) {
+        self.dsp = None;
+        self.decoder = None;
+        self.decoder_mode = None;
+        self.rx = rx;
+        self.push();
     }
 
     /// Llamar cuando cambia el estado del receptor. Devuelve `true` si cambió de perfil

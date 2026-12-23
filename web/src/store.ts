@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type { RecordFormat } from './encoders';
 import { tuningStep } from './tuning';
-import type { Bandplan, Bookmark, CallInfo, ChatLine, CallModeName, Decoded, DigitalMode, ImageInfo, ModeInfo, ModeName, ProfileChange, RdsInfo, ReceiverInfo, ReceiverState, Station } from './protocol';
+import type { Bandplan, Bookmark, CallInfo, ChatLine, CallModeName, Decoded, DigitalMode, ImageInfo, ModeInfo, ModeName, ProfileChange, RdsInfo, ReceiverInfo, ReceiverState, Rewind, Station } from './protocol';
 
 /** Letras que se guardan de cada modo de texto. */
 export const MAX_TEXT = 20_000;
@@ -84,6 +84,8 @@ export interface AppStore {
   panelOpen: boolean;
   /** Paso de sintonía elegido a mano (Hz); `null` = el del perfil o del modo. */
   stepOverride: number | null;
+  /** `null` si está apagado en la configuración. */
+  rewind: Rewind | null;
   error: string | null;
   /** Mensajes del chat; `null` si está apagado. */
   chat: ChatLine[] | null;
@@ -156,6 +158,7 @@ export const useApp = create<AppStore>((set) => ({
   voiceSlot: null,
   panelOpen: localStorage.getItem('rustysdr.panel') !== 'closed',
   stepOverride: Number(localStorage.getItem('rustysdr.step')) || null,
+  rewind: null,
   error: null,
   chat: null,
   recordFormat: 'wav',

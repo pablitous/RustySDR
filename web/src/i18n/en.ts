@@ -105,6 +105,15 @@ export const en: Dict = {
   smeter: {
     title: 'Level of the tuned signal',
   },
+  rewind: {
+    title: 'Going back in time',
+    back: 'Go back 15 seconds',
+    behind: 'Not live',
+    ago: (time: string) => `${time} ago`,
+    live: 'Back to live',
+    position: 'Moment being played',
+    empty: 'Nothing stored yet: it fills up while the receiver is on.',
+  },
   controls: {
     label: 'Receiver controls',
     stop: 'Stop',
@@ -407,6 +416,11 @@ export const en: Dict = {
     },
     recording: 'Recordings (REC)',
     recordFormat: 'File format',
+    rewind: 'Going back in time',
+    rewindEnable: 'Keep the last minutes of the band',
+    rewindHint: 'Each person can go back and listen again to what happened, even on another frequency of the band. It uses RAM, and is emptied when the profile changes.',
+    rewindMb: 'Memory per receiver (MB)',
+    rewindTime: (time: string, rate: string) => `${time} at ${rate}`,
     recordFormats: { wav: 'WAV', mp3: 'MP3', flac: 'FLAC', opus: 'Opus (OGG)' },
     recordHints: {
       wav: 'Uncompressed: any program opens it. About 86 MB per hour (346 in broadcast FM).',

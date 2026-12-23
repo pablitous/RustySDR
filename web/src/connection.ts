@@ -87,6 +87,7 @@ class Connection {
         rds: null,
         image: image?.done ? image : null,
         signal: null,
+        rewind: null,
         voiceSlot: null,
         calls: calls.map((c) => (c.end === null ? { ...c, end: Date.now() } : c)),
       });
@@ -219,6 +220,21 @@ class Connection {
     this.send({ type: 'set_noise_reduction', db: nr === 'off' ? null : db, auto: nr === 'auto' });
   }
 
+  /** Vuelve atrás esos segundos; `null` = en vivo. */
+  rewind(seconds: number | null) {
+    const { rewind, image, calls, set } = useApp.getState();
+    if (!rewind) return;
+    const delay = seconds !== null && seconds >= 2 ? Math.min(seconds, rewind.available) : null;
+    // Lo que estaba llegando se corta: viene otra parte de la señal.
+    set({
+      rewind: { ...rewind, delay },
+      image: image?.done ? image : null,
+      signal: null,
+      calls: calls.map((c) => (c.end === null ? { ...c, end: Date.now() } : c)),
+    });
+    this.send({ type: 'rewind', seconds: delay });
+  }
+
   setVoiceSlot(slot: number | null) {
     useApp.getState().set({ voiceSlot: slot });
     this.send({ type: 'voice_slot', slot });
@@ -301,6 +317,9 @@ class Connection {
       case 'squelch':
         if (this.measuring) this.setSquelch(msg.db);
         else if (app.squelchAuto) app.set({ squelchDb: msg.db });
+        break;
+      case 'rewind':
+        app.set({ rewind: { available: msg.available, delay: msg.delay } });
         break;
       case 'noise_reduction':
         app.set({ nrAutoDb: msg.db });
