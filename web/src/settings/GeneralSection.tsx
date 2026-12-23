@@ -3,6 +3,8 @@ import { Suspense, lazy, useState } from 'react';
 import { formatHz, parseHz, type Config, type ConfigResponse } from './api';
 import { Field, NumberInput, RestartBadge, Toggle } from './fields';
 import { RECORD_FORMATS, type RecordFormat } from '../encoders';
+import { MAP_STYLES, MAP_STYLE_NAMES } from '../map/styles';
+import type { MapStyle } from '../protocol';
 import { LANGS, type Lang, locale, useT } from '../i18n';
 
 // Con el mapa (Leaflet), que se carga solo si hace falta.
@@ -279,7 +281,36 @@ export function GeneralSection({
               onChange={(v) => update((c) => void (c.decoders.map_hours = v))}
             />
           </Field>
+          <Field label={g.mapStyle} hint={g.mapStyleHint}>
+            <select
+              value={d.map_style}
+              onChange={(e) => update((c) => void (c.decoders.map_style = e.target.value as MapStyle))}
+            >
+              {MAP_STYLE_NAMES.map((s) => (
+                <option key={s} value={s}>
+                  {MAP_STYLES[s].label}
+                </option>
+              ))}
+            </select>
+          </Field>
         </div>
+        <Field
+          label={g.stadiaKey}
+          hint={
+            <>
+              {g.stadiaKeyHint}{' '}
+              <a href="https://client.stadiamaps.com/" target="_blank" rel="noreferrer">
+                stadiamaps.com
+              </a>
+            </>
+          }
+        >
+          <input
+            value={d.stadia_key ?? ''}
+            placeholder={t.reports.optional}
+            onChange={(e) => update((c) => void (c.decoders.stadia_key = e.target.value.trim()))}
+          />
+        </Field>
       </section>
 
       <StatisticsCard config={config} update={update} />

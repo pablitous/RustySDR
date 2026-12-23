@@ -2,7 +2,7 @@
 // La sesión va en una cookie HttpOnly que pone el servidor.
 
 import type { RecordFormat } from '../encoders';
-import type { Location, ModeName, ProfileChange } from '../protocol';
+import type { Location, MapStyle, ModeName, ProfileChange } from '../protocol';
 import { currentLang, type Lang } from '../i18n';
 
 export interface ServerCfg {
@@ -142,6 +142,9 @@ export interface DecodersCfg {
   codecserver: string | null;
   decoding_depth: number;
   map_hours: number;
+  map_style: MapStyle;
+  /** Falta si está vacía. */
+  stadia_key?: string;
 }
 
 /** Límites para los visitantes; en los números, 0 = sin límite. */

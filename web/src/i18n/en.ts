@@ -455,6 +455,11 @@ export const en: Dict = {
     depthFast: 'fast',
     depthNormal: 'normal',
     depthDeep: 'deep',
+    mapStyle: 'Background map',
+    mapStyleHint: 'What people see on the map until they choose another one.',
+    stadiaKey: 'Stadia Maps key',
+    stadiaKeyHint:
+      'Only for the Stadia maps, and only when the receiver is opened through a public name; on your home network they work without a key. Anyone who opens the map can see it: on their site you can restrict it to your address. It is free at',
     mapHours: 'Hours on the map',
     mapHoursHint: 'How long each station stays on the map (saved in spots.jsonl).',
     network: 'Network',
@@ -1200,6 +1205,10 @@ export const en: Dict = {
     } as Record<number, string>,
   },
   map: {
+    style: 'Background map',
+    grid: 'QTH squares (Maidenhead)',
+    noTiles: 'This map is not answering. Try another one.',
+    noStadia: 'This map is not answering. To use it from a public name you need a Stadia Maps key (Settings → General).',
     icons: 'Icons',
     background: 'In the background',
     iconKinds: {

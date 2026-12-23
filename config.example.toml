@@ -28,6 +28,10 @@ rewind_mb = 0             # memoria para volver atrás en el tiempo (MB por rece
 # codecserver = "localhost:1073"  # voz de DMR, YSF y D-Star: programa aparte, https://github.com/jketterl/codecserver
 decoding_depth = 3              # 1 rápida, 3 encuentra más señales débiles
 map_hours = 24                  # horas que queda cada estación en el mapa (spots.jsonl)
+# Mapa de fondo de quien no eligió otro: osm, opentopo, esri-topo, esri-street, esri-imagery, esri-natgeo, esri-gray,
+# carto-positron, carto-dark, carto-voyager, stadia-alidade o stadia-dark.
+map_style = "osm"
+# stadia_key = ""               # los de Stadia la piden si se entra por un nombre público (gratis en stadiamaps.com)
 
 # Visitantes. En los números, 0 = sin límite; no alcanzan a quien inició sesión.
 [access]

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import './map.css';
-import type { SpotMode, Spot, Station } from '../protocol';
+import type { MapStyle, SpotMode, Spot, Station } from '../protocol';
 import { bandLabel } from '../format';
 import { MODE_LABELS } from '../tuning';
 import { aprsSymbol } from '../aprsSymbols';
@@ -16,7 +16,9 @@ import { ICON_KINDS, iconKind, kindIcon, spotIcon } from './icons';
 import { useBroadcasts, useStations, useStationText } from '../broadcasts';
 import { tuneElsewhere } from '../tuneLink';
 import { stationText } from '../components/StationLabel';
+import { MAP_STYLE_NAMES, MAP_STYLES, isStadia } from './styles';
 import { tiles } from './tiles';
+import { GridLayer } from './gridLayer';
 import { drawStations } from './stationsLayer';
 import { drawSatellites } from './satellitesLayer';
 import { useSky } from '../satellites';
@@ -28,6 +30,8 @@ interface Init {
   name: string;
   station: Station;
   hours: number;
+  map_style: MapStyle;
+  stadia_key: string;
   spots: Spot[];
 }
 
@@ -185,6 +189,12 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 /** Un dibujo de `icons.ts` (son textos propios, sin nada de lo recibido). */
 const Icon = ({ html }: { html: string }) => <span className="map-icon" dangerouslySetInnerHTML={{ __html: html }} />;
 
+/** El mapa de fondo que eligió esta persona, si eligió. */
+function savedStyle(): MapStyle | null {
+  const s = localStorage.getItem('rustysdr.map.style') as MapStyle | null;
+  return s && s in MAP_STYLES ? s : null;
+}
+
 export function MapPage() {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
@@ -212,6 +222,10 @@ export function MapPage() {
   const [showSky, setShowSky] = useState(() => localStorage.getItem('rustysdr.map.satellites') !== 'off');
   const { sky } = useSky(hasSky && showSky && !locked);
   const skyLayer = useRef<L.LayerGroup | null>(null);
+  const [chosenStyle, setChosenStyle] = useState(savedStyle);
+  const style = chosenStyle ?? info?.map_style;
+  const [noTiles, setNoTiles] = useState(false);
+  const [showGrid, setShowGrid] = useState(() => localStorage.getItem('rustysdr.map.grid') === 'on');
   const problem = useBroadcasts((s) => s.error);
   const text = useStationText();
   const t = useT();
@@ -292,7 +306,6 @@ export function MapPage() {
   useEffect(() => {
     if (!el.current || map.current) return;
     const m = L.map(el.current, { worldCopyJump: true, zoomControl: true }).setView([-20, -60], 3);
-    tiles().addTo(m);
     towers.current = L.layerGroup().addTo(m);
     layer.current = L.layerGroup().addTo(m);
     skyLayer.current = L.layerGroup().addTo(m);
@@ -302,6 +315,21 @@ export function MapPage() {
       map.current = null;
     };
   }, []);
+
+  // El fondo. Hasta saber cuál es el de este receptor no se pide ninguno.
+  const stadiaKey = info?.stadia_key ?? '';
+  useEffect(() => {
+    if (!map.current || !style) return;
+    setNoTiles(false);
+    const layer = tiles(style, stadiaKey, setNoTiles).addTo(map.current);
+    return () => void layer.remove();
+  }, [style, stadiaKey]);
+  const dark = !!style && !!MAP_STYLES[style].dark;
+  useEffect(() => {
+    if (!map.current || !showGrid) return;
+    const layer = new GridLayer(dark).addTo(map.current);
+    return () => void layer.remove();
+  }, [showGrid, dark]);
 
   useEffect(() => {
     if (skyLayer.current) drawSatellites(skyLayer.current, (hasSky && showSky && sky?.satellites) || [], t);
@@ -566,6 +594,41 @@ export function MapPage() {
               ))}
             </section>
           )}
+          <section>
+            <h3>{t.common.map}</h3>
+            <select
+              value={style ?? ''}
+              aria-label={t.map.style}
+              onChange={(e) => {
+                const s = e.target.value as MapStyle;
+                setChosenStyle(s);
+                localStorage.setItem('rustysdr.map.style', s);
+              }}
+            >
+              {!style && <option value="">…</option>}
+              {MAP_STYLE_NAMES.map((s) => (
+                <option key={s} value={s}>
+                  {MAP_STYLES[s].label}
+                </option>
+              ))}
+            </select>
+            {noTiles && style && (
+              <p className="map-note bad" role="status">
+                {isStadia(style) ? t.map.noStadia : t.map.noTiles}
+              </p>
+            )}
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={showGrid}
+                onChange={(e) => {
+                  setShowGrid(e.target.checked);
+                  localStorage.setItem('rustysdr.map.grid', e.target.checked ? 'on' : 'off');
+                }}
+              />
+              {t.map.grid}
+            </label>
+          </section>
           <section>
             <h3>{t.map.modes}</h3>
             {MODES.filter((m) => m === 'ft8' || modesSeen.has(m)).map((m) => (

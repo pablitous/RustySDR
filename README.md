@@ -509,6 +509,10 @@ con locator se ubican en el **Mapa** (`/map`), con filtros por modo, banda y per
 - **Windows, macOS, Linux:** instalá WSJT-X; RustySDR lo busca en el PATH y en las carpetas habituales
   (`C:\WSJT\wsjtx\bin`, `/Applications/wsjtx.app`, `/usr/bin`). Si está en otro lado, indicá la carpeta en
   Configuración → General. Ahí también se ve si los encontró.
+- El mapa de fondo se elige en una lista: OpenStreetMap, OpenTopoMap, los de Esri (con el satelital), los de CARTO y los de
+  Stadia. Cada uno ve el que eligió; el que se ve de entrada se pone en **Configuración → General**. Los de Stadia piden
+  una clave, gratuita, si se entra al receptor por un nombre público.
+- **Cuadros QTH (Maidenhead)** dibuja la grilla de locators, más fina a medida que se acerca el mapa: `GF`, `GF05`, `GF05te`.
 - Las estaciones del mapa se guardan 24 h (configurable) en `spots.jsonl`, junto a `config.toml`.
 - Se decodifica mientras haya alguien en ese modo, aunque no tenga el audio prendido.
 

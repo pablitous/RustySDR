@@ -508,6 +508,30 @@ pub struct DecodersConfig {
     pub codecserver: Option<String>,
     /// Horas que el mapa recuerda las estaciones.
     pub map_hours: u32,
+    /// El mapa de fondo de quien no eligió otro.
+    pub map_style: MapStyle,
+    /// Clave de Stadia Maps. Va en la dirección de cada imagen: la ve cualquiera que abra el mapa.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub stadia_key: String,
+}
+
+/// Mapas de fondo. Las direcciones están en `web/src/map/tiles.ts`.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum MapStyle {
+    #[default]
+    Osm,
+    Opentopo,
+    EsriTopo,
+    EsriStreet,
+    EsriImagery,
+    EsriNatgeo,
+    EsriGray,
+    CartoPositron,
+    CartoDark,
+    CartoVoyager,
+    StadiaAlidade,
+    StadiaDark,
 }
 
 impl Default for DecodersConfig {
@@ -518,6 +542,8 @@ impl Default for DecodersConfig {
             codecserver: None,
             decoding_depth: 3,
             map_hours: 24,
+            map_style: MapStyle::Osm,
+            stadia_key: String::new(),
         }
     }
 }

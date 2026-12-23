@@ -5,6 +5,21 @@ export const PROTOCOL_VERSION = 2;
 
 export type AnalogMode = 'am' | 'sam' | 'nfm' | 'wfm' | 'usb' | 'lsb' | 'cw';
 /** Modos que dan mensajes con estación: van a la lista y al mapa. */
+/** Mapas de fondo: están en `map/styles.ts`. */
+export type MapStyle =
+  | 'osm'
+  | 'opentopo'
+  | 'esri-topo'
+  | 'esri-street'
+  | 'esri-imagery'
+  | 'esri-natgeo'
+  | 'esri-gray'
+  | 'carto-positron'
+  | 'carto-dark'
+  | 'carto-voyager'
+  | 'stadia-alidade'
+  | 'stadia-dark';
+
 export type SpotMode =
   | 'ft8'
   | 'ft4'

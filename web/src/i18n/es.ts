@@ -453,6 +453,11 @@ export const es = {
     depthFast: 'rápida',
     depthNormal: 'normal',
     depthDeep: 'profunda',
+    mapStyle: 'Mapa de fondo',
+    mapStyleHint: 'El que ve quien no eligió otro en el mapa.',
+    stadiaKey: 'Clave de Stadia Maps',
+    stadiaKeyHint:
+      'Solo para los mapas Stadia y si se entra por un nombre público; en la red de tu casa andan sin clave. La ve cualquiera que abra el mapa: en su sitio podés limitarla a tu dirección. Es gratis en',
     mapHours: 'Horas en el mapa',
     mapHoursHint: 'Cuánto tiempo queda cada estación en el mapa (se guarda en spots.jsonl).',
     network: 'Red',
@@ -1212,6 +1217,10 @@ export const es = {
     } as Record<number, string>,
   },
   map: {
+    style: 'Mapa de fondo',
+    grid: 'Cuadros QTH (Maidenhead)',
+    noTiles: 'Este mapa no responde. Probá con otro.',
+    noStadia: 'Este mapa no responde. Para usarlo desde un nombre público hace falta una clave de Stadia Maps (Configuración → General).',
     icons: 'Íconos',
     background: 'En segundo plano',
     iconKinds: {
