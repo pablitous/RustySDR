@@ -3,8 +3,6 @@
 web/node_modules
 web/dist
 apps/desktop/src-tauri/gen
-apps/desktop/src-tauri/icons/*.ico
-apps/desktop/src-tauri/icons/*.icns
 
 # Datos locales de RustySDR (configuración, usuarios, estado y copias)
 config.toml
