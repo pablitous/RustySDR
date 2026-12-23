@@ -1108,6 +1108,16 @@ export const es = {
     up: 'De tierra al avión',
     more: 'sigue en otro mensaje',
   },
+  sondes: {
+    label: 'Radiosondas',
+    count: (count: number) => n(count, 'globo', 'globos'),
+    mapTitle: 'Mapa con los globos, en otra pestaña',
+    listening:
+      'Esperando un globo meteorológico. Sintonizá la señal en la cascada, entre 400 y 406 MHz: el modelo se reconoce solo. La mayoría se larga a las 0 y a las 12 UTC, y dos horas después ya bajó.',
+    highest: (m: string) => `llegó a ${m} m`,
+    humidity: (v: string) => `humedad ${v} %`,
+    satellites: (count: number) => n(count, 'satélite GPS', 'satélites GPS'),
+  },
   sensors: {
     label: 'Sensores (ISM)',
     counts: (sensors: number, messages: number) => `${n(sensors, 'sensor', 'sensores')} · ${n(messages, 'mensaje', 'mensajes')}`,

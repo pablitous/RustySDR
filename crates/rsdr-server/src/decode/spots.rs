@@ -39,6 +39,9 @@ pub struct Spot {
     /// Datos de un avión: categoría, altura, código… (el indicativo es su dirección ICAO).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub adsb: Option<serde_json::Value>,
+    /// Datos de una radiosonda: modelo, altura, temperatura… (el indicativo es su número de serie).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sonde: Option<serde_json::Value>,
     /// Nombre de un barco (el indicativo es el MMSI), o vuelo de un avión.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
@@ -66,6 +69,8 @@ const SAME: i64 = 5_000;
 /// Cuánto queda un avión en el mapa, y cada cuánto se informa que se movió (ms).
 const PLANE_KEEP: i64 = 10 * 60_000;
 const PLANE_EVERY: i64 = 3_000;
+/// Cada cuánto se informa dónde está una radiosonda, que manda una posición por segundo (ms).
+const SONDE_EVERY: i64 = 5_000;
 
 type Key = (String, String, Option<String>);
 
@@ -206,6 +211,7 @@ impl SpotStore {
             comment: comment(d),
             ais: ais_info(d),
             adsb: d.adsb.clone(),
+            sonde: d.sonde.clone(),
             name: d
                 .ais
                 .as_ref()
@@ -217,10 +223,12 @@ impl SpotStore {
                 .as_ref()
                 .or(d.ais.as_ref())
                 .or(d.adsb.as_ref())
+                .or(d.sonde.as_ref())
                 .and_then(|a| a["course"].as_f64()),
             speed_kmh: d
                 .aprs
                 .as_ref()
+                .or(d.sonde.as_ref())
                 .and_then(|a| a["speed_kmh"].as_f64())
                 .or_else(|| {
                     d.ais
@@ -237,11 +245,15 @@ impl SpotStore {
             let key = key(&spot);
             let every = if spot.adsb.is_some() {
                 PLANE_EVERY
+            } else if spot.sonde.is_some() {
+                SONDE_EVERY
             } else {
                 10_000
             };
             if spots.get(&key).is_some_and(|s| {
-                s.time >= spot.time || (s.msg == spot.msg && spot.time - s.time < every)
+                // En el mensaje de una sonda va la altura, que cambia siempre.
+                let same = s.msg == spot.msg || spot.sonde.is_some();
+                s.time >= spot.time || (same && spot.time - s.time < every)
             }) {
                 return None;
             }

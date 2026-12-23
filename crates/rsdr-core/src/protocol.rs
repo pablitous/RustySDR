@@ -364,6 +364,9 @@ pub struct Decoded {
     /// Detalle de un mensaje ACARS (matrícula, vuelo, tipo…).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub acars: Option<serde_json::Value>,
+    /// Lo que mandó una radiosonda: modelo, altura, temperatura…
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sonde: Option<serde_json::Value>,
     /// Lo que mandó un sensor (ISM), tal como lo entrega `rtl_433`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ism: Option<serde_json::Value>,

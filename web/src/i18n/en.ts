@@ -1106,6 +1106,16 @@ export const en: Dict = {
     up: 'From the ground to the aircraft',
     more: 'continues in another message',
   },
+  sondes: {
+    label: 'Radiosondes',
+    count: (count: number) => n(count, 'balloon', 'balloons'),
+    mapTitle: 'Map with the balloons, in another tab',
+    listening:
+      'Waiting for a weather balloon. Tune its signal on the waterfall, between 400 and 406 MHz: the model is recognised by itself. Most are launched at 0 and 12 UTC, and are down two hours later.',
+    highest: (m: string) => `reached ${m} m`,
+    humidity: (v: string) => `humidity ${v} %`,
+    satellites: (count: number) => n(count, 'GPS satellite', 'GPS satellites'),
+  },
   sensors: {
     label: 'Sensors (ISM)',
     counts: (sensors: number, messages: number) => `${n(sensors, 'sensor', 'sensors')} · ${n(messages, 'message', 'messages')}`,

@@ -1,4 +1,4 @@
-//! Reed-Solomon sobre GF(256), con el polinomio 0x187. Los bloques son de 255 bytes; uno más corto lleva
+//! Reed-Solomon sobre GF(256). Los bloques son de 255 bytes; uno más corto lleva
 //! ceros adelante.
 
 pub const N: usize = 255;
@@ -15,13 +15,15 @@ pub struct Code {
 }
 
 /// El de los aviones, en VDL2 y en UAT.
-pub static AVIATION: Code = Code::new(1, 120);
+pub static AVIATION: Code = Code::new(0x187, 1, 120);
 /// El de los satélites (CCSDS).
-pub static CCSDS: Code = Code::new(11, 112);
+pub static CCSDS: Code = Code::new(0x187, 11, 112);
+/// El de las radiosondas RS41.
+pub static VAISALA: Code = Code::new(0x11D, 1, 0);
 
 impl Code {
-    /// Las raíces son β^first, β^(first+1)..., con β = α^step.
-    const fn new(step: usize, first: usize) -> Self {
+    /// `poly` define el campo. Las raíces son β^first, β^(first+1)..., con β = α^step.
+    const fn new(poly: u16, step: usize, first: usize) -> Self {
         let mut alpha = [0u8; 255];
         let mut x = 1u16;
         let mut i = 0;
@@ -29,7 +31,7 @@ impl Code {
             alpha[i] = x as u8;
             x <<= 1;
             if x & 0x100 != 0 {
-                x ^= 0x187;
+                x ^= poly;
             }
             i += 1;
         }
@@ -175,7 +177,10 @@ mod tests {
             (state >> 8) as usize % n
         };
         let aviation = [(6, 0), (6, 2), (6, 4), (12, 0), (14, 0), (20, 0)].map(|x| (&AVIATION, x));
-        for (code, (roots, missing)) in aviation.into_iter().chain([(&CCSDS, (32, 0))]) {
+        for (code, (roots, missing)) in aviation
+            .into_iter()
+            .chain([(&CCSDS, (32, 0)), (&VAISALA, (24, 0))])
+        {
             let mut good = [0; N];
             good[..60].iter_mut().for_each(|b| *b = random(256) as u8);
             code.encode(&mut good, roots);

@@ -23,6 +23,7 @@ import { GridLayer } from './gridLayer';
 import { drawStations } from './stationsLayer';
 import { drawSatellites } from './satellitesLayer';
 import { useSky } from '../satellites';
+import { sondeFlight, sondeSensors } from '../sondeText';
 import { ListenLock } from '../components/ListenLock';
 import { LangSelect } from '../components/LangSelect';
 
@@ -62,6 +63,7 @@ const MODES: SpotMode[] = [
   'uat',
   'vdl2',
   'hfdl',
+  'sonde',
   'dsc',
   'dscvhf',
 ];
@@ -70,7 +72,8 @@ const MODES: SpotMode[] = [
 const isShip = (s: Spot) => s.mode === 'ais' || s.mode === 'dsc' || s.mode === 'dscvhf';
 /** Aviones que mandan su posición todo el tiempo: se van del mapa enseguida. */
 const listed = (s: Spot) => s.mode === 'adsb' || s.mode === 'uat';
-const isPlane = (s: Spot) => listed(s) || s.mode === 'vdl2' || s.mode === 'hfdl';
+/** Aviones y globos. */
+const isPlane = (s: Spot) => listed(s) || s.mode === 'vdl2' || s.mode === 'hfdl' || s.mode === 'sonde';
 const MODE_COLORS: Record<SpotMode, string> = {
   ft8: '#38bdf8',
   ft4: '#a78bfa',
@@ -88,6 +91,7 @@ const MODE_COLORS: Record<SpotMode, string> = {
   uat: '#38bdf8',
   vdl2: '#22d3ee',
   hfdl: '#818cf8',
+  sonde: '#f472b6',
   dsc: '#f87171',
   dscvhf: '#ef4444',
 };
@@ -447,7 +451,7 @@ export function MapPage() {
         marker.openPopup();
       }
     }
-    // Aviones: la silueta de su clase, girada según el rumbo.
+    // Aviones y globos: la silueta de su clase, girada según el rumbo.
     for (const s of visible.filter(isPlane)) {
       const a = s.adsb;
       const label = s.name ?? s.callsign;
@@ -469,9 +473,11 @@ export function MapPage() {
           ]
             .filter(Boolean)
             .join(' · ')
-        : s.msg;
+        : s.sonde
+          ? [sondeFlight(s.sonde, t), sondeSensors(s.sonde, t)].filter(Boolean).join(' · ')
+          : s.msg;
       marker.bindPopup(
-        `<div class="spot-popup"><strong>${spotIcon(s, 18)} ${esc(label)}</strong><span class="muted"> ${a ? `ICAO ${esc(s.callsign)}` : ''}${dist}</span>` +
+        `<div class="spot-popup"><strong>${spotIcon(s, 18)} ${esc(label)}</strong><span class="muted"> ${a ? `ICAO ${esc(s.callsign)}` : esc(s.sonde?.kind ?? '')}${dist}</span>` +
           `<div>${esc(detail)}</div>` +
           `<div class="muted">${MODE_LABELS[s.mode]} · ${esc(ago(s.time, now, t))}</div></div>`,
       );

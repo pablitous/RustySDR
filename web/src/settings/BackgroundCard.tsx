@@ -10,7 +10,7 @@ import { Icon } from '../components/Icon';
 /** Modos que ponen estaciones en el mapa (como `DigitalMode::maps` del servidor). */
 const MAP_MODES = [
   'ft8', 'ft4', 'wspr', 'jt65', 'jt9', 'q65', 'fst4', 'fst4w', 'msk144', 'js8', 'packet', 'ais', 'adsb', 'uat', 'vdl2', 'hfdl',
-  'dsc', 'dscvhf',
+  'dsc', 'dscvhf', 'sonde',
 ] as const;
 /** Los que guardan imágenes también sirven sin nadie mirando. */
 const IMAGE_MODES = ['sstv', 'sstvlsb', 'sstvfm', 'fax', 'meteor'];

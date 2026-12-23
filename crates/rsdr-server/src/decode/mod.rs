@@ -9,6 +9,7 @@
 //! - ACARS (sobre AM) saca los mensajes de los aviones del audio.
 //! - ADS-B (aviones) lee toda la banda del receptor, centrado en 1090 MHz; VDL2, el canal sintonizado; e ISM
 //!   (sensores), lo que lo rodea, con el programa `rtl_433`.
+//! - Las radiosondas (globos meteorológicos) también salen del canal sintonizado (ver [`sonde`]).
 //! - Los satélites Meteor-M (LRPT) entregan imágenes, que salen del IQ (ver [`lrpt`]).
 //! - El fax meteorológico entrega imágenes, como la SSTV.
 //! - CW, RTTY, PSK31/63 y NAVTEX (sobre CW: se sintoniza el centro de la señal y se oye en 700 Hz)
@@ -56,6 +57,7 @@ pub mod report;
 pub mod rtty;
 pub mod selcal;
 pub mod skimmer;
+pub mod sonde;
 pub mod spots;
 pub mod sstv;
 pub mod text;
@@ -104,6 +106,8 @@ pub enum DigitalMode {
     Hfdl,
     /// Sensores de 433, 868 y 915 MHz, con `rtl_433`.
     Ism,
+    /// Radiosondas: globos meteorológicos, de 400 a 406 MHz.
+    Sonde,
     /// ACARS: mensajes de los aviones, sobre AM.
     Acars,
     /// RTTY de radioaficionados: 170 Hz, 45,45 baudios.
@@ -169,7 +173,7 @@ struct Spec {
     interval_ms: u64,
 }
 
-const SPECS: [Spec; 46] = {
+const SPECS: [Spec; 47] = {
     use DigitalMode::*;
     const fn spec(
         mode: DigitalMode,
@@ -204,6 +208,7 @@ const SPECS: [Spec; 46] = {
         spec(Adsb, "adsb", "ADS-B", Mode::Am, (-4000, 4000), 0),
         spec(Uat, "uat", "UAT 978", Mode::Am, (-4000, 4000), 0),
         spec(Vdl2, "vdl2", "VDL2", Mode::Am, (-9_000, 9_000), 0),
+        spec(Sonde, "sonde", "Sonde", Mode::Nfm, (-7_500, 7_500), 0),
         spec(Acars, "acars", "ACARS", Mode::Am, (-4000, 4000), 0),
         spec(Hfdl, "hfdl", "HFDL", Mode::Usb, (200, 2700), 0),
         spec(Ism, "ism", "ISM", Mode::Am, (-10_000, 10_000), 0),
@@ -329,6 +334,12 @@ impl DigitalMode {
                 true,
                 Box::new(|t| Ok(Box::new(vdl2::Vdl2::new(t)?))),
             ))),
+            DigitalMode::Sonde => Some(Box::new(iq::IqDecoder::spawn(
+                ctx,
+                self,
+                true,
+                Box::new(|t| Ok(Box::new(sonde::Sonde::new(t)?))),
+            ))),
             DigitalMode::Ism => {
                 let program = ctx.tools.rtl_433.clone()?;
                 Some(Box::new(iq::IqDecoder::spawn(
@@ -453,6 +464,7 @@ impl DigitalMode {
                     | Self::Hfdl
                     | Self::Dsc
                     | Self::DscVhf
+                    | Self::Sonde
             )
     }
 

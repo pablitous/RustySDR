@@ -262,6 +262,7 @@ const PLANES: Record<string, IconKind> = {
 
 export function iconKind(s: Spot): IconKind {
   if (s.mode === 'dsc' || s.mode === 'dscvhf') return shipKind(undefined);
+  if (s.mode === 'sonde') return 'balloon';
   if (s.mode !== 'ais') return PLANES[s.adsb?.category ?? ''] ?? 'jet';
   switch (s.ais?.kind) {
     case 'base':
@@ -282,6 +283,7 @@ function color(s: Spot, kind: IconKind): string {
   if (s.ais?.kind === 'sar_aircraft') return SHAPES.rescue.color;
   if (s.adsb?.squawk && ALERTS.includes(s.adsb.squawk)) return '#ef4444';
   if (s.adsb?.on_ground && SHAPES[kind].color === SHAPES.jet.color) return '#94a3b8';
+  if (s.mode === 'sonde') return '#f472b6';
   if (s.mode === 'vdl2' || s.mode === 'hfdl') return '#22d3ee';
   return SHAPES[kind].color;
 }

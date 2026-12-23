@@ -37,6 +37,7 @@ export type SpotMode =
   | 'uat'
   | 'vdl2'
   | 'hfdl'
+  | 'sonde'
   | 'dsc'
   | 'dscvhf';
 /** Modos que dan texto corrido. */
@@ -218,6 +219,28 @@ export interface BookmarksResponse {
   marks: Bookmark[];
 }
 
+/** Lo que mandó una radiosonda, y lo que se dedujo de sus tramas. */
+export interface SondeInfo {
+  /** Modelo: `RS41-SGP`, `DFM17`… */
+  kind: string;
+  serial: string;
+  frame?: number;
+  altitude_m: number;
+  /** Lo más alto que llegó, desde que se la oye. */
+  max_altitude_m: number;
+  speed_kmh?: number;
+  course?: number;
+  /** Metros por segundo; negativo si baja. */
+  climb_ms?: number;
+  temperature_c?: number;
+  humidity?: number;
+  pressure_hpa?: number;
+  battery_v?: number;
+  satellites?: number;
+  /** Tramas recibidas. */
+  messages: number;
+}
+
 /** Un mensaje decodificado (FT8, FT4, WSPR). */
 export interface Decoded {
   mode: SpotMode | PagerModeName | DeviceModeName | ReportModeName | SkimmerModeName;
@@ -239,6 +262,7 @@ export interface Decoded {
   aprs?: AprsInfo;
   ais?: AisInfo;
   adsb?: AircraftInfo;
+  sonde?: SondeInfo;
   /** Mensaje de un avión o para un avión (`callsign` es la matrícula). */
   acars?: {
     flight?: string | null;
@@ -354,6 +378,8 @@ export interface Spot {
   comment?: string;
   /** Datos del avión (`callsign` es su dirección ICAO). */
   adsb?: AircraftInfo;
+  /** Datos de la radiosonda (`callsign` es su número de serie). */
+  sonde?: SondeInfo;
   /** Nombre del barco (AIS: `callsign` es el MMSI), o vuelo del avión. */
   name?: string;
   course?: number;

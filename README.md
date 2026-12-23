@@ -310,6 +310,18 @@ En ACARS, VDL2 y HFDL el botón «Sin texto» muestra también las pruebas de en
 - **DTMF/ZVEI** lee los tonos de teléfono y las llamadas de cinco tonos que usan algunos handys (ZVEI, CCIR, EEA y EIA).
 - **EAS** lee las alertas de emergencia de las radios de Estados Unidos y Canadá: el tipo, las zonas y hasta cuándo valen.
 
+## Globos meteorológicos: radiosondas
+
+**Sonde** sigue a los globos que los servicios meteorológicos largan una o dos veces por día, casi siempre a las 0 y a las 12
+UTC, y que transmiten entre 400 y 406 MHz. Reconoce solo los modelos más comunes: **RS41** (Vaisala), **DFM06, DFM09 y DFM17**
+(Graw), **M10 y M20** (Meteomodem) y **MTS01** (Meteosis). El perfil «Radiosondas (globos)» muestra de 401,8 a 404,2 MHz: hay
+que sintonizar la señal en la cascada. Las DFM tardan unos segundos más en
+aparecer, porque mandan su número de a pedazos.
+
+El panel y el mapa muestran la posición, la altura y hasta dónde llegó, si sube o baja, la velocidad, el rumbo y, según el
+modelo, la temperatura, la humedad y la presión. Los formatos se conocen por el trabajo de
+[rs1729](https://github.com/rs1729/RS) y de [DF9DQ](https://github.com/einergehtnochrein/ra-firmware).
+
 ## Sensores: ISM
 
 **ISM** muestra lo que mandan los termómetros, estaciones meteorológicas, sensores de neumáticos, medidores y otros

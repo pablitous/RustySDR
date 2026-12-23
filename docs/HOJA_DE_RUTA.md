@@ -25,6 +25,8 @@ Una parte del manual se leyó resumida: conviene confirmar los detalles antes de
   y el que los reemplaza (RADE) es una red neuronal que necesita sus propios archivos y bibliotecas.
 - DRM, DAB y HD Radio: no se hacen por ahora. El audio viene en HE-AAC, xHE-AAC y HDC, y no hay decodificadores en
   Rust: habría que sumar una biblioteca en C. En la Argentina, además, no hay emisoras de DAB ni de HD Radio.
+- [x] Radiosondas (RS41, DFM, M10, M20 y MTS01), probadas con grabaciones reales de cada una, menos las DFM06 y DFM17. La M10 de
+  la grabación no tenía GPS: falta ver una con posición.
 - [x] SELCALL (cinco tonos), DTMF y SELCAL de aviones
 - [x] EAS
 - [x] Aviones en 978 MHz (UAT), que se usan en Estados Unidos. Los mensajes están comparados con los de dump978, pero

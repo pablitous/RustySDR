@@ -579,6 +579,13 @@ tuning_step = 12500
 waterfall_auto = true
 
 [[receiver.profile]]
+name = "Radiosondas (globos)"
+center = "403 MHz"
+sample_rate = "2.4 MHz"
+mode = "sonde"
+waterfall_auto = true
+
+[[receiver.profile]]
 name = "LoRa APRS 70 cm"
 center = "434 MHz"
 sample_rate = "2.4 MHz"

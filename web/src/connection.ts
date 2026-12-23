@@ -334,7 +334,7 @@ class Connection {
         const skimmer = d.mode === 'cwskimmer' || d.mode === 'rttyskimmer';
         const same = (o: typeof d) =>
           o.mode === d.mode && (skimmer ? Math.abs(o.freq - d.freq) < 30 : o.callsign === d.callsign);
-        const known = d.adsb || skimmer ? app.decoded.filter((o) => !same(o)) : app.decoded;
+        const known = d.adsb || d.sonde || skimmer ? app.decoded.filter((o) => !same(o)) : app.decoded;
         const list = known.length >= MAX_DECODED ? known.slice(-MAX_DECODED + 1) : known;
         app.set({ decoded: [...list, d] });
         break;
