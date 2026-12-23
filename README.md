@@ -215,11 +215,26 @@ dónde empieza cada renglón se avisa solo al principio. Lo que dura menos de me
 programas aparte. El perfil «Satélites Meteor» ya viene con las dos frecuencias. La imagen aparece a medida que llega; al
 terminar el pase se guardan cada canal en blanco y negro y una versión en colores, junto con las de SSTV.
 
-Cada satélite pasa varias veces por día, unos 10 minutos por vez, y los horarios se consultan en páginas como
-[N2YO](https://www.n2yo.com/). Hace falta una antena para 137 MHz con vista al cielo (una V con dos varillas de 53 cm
+Cada satélite pasa varias veces por día, unos 10 minutos por vez: los horarios están en **Más → Satélites** (ver abajo). Hace falta una antena para 137 MHz con vista al cielo (una V con dos varillas de 53 cm
 alcanza). El corrimiento de frecuencia por la velocidad del satélite se corrige solo. En los pases de sur a norte la imagen
 sale cabeza abajo. También anda en segundo plano, así no hay que estar esperando. No se decodifica el modo de 80.000
 símbolos por segundo que estos satélites usan a veces.
+
+### Próximos pases y recepción automática
+
+En **Configuración → Satélites** se prende el cálculo de los pases, que viene apagado y necesita la ubicación del receptor. **Más →
+Satélites** muestra cuánto falta para el próximo, por qué parte del cielo cruza y los de los próximos tres días; el mapa muestra dónde
+están. Vienen cargados los dos Meteor-M en servicio y la Estación Espacial Internacional, y se pueden agregar otros con su número de
+NORAD.
+
+Con **Recibirlos automáticamente**, en cada pase el receptor cambia solo al perfil que hace falta, aunque no haya nadie conectado:
+
+- Las imágenes (LRPT y SSTV) quedan con las demás, los paquetes APRS de la Estación van al mapa y los modos que se escuchan se graban en
+  **Grabaciones**. La frecuencia se va corrigiendo por la velocidad del satélite.
+- Los pases van antes que las grabaciones y el segundo plano. Si hay gente en otro perfil, el pase se pierde, salvo que se elija
+  **Cambiar de perfil aunque haya gente**. Si pasan dos a la vez y no entran en el mismo perfil, se recibe el que pasa más alto.
+- Las órbitas se bajan de [Celestrak](https://celestrak.org) dos veces por día y quedan en `orbits.json`. No se manda ningún dato del
+  receptor: los pases se calculan en tu equipo.
 
 ## Radio digital: DMR, YSF, D-Star, NXDN y M17
 

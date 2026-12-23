@@ -7,6 +7,7 @@ use crate::decode::ListenMode;
 use crate::decode::wsjt::now_ms;
 use crate::dsp::{ClientDsp, DspOutput};
 use crate::listener::{AutoSquelch, params_for};
+use crate::satellites::Track;
 use rsdr_dsp::WaterfallFft;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -29,6 +30,8 @@ const RETRY_S: usize = 60;
 /// Cada cuánto se mide el ruido, y promediando cuántas transformadas.
 const NOISE_EVERY: Duration = Duration::from_millis(250);
 const NOISE_FFTS: u32 = 8;
+/// Cada cuánto se corrige la frecuencia de un satélite. En lo peor del pase cambia unos 100 Hz por segundo.
+pub const FOLLOW: Duration = Duration::from_secs(2);
 
 /// Mientras exista, sigue grabando.
 pub struct Recorder {
@@ -43,11 +46,12 @@ impl Recorder {
         label: Label,
         mode: ListenMode,
         on_signal: bool,
+        track: Option<Track>,
     ) -> Self {
         let (stop, stopped) = oneshot::channel();
         let writing = Arc::new(AtomicBool::new(false));
         let capture = Capture::new(store.clone(), label, on_signal, writing.clone());
-        tokio::spawn(run(rx.clone(), capture, mode, stopped));
+        tokio::spawn(run(rx.clone(), capture, mode, track, stopped));
         Self {
             _stop: stop,
             writing,
@@ -64,11 +68,15 @@ async fn run(
     rx: Arc<ReceiverHandle>,
     mut capture: Capture,
     mode: ListenMode,
+    track: Option<Track>,
     mut stopped: oneshot::Receiver<()>,
 ) {
     let center = rx.state().borrow().center_hz as f64;
     let mut params = params_for(mode);
-    params.offset_hz = capture.label.freq as f64 - center;
+    let offset = capture.label.freq as f64 - center;
+    let shift = || track.as_ref().map_or(0.0, Track::shift);
+    params.offset_hz = offset + shift();
+    let mut follow = tokio::time::interval(FOLLOW);
     let (tx, mut out) = mpsc::channel(64);
     let dsp = ClientDsp::spawn(&rx, params.clone(), tx);
     let mut iq = rx.subscribe_iq();
@@ -86,6 +94,10 @@ async fn run(
                 Some(_) => {}
                 None => return,
             },
+            _ = follow.tick(), if track.is_some() => {
+                params.offset_hz = offset + shift();
+                dsp.update(params.clone());
+            }
             block = iq.recv(), if capture.on_signal => match block {
                 Ok(b) => {
                     if fft.pending() == 0 && measured.elapsed() < NOISE_EVERY && params.squelch_db.is_some() {

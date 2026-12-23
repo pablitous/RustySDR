@@ -2,6 +2,12 @@ import type { Dict } from './es';
 
 /** `3 ships`, `1 ship`. */
 const n = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+/** Lo que falta: «3 h 12 min», «5 min 20 s». */
+const span = (ms: number) => {
+  const s = Math.max(0, Math.round(ms / 1000));
+  if (s >= 3600) return `${Math.floor(s / 3600)} h ${Math.floor(s / 60) % 60} min`;
+  return s >= 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s} s`;
+};
 
 // English texts.
 export const en: Dict = {
@@ -455,7 +461,7 @@ export const en: Dict = {
     loadingConfig: 'Loading the settings…',
     savedRestart: 'Saved and applied. The address, port or OpenWebRX protocol change only after restarting RustySDR.',
     saved: 'Saved and applied. Connected listeners reconnect on their own.',
-    tabs: { general: 'General', receivers: 'Receivers and profiles', recordings: 'Recordings', reports: 'Reports', visitors: 'Visitors and chat', users: 'Users', backup: 'Backup' },
+    tabs: { general: 'General', receivers: 'Receivers and profiles', recordings: 'Recordings', satellites: 'Satellites', reports: 'Reports', visitors: 'Visitors and chat', users: 'Users', backup: 'Backup' },
     envOverrides: (vars: string) => `These environment variables override what you save here: ${vars}.`,
     configFile: 'Settings file',
     discard: 'Discard changes',
@@ -735,6 +741,53 @@ export const en: Dict = {
     sent: 'Sent ✓',
     clear: 'Clear the chat',
     confirmClear: 'Clear the chat messages? People already connected keep seeing them until they reload.',
+  },
+  satellites: {
+    title: 'Satellites',
+    see: 'See the next passes',
+    showOnMap: 'Show satellites',
+    noLocation: 'The location of the receiver is needed to work out the passes.',
+    loading: 'Downloading the orbits…',
+    none: 'There are no passes in the next three days.',
+    now: 'Now',
+    next: 'Next passes',
+    nextHint: (min: number) => `Those of the next three days that reach ${min}° or more. The higher, the better the reception.`,
+    filter: 'Satellite',
+    images: 'Received images',
+    compass: ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'],
+    toward: (az: number) => ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(az / 45) % 8],
+    startsIn: (ms: number) => `In ${span(ms)}`,
+    passing: (ms: number) => `Passing: ${span(ms)} left`,
+    highest: (el: number, time: string) => `Highest point: ${el}° at ${time}`,
+    fromTo: (a: string, b: string) => `${a} to ${b}`,
+    rises: 'Rises',
+    sets: 'Sets',
+    skyTitle: (name: string, from: string, to: string, el: number) =>
+      `Path of ${name} across the sky, from ${from} to ${to}, up to ${el}° high`,
+    visible: (el: number, dir: string) => `In view: ${el}° ${dir}`,
+    below: 'Below the horizon',
+    receiving: 'Receiving',
+    noOrbit: 'No orbit data',
+    far: (range: string, alt: string) => `${range} km away · altitude ${alt} km`,
+    old: 'The orbit data is old: the times may be off.',
+    willReceive: 'It will be received automatically.',
+    willNotReceive: 'It is not set to be received automatically.',
+    enable: 'Work out the satellite passes',
+    enableHint:
+      'It uses the location of the receiver. The orbits are downloaded from celestrak.org twice a day, without sending any of your data.',
+    receive: 'Receive them automatically',
+    receiveHint:
+      'On each pass the receiver switches by itself to the profile it needs, even with nobody connected, and keeps the images or the audio. Passes go before recordings and background work.',
+    forceHint: 'When off, if someone is using another profile, the pass is missed.',
+    minElevation: 'Minimum height (degrees)',
+    minElevationHint: 'Lower passes are ignored: they usually arrive with a lot of noise.',
+    which: 'Satellites',
+    whichHint: 'Each satellite is identified by its NORAD number, which you can look up on',
+    norad: 'NORAD number',
+    receiveThis: 'Receive',
+    add: 'Add satellite',
+    addFreq: 'Frequency',
+    removeFreq: 'Remove the frequency',
   },
   recordings: {
     title: 'Recordings',

@@ -1,6 +1,12 @@
 // Textos en castellano (el idioma de referencia: los demás tienen que tener las mismas claves).
 /** `3 barcos`, `1 barco`. */
 const n = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+/** Lo que falta: «3 h 12 min», «5 min 20 s». */
+const span = (ms: number) => {
+  const s = Math.max(0, Math.round(ms / 1000));
+  if (s >= 3600) return `${Math.floor(s / 3600)} h ${Math.floor(s / 60) % 60} min`;
+  return s >= 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s} s`;
+};
 
 export const es = {
   common: {
@@ -454,7 +460,7 @@ export const es = {
     savedRestart:
       'Guardado y aplicado. La dirección, el puerto o el protocolo de OpenWebRX cambian recién al reiniciar RustySDR.',
     saved: 'Guardado y aplicado. Los oyentes conectados se reconectan solos.',
-    tabs: { general: 'General', receivers: 'Receptores y perfiles', recordings: 'Grabaciones', reports: 'Reportes', visitors: 'Visitantes y chat', users: 'Usuarios', backup: 'Copia de seguridad' },
+    tabs: { general: 'General', receivers: 'Receptores y perfiles', recordings: 'Grabaciones', satellites: 'Satélites', reports: 'Reportes', visitors: 'Visitantes y chat', users: 'Usuarios', backup: 'Copia de seguridad' },
     envOverrides: (vars: string) => `Estas variables de entorno pisan lo que guardes acá: ${vars}.`,
     configFile: 'Archivo de configuración',
     discard: 'Descartar cambios',
@@ -736,6 +742,53 @@ export const es = {
     sent: 'Enviado ✓',
     clear: 'Borrar el chat',
     confirmClear: '¿Borrar los mensajes del chat? Los que ya están conectados los siguen viendo hasta que recarguen.',
+  },
+  satellites: {
+    title: 'Satélites',
+    see: 'Ver los próximos pases',
+    showOnMap: 'Mostrar satélites',
+    noLocation: 'Falta la ubicación del receptor para calcular los pases.',
+    loading: 'Bajando las órbitas…',
+    none: 'No hay pases en los próximos tres días.',
+    now: 'Ahora',
+    next: 'Próximos pases',
+    nextHint: (min: number) => `De los próximos tres días, los que llegan a ${min}° o más. Cuanto más alto, mejor se reciben.`,
+    filter: 'Satélite',
+    images: 'Imágenes recibidas',
+    compass: ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'],
+    toward: (az: number) => ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'][Math.round(az / 45) % 8],
+    startsIn: (ms: number) => `En ${span(ms)}`,
+    passing: (ms: number) => `Pasando: quedan ${span(ms)}`,
+    highest: (el: number, time: string) => `Lo más alto: ${el}° a las ${time}`,
+    fromTo: (a: string, b: string) => `de ${a} a ${b}`,
+    rises: 'Sale',
+    sets: 'Se pone',
+    skyTitle: (name: string, from: string, to: string, el: number) =>
+      `Recorrido de ${name} por el cielo, de ${from} a ${to}, hasta ${el}° de altura`,
+    visible: (el: number, dir: string) => `A la vista: ${el}° al ${dir}`,
+    below: 'Bajo el horizonte',
+    receiving: 'Recibiendo',
+    noOrbit: 'Sin datos de la órbita',
+    far: (range: string, alt: string) => `a ${range} km · altura ${alt} km`,
+    old: 'Los datos de la órbita son viejos: el horario puede correrse.',
+    willReceive: 'Se recibe solo.',
+    willNotReceive: 'No está programado para recibirse solo.',
+    enable: 'Calcular los pases de satélites',
+    enableHint:
+      'Usa la ubicación del receptor. Las órbitas se bajan de celestrak.org dos veces por día, sin mandar ningún dato tuyo.',
+    receive: 'Recibirlos automáticamente',
+    receiveHint:
+      'En cada pase el receptor cambia solo al perfil que hace falta, aunque no haya nadie, y guarda las imágenes o el audio. Van antes que las grabaciones y el segundo plano.',
+    forceHint: 'Apagado, si alguien está usando otro perfil, el pase se pierde.',
+    minElevation: 'Altura mínima (grados)',
+    minElevationHint: 'Los pases más bajos se ignoran: suelen llegar con mucho ruido.',
+    which: 'Satélites',
+    whichHint: 'Cada satélite se identifica con su número de NORAD, que se busca en',
+    norad: 'Número NORAD',
+    receiveThis: 'Recibir',
+    add: 'Agregar satélite',
+    addFreq: 'Frecuencia',
+    removeFreq: 'Quitar la frecuencia',
   },
   recordings: {
     title: 'Grabaciones',

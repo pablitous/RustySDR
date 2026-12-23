@@ -17,6 +17,8 @@ import { tuneElsewhere } from '../tuneLink';
 import { stationText } from '../components/StationLabel';
 import { tiles } from './tiles';
 import { drawStations } from './stationsLayer';
+import { drawSatellites } from './satellitesLayer';
+import { useSky } from '../satellites';
 import { ListenLock } from '../components/ListenLock';
 import { LangSelect } from '../components/LangSelect';
 
@@ -208,6 +210,11 @@ export function MapPage() {
   /** Cómo salió el pedido de sintonizar una emisora. */
   const [tuned, setTuned] = useState<{ ok: boolean; text: string } | null>(null);
   const stations = useStations(showStations);
+  /** Si el receptor sigue satélites, y si se quieren ver. */
+  const [hasSky, setHasSky] = useState(false);
+  const [showSky, setShowSky] = useState(() => localStorage.getItem('rustysdr.map.satellites') !== 'off');
+  const { sky } = useSky(hasSky && showSky && !locked);
+  const skyLayer = useRef<L.LayerGroup | null>(null);
   const problem = useBroadcasts((s) => s.error);
   const text = useStationText();
   const t = useT();
@@ -225,8 +232,10 @@ export function MapPage() {
     const poll = () =>
       fetch('/api/v2/status')
         .then((r) => r.json())
-        .then((s: { background?: Record<string, Background | null> }) => {
-          if (!stopped) setBackground(Object.values(s.background ?? {}).filter((b) => b !== null));
+        .then((s: { background?: Record<string, Background | null>; satellites?: boolean }) => {
+          if (stopped) return;
+          setBackground(Object.values(s.background ?? {}).filter((b) => b !== null));
+          setHasSky(s.satellites ?? false);
         })
         .catch(() => {});
     void poll();
@@ -289,12 +298,17 @@ export function MapPage() {
     tiles().addTo(m);
     towers.current = L.layerGroup().addTo(m);
     layer.current = L.layerGroup().addTo(m);
+    skyLayer.current = L.layerGroup().addTo(m);
     map.current = m;
     return () => {
       m.remove();
       map.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    if (skyLayer.current) drawSatellites(skyLayer.current, (hasSky && showSky && sky?.satellites) || [], t);
+  }, [sky, hasSky, showSky, t]);
 
   // Marcador del receptor.
   useEffect(() => {
@@ -564,6 +578,25 @@ export function MapPage() {
               </label>
             ))}
           </section>
+          {hasSky && (
+            <section>
+              <h3>{t.satellites.title}</h3>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={showSky}
+                  onChange={(e) => {
+                    setShowSky(e.target.checked);
+                    localStorage.setItem('rustysdr.map.satellites', e.target.checked ? 'on' : 'off');
+                  }}
+                />
+                {t.satellites.showOnMap}
+              </label>
+              <p className="map-note">
+                <a href="/satellites">{t.satellites.see}</a>
+              </p>
+            </section>
+          )}
           <section>
             <h3>{t.stations.label}</h3>
             <label className="check">

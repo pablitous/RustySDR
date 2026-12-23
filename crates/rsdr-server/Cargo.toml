@@ -27,6 +27,7 @@ rust-embed.workspace = true
 rustfft.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sgp4.workspace = true
 sha2.workspace = true
 sysinfo.workspace = true
 thiserror.workspace = true

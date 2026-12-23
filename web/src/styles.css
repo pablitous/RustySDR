@@ -409,6 +409,10 @@ code { font-size: 12px; background: rgb(var(--muted-rgb) / 0.12); padding: 1px 5
 .slot-modes { flex: 1 1 100%; }
 .slot-modes.warn { margin: 0; color: var(--warn); font-size: 13px; }
 .slot-more { flex: 1 1 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px 20px; align-items: start; }
+.downlinks { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; }
+.downlinks > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; width: 302px; max-width: 100%; }
+.downlinks input, .downlinks select { font: inherit; font-size: 14px; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; min-width: 0; width: 125px; }
+.downlinks .warn { color: var(--warn); flex: 1 1 100%; }
 .week { display: flex; flex-wrap: wrap; gap: 4px; }
 .week .chip { min-width: 38px; min-height: 36px; padding: 6px; justify-content: center; }
 .profile-row {

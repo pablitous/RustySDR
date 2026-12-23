@@ -26,6 +26,74 @@ pub struct Config {
     pub rig: RigConfig,
     /// Grabaciones hechas en el servidor. Qué grabar va en cada receptor.
     pub recordings: RecordingsConfig,
+    /// Pases de satélites.
+    pub satellites: SatellitesConfig,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct SatellitesConfig {
+    /// Calcular los pases. Hace falta la ubicación del receptor.
+    pub enabled: bool,
+    /// Recibirlos solo, sin nadie conectado.
+    pub receive: bool,
+    /// Cambiar de perfil aunque haya gente.
+    pub force: bool,
+    /// Los pases que no llegan a esta altura sobre el horizonte (grados) no se tienen en cuenta.
+    pub min_elevation: u8,
+    #[serde(rename = "satellite")]
+    pub list: Vec<Satellite>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Satellite {
+    pub name: String,
+    /// Número del catálogo NORAD.
+    pub norad: u32,
+    /// Si entra en la recepción automática.
+    #[serde(default = "yes")]
+    pub receive: bool,
+    /// Qué transmite.
+    #[serde(default)]
+    pub downlinks: Vec<Downlink>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Downlink {
+    pub freq: Hz,
+    pub mode: String,
+}
+
+impl Default for SatellitesConfig {
+    fn default() -> Self {
+        let satellite = |name: &str, norad, downlinks: &[(u64, &str)]| Satellite {
+            name: name.into(),
+            norad,
+            receive: true,
+            downlinks: downlinks
+                .iter()
+                .map(|(khz, mode)| Downlink {
+                    freq: Hz(khz * 1000),
+                    mode: (*mode).into(),
+                })
+                .collect(),
+        };
+        // Los Meteor cambian de canal cada tanto: se prueban los dos.
+        let meteor = [(137_900, "meteor"), (137_100, "meteor")];
+        Self {
+            enabled: false,
+            receive: false,
+            force: false,
+            min_elevation: 15,
+            list: vec![
+                satellite("Meteor-M2-3", 57166, &meteor),
+                satellite("Meteor-M2-4", 59051, &meteor),
+                satellite("ISS", 25544, &[(145_800, "sstvfm"), (145_825, "packet")]),
+            ],
+        }
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -1350,6 +1418,21 @@ impl Config {
             return bad(text!(
                 "server.fft_fps debe estar entre 1 y 60",
                 "server.fft_fps must be between 1 and 60"
+            ));
+        }
+        for s in &self.satellites.list {
+            let (name, norad) = (&s.name, s.norad);
+            if name.trim().is_empty() || !(1..=99_999).contains(&norad) {
+                return bad(text!(
+                    "el satélite {name:?} necesita un nombre y su número de NORAD (hasta 5 cifras)",
+                    "the satellite {name:?} needs a name and its NORAD number (up to 5 digits)"
+                ));
+            }
+        }
+        if self.satellites.min_elevation > 80 {
+            return bad(text!(
+                "la elevación mínima de los satélites tiene que estar entre 0 y 80 grados",
+                "the minimum elevation of the satellites must be between 0 and 80 degrees"
             ));
         }
         let a = &self.access;

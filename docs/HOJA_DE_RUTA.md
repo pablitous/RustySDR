@@ -50,7 +50,8 @@ Una parte del manual se leyó resumida: conviene confirmar los detalles antes de
 
 - [x] Audio con Opus, configurable
 - [x] Grabaciones en el servidor, con horario o cuando alguien habla
-- [ ] Pases de satélites, con recepción automática
+- [x] Pases de satélites, con recepción automática. Los horarios coinciden con los de Skyfield; falta probar la recepción
+  automática con un pase real.
 - [ ] Estadísticas
 - [ ] Volver atrás en el tiempo
 

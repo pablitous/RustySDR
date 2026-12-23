@@ -70,3 +70,5 @@
 .map-note { margin: 6px 0 0; font-size: 12px; color: var(--muted); }
 .map-note.bad { color: var(--warn); }
 .map-note a { color: var(--accent); }
+.satellite-marker { display: grid; place-items: center; color: #facc15; background: rgb(11 15 20 / 0.8); border-radius: 50%; }
+.satellite-name { padding: 1px 6px; font-size: 11px; }

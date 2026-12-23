@@ -1,31 +1,32 @@
 import { StrictMode, Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
-import { Settings } from './settings/Settings';
 import './styles.css';
 import './theme';
 
 // El mapa (Leaflet) se carga solo al abrirlo.
 const MapPage = lazy(() => import('./map/MapPage').then((m) => ({ default: m.MapPage })));
 
+const Settings = lazy(() => import('./settings/Settings').then((m) => ({ default: m.Settings })));
 const RecordingsPage = lazy(() => import('./pages/RecordingsPage').then((m) => ({ default: m.RecordingsPage })));
+const SatellitesPage = lazy(() => import('./pages/SatellitesPage').then((m) => ({ default: m.SatellitesPage })));
+
+/** Cada página se descarga recién al abrirla. */
+const PAGES = {
+  settings: Settings,
+  map: MapPage,
+  recordings: RecordingsPage,
+  satellites: SatellitesPage,
+};
 
 function Root() {
-  const path = location.pathname;
-  if (path.startsWith('/settings')) return <Settings />;
-  if (path.startsWith('/map'))
-    return (
-      <Suspense fallback={null}>
-        <MapPage />
-      </Suspense>
-    );
-  if (path.startsWith('/recordings'))
-    return (
-      <Suspense fallback={null}>
-        <RecordingsPage />
-      </Suspense>
-    );
-  return <App />;
+  const Page = PAGES[location.pathname.split('/')[1] as keyof typeof PAGES];
+  if (!Page) return <App />;
+  return (
+    <Suspense fallback={null}>
+      <Page />
+    </Suspense>
+  );
 }
 
 createRoot(document.getElementById('root')!).render(

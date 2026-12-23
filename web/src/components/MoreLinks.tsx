@@ -5,6 +5,7 @@ import { Icon } from './Icon';
 
 interface Offer {
   recordings: boolean;
+  satellites: boolean;
 }
 
 /** Botón con las otras páginas, si hay alguna para mostrar. */
@@ -21,7 +22,10 @@ export function MoreLinks() {
       .then(setOffer)
       .catch(() => setOffer(null));
   }, [status]);
-  const links = [{ id: 'recordings', show: offer?.recordings, icon: 'cassette', text: t.recordings.title }] as const;
+  const links = [
+    { id: 'recordings', show: offer?.recordings, icon: 'cassette', text: t.recordings.title },
+    { id: 'satellites', show: offer?.satellites, icon: 'satellite', text: t.satellites.title },
+  ] as const;
   const shown = links.filter((l) => l.show);
   if (!shown.length) return null;
   const link = (l: (typeof shown)[number], className: string, size: number) => (

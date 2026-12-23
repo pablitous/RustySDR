@@ -589,6 +589,18 @@ async fn change_password(
 }
 
 fn check_modes(config: &Config) -> Result<(), ApiError> {
+    let recordings = config.receivers.iter().flat_map(|r| &r.recordings);
+    let recordings = recordings.map(|t| (&t.name, &t.mode));
+    let downlinks = config.satellites.list.iter();
+    let downlinks = downlinks.flat_map(|s| s.downlinks.iter().map(|d| (&s.name, &d.mode)));
+    for (name, mode) in recordings.chain(downlinks) {
+        if mode.parse::<crate::decode::ListenMode>().is_err() {
+            return Err(bad(text!(
+                "{name:?}: modo desconocido {mode:?}",
+                "{name:?}: unknown mode {mode:?}"
+            )));
+        }
+    }
     for r in &config.receivers {
         for p in &r.profiles {
             if p.mode.parse::<crate::decode::ListenMode>().is_err() {

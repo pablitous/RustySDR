@@ -4,6 +4,7 @@ import { GeneralSection } from './GeneralSection';
 import { ReceiversSection } from './ReceiversSection';
 import { UsersSection } from './UsersSection';
 import { ReportsSection } from './ReportsSection';
+import { SatellitesSection } from './SatellitesSection';
 import { RecordingsSection } from './RecordingsSection';
 import { VisitorsSection } from './VisitorsSection';
 import { BackupSection } from './BackupSection';
@@ -12,13 +13,13 @@ import { LangSelect } from '../components/LangSelect';
 import { useT } from '../i18n';
 import { Icon } from '../components/Icon';
 
-type Tab = 'general' | 'receivers' | 'recordings' | 'reports' | 'visitors' | 'users' | 'backup';
+type Tab = 'general' | 'receivers' | 'recordings' | 'satellites' | 'reports' | 'visitors' | 'users' | 'backup';
 
-const TABS: Tab[] = ['general', 'receivers', 'recordings', 'reports', 'visitors', 'users', 'backup'];
+const TABS: Tab[] = ['general', 'receivers', 'recordings', 'satellites', 'reports', 'visitors', 'users', 'backup'];
 /** La pestaña va en la dirección (`/settings#visitors`): sigue ahí al recargar y con el botón de atrás. */
 const tabHere = (): Tab => TABS.find((id) => location.hash === `#${id}`) ?? 'general';
 /** Las que cambian `config.toml`: llevan la barra para guardar. */
-const CONFIG_TABS: Tab[] = ['general', 'receivers', 'recordings', 'reports', 'visitors'];
+const CONFIG_TABS: Tab[] = ['general', 'receivers', 'recordings', 'satellites', 'reports', 'visitors'];
 
 /** Pantalla de configuración (`/settings`): pide iniciar sesión y edita config.toml. */
 export function Settings() {
@@ -187,6 +188,7 @@ function Editor({ onSessionLost }: { onSessionLost: () => void }) {
           />
         )}
         {tab === 'recordings' && <RecordingsSection config={draft} update={update} />}
+        {tab === 'satellites' && <SatellitesSection config={draft} update={update} />}
         {tab === 'reports' && (
           <ReportsSection config={draft} saved={loaded.config} update={update} onError={handle} />
         )}

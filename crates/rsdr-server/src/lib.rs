@@ -20,6 +20,7 @@ mod receiver;
 mod recordings;
 mod reports;
 mod rig;
+mod satellites;
 mod stats;
 mod ws;
 
@@ -59,6 +60,7 @@ impl Live {
         spots: &Arc<decode::spots::SpotStore>,
         images: &Arc<decode::images::ImageStore>,
         recordings: &Arc<recordings::Store>,
+        satellites: &Arc<satellites::Satellites>,
     ) -> anyhow::Result<Self> {
         let receivers = config
             .enabled_receivers()
@@ -81,15 +83,27 @@ impl Live {
         spots.set_hours(d.map_hours);
         let tools = Arc::new(tools);
         let (mut background, mut tasks) = (BTreeMap::new(), BTreeMap::new());
-        for (cfg, rx) in config.enabled_receivers().zip(&receivers) {
+        let enabled: Vec<_> = config.enabled_receivers().collect();
+        let sky = &config.satellites;
+        let mut passes = if sky.enabled && sky.receive {
+            background::share_out(&sky.list, &enabled)
+        } else {
+            vec![Vec::new(); enabled.len()]
+        };
+        for (i, (cfg, rx)) in enabled.iter().zip(&receivers).enumerate() {
+            let passes = background::Passes {
+                list: std::mem::take(&mut passes[i]),
+                force: sky.force,
+            };
             let shared = background::Shared {
                 rx: rx.clone(),
                 tools: tools.clone(),
                 images: images.clone(),
                 spots: spots.clone(),
                 recordings: recordings.clone(),
+                satellites: satellites.clone(),
             };
-            if let Some((status, work)) = background::start(cfg, &config.server, shared) {
+            if let Some((status, work)) = background::start(cfg, &config.server, passes, shared) {
                 background.insert(rx.id.clone(), status);
                 if cfg.recordings.iter().any(|t| t.enabled) {
                     tasks.insert(rx.id.clone(), work);
@@ -128,6 +142,7 @@ pub struct AppState {
     pub(crate) reports: reports::Reports,
     pub(crate) bookmarks: bookmarks::BookmarkStore,
     pub(crate) recordings: Arc<recordings::Store>,
+    pub(crate) satellites: Arc<satellites::Satellites>,
     pub(crate) clients: Arc<clients::Clients>,
     cpu: Arc<stats::CpuSampler>,
     reload: tokio::sync::Mutex<()>,
@@ -147,12 +162,14 @@ impl AppState {
         let olds = old.receivers.clone();
         tokio::task::spawn_blocking(move || olds.iter().for_each(|r| r.shutdown())).await?;
         self.recordings.configure(&config.recordings);
+        self.satellites.configure(&config);
         let live = Live::start(
             config,
             &self.saved,
             &self.spots,
             &self.images,
             &self.recordings,
+            &self.satellites,
         )?;
         self.reports.configure(&live.config, &self.spots);
         *self.live.write().unwrap() = Arc::new(live);
@@ -203,6 +220,7 @@ pub async fn serve(
             let _ = tokio::task::spawn_blocking(move || s.save_if_dirty()).await;
         }
     });
+    tokio::spawn(state.satellites.clone().refresh());
     let saved = state.saved.clone();
     axum::serve(
         listener,
@@ -258,6 +276,10 @@ pub fn state(mut config: Config, config_path: PathBuf) -> anyhow::Result<AppStat
         recordings::Store::path_for(&config_path),
         &config.recordings,
     ));
+    let satellites = Arc::new(satellites::Satellites::open(
+        satellites::Satellites::path_for(&config_path),
+        &config,
+    ));
     let clients = Arc::new(clients::Clients::open(Some(clients::Clients::path_for(
         &config_path,
     ))));
@@ -276,8 +298,10 @@ pub fn state(mut config: Config, config_path: PathBuf) -> anyhow::Result<AppStat
             &spots,
             &images,
             &recordings,
+            &satellites,
         )?)),
         recordings,
+        satellites,
         spots,
         images,
         config_path,
@@ -306,6 +330,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .merge(admin::routes())
         .merge(bookmarks::routes())
         .merge(recordings::routes())
+        .merge(satellites::routes())
         .merge(rig::routes());
     if state.started.legacy_protocol {
         app = app.route("/ws/", get(legacy::handler));
@@ -390,6 +415,7 @@ async fn status(
         "listeners": receivers,
         // Si quien pregunta puede ver las grabaciones, y hay.
         "recordings": recordings::offered(&state, &headers),
+        "satellites": state.satellites.enabled(),
         // Qué se está decodificando sin oyentes (`null` = nada en este momento).
         "background": live.background.iter()
             .map(|(id, s)| (id.clone(), s.borrow().clone()))

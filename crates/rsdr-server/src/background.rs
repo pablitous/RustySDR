@@ -14,10 +14,12 @@ use crate::decode::wsjt::{self, Tools};
 use crate::decode::{Context, DigitalMode, ListenMode};
 use crate::dsp::{ClientDsp, DspOutput};
 use crate::listener::params_for;
-use crate::recordings::recorder::Recorder;
+use crate::recordings::recorder::{FOLLOW, Recorder};
 use crate::recordings::{Label, Store};
+use crate::satellites::{Satellites, Track};
+use rsdr_core::Hz;
 use rsdr_core::config::{
-    BackgroundSlot, Profile, ReceiverConfig, RecordingTask, ServerConfig, USABLE,
+    BackgroundSlot, Profile, ReceiverConfig, RecordingTask, Satellite, ServerConfig, USABLE,
 };
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -45,6 +47,32 @@ pub struct Shared {
     pub images: Arc<ImageStore>,
     pub spots: Arc<SpotStore>,
     pub recordings: Arc<Store>,
+    pub satellites: Arc<Satellites>,
+}
+
+/// Los satélites que le tocan a este receptor.
+#[derive(Clone, Default)]
+pub struct Passes {
+    pub list: Vec<Satellite>,
+    pub force: bool,
+}
+
+/// Cuáles recibe cada uno: el primero que tenga un perfil para sus frecuencias.
+pub fn share_out(satellites: &[Satellite], receivers: &[&ReceiverConfig]) -> Vec<Vec<Satellite>> {
+    let mut all = vec![Vec::new(); receivers.len()];
+    for s in satellites.iter().filter(|s| s.receive) {
+        let best = |r: &ReceiverConfig| {
+            let reached = |p: &Profile| s.downlinks.iter().filter(|d| p.reaches(d.freq)).count();
+            r.profiles.iter().map(reached).max().unwrap_or(0)
+        };
+        let most = receivers.iter().map(|r| best(r)).max().unwrap_or(0);
+        if most > 0
+            && let Some(i) = receivers.iter().position(|r| best(r) == most)
+        {
+            all[i].push(s.clone());
+        }
+    }
+    all
 }
 
 /// En qué anda cada tarea, en el orden de la configuración.
@@ -95,10 +123,11 @@ struct Job {
 pub fn start(
     cfg: &ReceiverConfig,
     server: &ServerConfig,
+    passes: Passes,
     shared: Shared,
 ) -> Option<(Status, Tasks)> {
     let decodes = cfg.background.enabled && !cfg.background.slots.is_empty();
-    if !decodes && !cfg.recordings.iter().any(|t| t.enabled) {
+    if !decodes && passes.list.is_empty() && !cfg.recordings.iter().any(|t| t.enabled) {
         return None;
     }
     let region = server
@@ -108,7 +137,7 @@ pub fn start(
     let marks = bandplan::load(region).marks;
     let (tx, status) = watch::channel(None);
     let tasks = Tasks::default();
-    tokio::spawn(run(cfg.clone(), marks, shared, tx, tasks.clone()));
+    tokio::spawn(run(cfg.clone(), passes, marks, shared, tx, tasks.clone()));
     Some((status, tasks))
 }
 
@@ -119,23 +148,39 @@ struct Plan {
     reserve: bool,
 }
 
+/// Una frecuencia que alguna tarea necesita.
+#[derive(Clone, Copy, Debug)]
+struct Want {
+    freq: Hz,
+    weight: u64,
+}
+
+/// Desde acá, no espera a que se vayan.
+const FORCED: u64 = 1_000_000_000;
+
+impl Want {
+    fn new(freq: Hz, weight: u64, force: bool) -> Self {
+        let weight = weight + if force { FORCED } else { 0 };
+        Self { freq, weight }
+    }
+
+    fn recording(t: &RecordingTask) -> Self {
+        Self::new(t.freq, if t.always() { 1 } else { 100 }, t.force)
+    }
+
+    /// Los pases duran poco y no se repiten: van antes que las grabaciones. Entre dos, el más alto.
+    fn pass(freq: Hz, elevation: f64, force: bool) -> Self {
+        Self::new(freq, 1_000_000 + (elevation * 1000.0) as u64, force)
+    }
+}
+
 /// El perfil que más tareas atiende. Las que no esperan van antes, y después las que tienen horario,
 /// porque las otras graban el resto del día. A igual cantidad, el del segundo plano (así se hacen las dos
 /// cosas) o el que ya estaba.
-fn plan(
-    profiles: &[Profile],
-    tasks: &[&RecordingTask],
-    slot: Option<usize>,
-    before: Option<usize>,
-) -> Plan {
-    let weight = |t: &RecordingTask| match (t.force, t.always()) {
-        (true, _) => 10_000,
-        (_, false) => 100,
-        _ => 1,
-    };
-    let score = |p: &Profile| -> u32 {
-        let here = tasks.iter().filter(|t| p.reaches(t.freq));
-        here.map(|t| weight(t)).sum()
+fn plan(profiles: &[Profile], wants: &[Want], slot: Option<usize>, before: Option<usize>) -> Plan {
+    let score = |p: &Profile| -> u64 {
+        let here = wants.iter().filter(|w| p.reaches(w.freq));
+        here.map(|w| w.weight).sum()
     };
     let best = profiles.iter().map(&score).max().unwrap_or(0);
     if best == 0 {
@@ -150,7 +195,7 @@ fn plan(
             .filter(good)
             .or(before.filter(good))
             .or((0..profiles.len()).find(good)),
-        reserve: best >= 10_000,
+        reserve: best >= FORCED,
     }
 }
 
@@ -202,6 +247,7 @@ fn minute_of_day(ms: i64) -> u32 {
 
 async fn run(
     cfg: ReceiverConfig,
+    passes: Passes,
     marks: Vec<bandplan::Mark>,
     shared: Shared,
     status: watch::Sender<Option<Working>>,
@@ -214,12 +260,26 @@ async fn run(
     let mut running: Option<(&BackgroundSlot, Vec<oneshot::Sender<()>>)> = None;
     // Cada grabación, con la frecuencia central con la que empezó.
     let mut recorders: BTreeMap<usize, (u64, Recorder)> = BTreeMap::new();
+    // Lo que se recibe de cada satélite, por su número y el de la frecuencia.
+    let mut received: BTreeMap<(u32, usize), (u64, Reception)> = BTreeMap::new();
     loop {
         let now = wsjt::now_ms();
         let slot = cfg.background.at(minute_of_day(now));
         let index = slot.and_then(|s| rx.profiles.iter().position(|p| p.name == s.profile));
-        let active: Vec<_> = cfg.recordings.iter().filter(|t| t.active(now)).collect();
-        let next = plan(&rx.profiles, &active, index, asked.profile);
+        let active = cfg.recordings.iter().filter(|t| t.active(now));
+        let mut wants: Vec<Want> = active.map(Want::recording).collect();
+        let overhead: Vec<(&Satellite, f64)> = if passes.list.is_empty() {
+            Vec::new()
+        } else {
+            let up = shared.satellites.overhead(now);
+            let mine = |(n, e): (u32, f64)| Some((passes.list.iter().find(|s| s.norad == n)?, e));
+            up.into_iter().filter_map(mine).collect()
+        };
+        for (s, elevation) in &overhead {
+            let want = |freq| Want::pass(freq, *elevation, passes.force);
+            wants.extend(s.downlinks.iter().map(|d| want(d.freq)));
+        }
+        let next = plan(&rx.profiles, &wants, index, asked.profile);
         if next != asked {
             asked = next;
             rx.set_background(next.profile);
@@ -230,6 +290,7 @@ async fn run(
             let s = state.borrow_and_update();
             let here = (s.center_hz, &rx.profiles[s.profile]);
             record(&cfg.recordings, now, here, &shared, &mut recorders, &tasks);
+            receive(&passes.list, &overhead, here, &shared, &mut received);
             index.is_some() && s.background && Some(s.profile) == index
         };
         let target = slot.filter(|_| ready);
@@ -262,7 +323,7 @@ async fn run(
                     .into_iter()
                     .map(|job| {
                         let (stop, stopped) = oneshot::channel();
-                        tokio::spawn(decode(shared.clone(), job, stopped));
+                        tokio::spawn(decode(shared.clone(), job, None, stopped));
                         stop
                     })
                     .collect();
@@ -271,7 +332,13 @@ async fn run(
                 status.send_replace(None);
             }
         }
-        let next_minute = Duration::from_millis((60_000 - now.rem_euclid(60_000)) as u64 + 50);
+        let mut wait = 60_000 - now.rem_euclid(60_000);
+        if !passes.list.is_empty()
+            && let Some(t) = shared.satellites.next_change(now)
+        {
+            wait = wait.min(t - now);
+        }
+        let next = Duration::from_millis(wait.max(0) as u64 + 50);
         tokio::select! {
             changed = state.changed() => {
                 // El receptor se cerró: hay una configuración nueva.
@@ -280,7 +347,7 @@ async fn run(
                     return;
                 }
             }
-            _ = tokio::time::sleep(next_minute) => {}
+            _ = tokio::time::sleep(next) => {}
         }
     }
 }
@@ -320,7 +387,14 @@ fn record(
                     t.name,
                     t.freq
                 );
-                let r = Recorder::start(&shared.rx, &shared.recordings, label, mode, t.on_signal);
+                let r = Recorder::start(
+                    &shared.rx,
+                    &shared.recordings,
+                    label,
+                    mode,
+                    t.on_signal,
+                    None,
+                );
                 (center, r)
             });
             Task::Running(r.writing())
@@ -329,8 +403,83 @@ fn record(
     *tasks.0.lock().unwrap() = states;
 }
 
+/// Lo que se hace con una frecuencia de un satélite. Al soltarlo, termina.
+enum Reception {
+    Decode {
+        _stop: oneshot::Sender<()>,
+    },
+    /// Los modos que se escuchan se graban.
+    Record {
+        _recorder: Recorder,
+    },
+}
+
+fn receive(
+    mine: &[Satellite],
+    overhead: &[(&Satellite, f64)],
+    (center, profile): (u64, &Profile),
+    shared: &Shared,
+    received: &mut BTreeMap<(u32, usize), (u64, Reception)>,
+) {
+    for s in mine {
+        let up = overhead.iter().any(|(o, _)| o.norad == s.norad);
+        for (i, d) in s.downlinks.iter().enumerate() {
+            let key = (s.norad, i);
+            if !up || !profile.reaches(d.freq) {
+                received.remove(&key);
+                continue;
+            }
+            if received.get(&key).is_some_and(|(c, _)| *c == center) {
+                continue;
+            }
+            let Ok(mode) = d.mode.parse::<ListenMode>() else {
+                continue;
+            };
+            tracing::info!(
+                "receptor {}: pasa {}, {} en {}",
+                shared.rx.id,
+                s.name,
+                d.mode,
+                d.freq
+            );
+            let track = shared.satellites.track(s.norad, d.freq);
+            let reception = match mode.digital {
+                Some(digital) => {
+                    let (stop, stopped) = oneshot::channel();
+                    let job = Job {
+                        mode: digital,
+                        offset_hz: d.freq.0 as f64 - center as f64,
+                    };
+                    tokio::spawn(decode(shared.clone(), job, track, stopped));
+                    Reception::Decode { _stop: stop }
+                }
+                None => {
+                    let label = Label {
+                        freq: d.freq.0,
+                        mode: mode.name(),
+                        name: s.name.clone(),
+                    };
+                    let (rx, store) = (&shared.rx, &shared.recordings);
+                    let recorder = Recorder::start(rx, store, label, mode, true, track);
+                    Reception::Record {
+                        _recorder: recorder,
+                    }
+                }
+            };
+            received.insert(key, (center, reception));
+        }
+        let on = received.keys().any(|(n, _)| *n == s.norad);
+        shared.satellites.set_receiving(s.norad, on);
+    }
+}
+
 /// Un modo en una frecuencia, hasta que se suelta el otro extremo de `stopped`.
-async fn decode(shared: Shared, job: Job, mut stopped: oneshot::Receiver<()>) {
+async fn decode(
+    shared: Shared,
+    job: Job,
+    track: Option<Track>,
+    mut stopped: oneshot::Receiver<()>,
+) {
     let Shared {
         rx,
         tools,
@@ -355,14 +504,18 @@ async fn decode(shared: Shared, job: Job, mut stopped: oneshot::Receiver<()>) {
     };
     drop(ctx);
     decoder.tuned(job.offset_hz);
-    let dsp = decoder.needs_audio().then(|| {
-        let mut p = params_for(ListenMode {
-            demod: job.mode.underlying(),
-            digital: Some(job.mode),
-        });
-        p.offset_hz = job.offset_hz;
-        ClientDsp::spawn(&rx, p, tx.clone())
+    let mut params = params_for(ListenMode {
+        demod: job.mode.underlying(),
+        digital: Some(job.mode),
     });
+    // Los que leen el IQ siguen a la señal ellos mismos.
+    let track = track.filter(|_| decoder.needs_audio());
+    let shift = || track.as_ref().map_or(0.0, Track::shift);
+    params.offset_hz = job.offset_hz + shift();
+    let dsp = decoder
+        .needs_audio()
+        .then(|| ClientDsp::spawn(&rx, params.clone(), tx.clone()));
+    let mut follow = tokio::time::interval(FOLLOW);
     drop(tx);
     let dial = (rx.state().borrow().center_hz as f64 + job.offset_hz).max(0.0) as u64;
     let id = rx.id.clone();
@@ -371,6 +524,12 @@ async fn decode(shared: Shared, job: Job, mut stopped: oneshot::Receiver<()>) {
         tokio::select! {
             biased;
             _ = &mut stopped => break,
+            _ = follow.tick(), if track.is_some() => {
+                params.offset_hz = job.offset_hz + shift();
+                if let Some(d) = &dsp {
+                    d.update(params.clone());
+                }
+            }
             o = out.recv() => match o {
                 Some(DspOutput::Audio { rate, pcm }) if rate == wsjt::RATE => decoder.audio(&pcm, dial),
                 Some(DspOutput::Decoded(d)) => {
@@ -461,7 +620,8 @@ mod tests {
             force,
         };
         let go = |tasks: &[RecordingTask], slot, before| {
-            plan(&profiles, &tasks.iter().collect::<Vec<_>>(), slot, before)
+            let wants: Vec<Want> = tasks.iter().map(Want::recording).collect();
+            plan(&profiles, &wants, slot, before)
         };
         let ais = at("AIS (barcos)");
         // Sin tareas, lo de siempre.
@@ -485,6 +645,36 @@ mod tests {
             go(&[task(5_000_000_000, "20:00", false)], None, ais).profile,
             None
         );
+    }
+
+    #[test]
+    fn a_pass_goes_before_everything() {
+        let profiles = rsdr_core::config::default_profiles();
+        let at = |name: &str| profiles.iter().position(|p| p.name == name);
+        let meteor = Want::pass(Hz(137_900_000), 40.0, false);
+        let iss = Want::pass(Hz(145_800_000), 60.0, false);
+        let recording = Want::new(Hz(98_500_000), 100, false);
+        let go = |wants: &[Want]| plan(&profiles, wants, None, None).profile;
+        assert_eq!(go(&[recording, meteor]), at("Satélites Meteor"));
+        // Dos a la vez: el que pasa más alto.
+        let p = go(&[meteor, iss]).unwrap();
+        assert!(profiles[p].reaches(iss.freq), "{:?}", profiles[p].name);
+        // Una grabación que no espera le gana a un pase que sí.
+        let forced = Want::new(Hz(98_500_000), 100, true);
+        assert_eq!(go(&[meteor, forced]), at("FM comercial"));
+    }
+
+    #[test]
+    fn each_satellite_goes_to_a_receiver_that_reaches_it() {
+        let config = rsdr_core::Config::from_toml_str(
+            "[[receiver]]\nid = \"hf\"\n[[receiver.profile]]\nname = \"40 m\"\ncenter = \"7.1 MHz\"\n\
+             [[receiver]]\nid = \"vhf\"\n",
+        )
+        .unwrap();
+        let receivers: Vec<_> = config.receivers.iter().collect();
+        let all = share_out(&config.satellites.list, &receivers);
+        assert!(all[0].is_empty());
+        assert_eq!(all[1].len(), 3);
     }
 
     #[test]

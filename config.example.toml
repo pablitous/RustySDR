@@ -73,6 +73,31 @@ format = "opus"           # opus (unos 13 MB por hora) o wav (86 MB por hora)
 max_mb = 2000             # al pasarse se borran las más viejas; 0 = sin límite
 public = false            # true = las pueden escuchar los visitantes
 
+# Pases de satélites. Hace falta la ubicación (server.location); las órbitas se bajan de celestrak.org.
+[satellites]
+enabled = false           # calcular los pases y mostrarlos en Más → Satélites
+receive = false           # recibirlos solo, aunque no haya nadie conectado
+force = false             # true = cambiar de perfil aunque haya gente escuchando otro
+min_elevation = 15        # ignorar los pases más bajos que esto (grados sobre el horizonte)
+
+[[satellites.satellite]]
+name = "Meteor-M2-3"
+norad = 57166
+receive = true
+downlinks = [{ freq = "137.9 MHz", mode = "meteor" }, { freq = "137.1 MHz", mode = "meteor" }]
+
+[[satellites.satellite]]
+name = "Meteor-M2-4"
+norad = 59051
+receive = true
+downlinks = [{ freq = "137.9 MHz", mode = "meteor" }, { freq = "137.1 MHz", mode = "meteor" }]
+
+[[satellites.satellite]]
+name = "ISS"
+norad = 25544
+receive = true
+downlinks = [{ freq = "145.8 MHz", mode = "sstvfm" }, { freq = "145.825 MHz", mode = "packet" }]
+
 # Cada mensaje decodificado, en JSON, en el tema rustysdr/<modo>.
 [reports.mqtt]
 enabled = false
