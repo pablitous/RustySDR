@@ -17,6 +17,7 @@ import { useBroadcasts, useStations, useStationText } from '../broadcasts';
 import { tuneElsewhere } from '../tuneLink';
 import { stationText } from '../components/StationLabel';
 import { provider, usable, useKeys } from './keys';
+import { ModesFilter } from './ModesFilter';
 import { MAP_STYLE_NAMES, MAP_STYLES } from './styles';
 import { tiles } from './tiles';
 import { GridLayer } from './gridLayer';
@@ -240,6 +241,11 @@ export function MapPage() {
   const first = wanted.find((s) => usable(s, keys) || checking(s));
   const style = first && !checking(first) ? first : undefined;
   const [noTiles, setNoTiles] = useState(false);
+  /** En el celular taparía medio mapa: empieza cerrada. */
+  const [showLegend, setShowLegend] = useState(() => {
+    const saved = localStorage.getItem('rustysdr.map.legend');
+    return saved ? saved === 'on' : innerWidth > 760;
+  });
   const [showGrid, setShowGrid] = useState(() => localStorage.getItem('rustysdr.map.grid') === 'on');
   const problem = useBroadcasts((s) => s.error);
   const text = useStationText();
@@ -555,13 +561,22 @@ export function MapPage() {
   }, [visible, colorBy, now, hours, info, t]);
 
   // Los que tienen alguna estación: la lista entera es larga.
-  const modesSeen = useMemo(() => new Set(spots.map((s) => s.mode)), [spots]);
+  const modesSeen = useMemo(() => {
+    const seen = new Set(spots.map((s) => s.mode));
+    return MODES.filter((m) => m === 'ft8' || seen.has(m));
+  }, [spots]);
 
   // Las clases de barcos y aviones que hay en el mapa, para la referencia.
   const kinds = useMemo(() => {
     const seen = new Set(visible.filter((s) => s.mode === 'ais' || isPlane(s)).map(iconKind));
     return ICON_KINDS.filter((k) => seen.has(k));
   }, [visible]);
+
+  // Qué quiere decir cada color.
+  const colors: [string, string][] =
+    colorBy === 'band'
+      ? bands.map((b) => [bandColor(b), bandLabel(b, t)])
+      : modesSeen.filter((m) => modes.has(m)).map((m) => [MODE_COLORS[m], MODE_LABELS[m]]);
 
   const recent = useMemo(
     () =>
@@ -571,11 +586,13 @@ export function MapPage() {
         .slice(0, 30),
     [visible],
   );
-  const toggleMode = (m: SpotMode) =>
+  const showModes = (list: SpotMode[], on: boolean) =>
     setModes((prev) => {
       const next = new Set(prev);
-      if (next.has(m)) next.delete(m);
-      else next.add(m);
+      for (const m of list) {
+        if (on) next.add(m);
+        else next.delete(m);
+      }
       return next;
     });
 
@@ -635,6 +652,13 @@ export function MapPage() {
                 {t.map.noTiles}
               </p>
             )}
+          </section>
+          <section>
+            <h3>{t.map.modes}</h3>
+            <ModesFilter modes={modesSeen} chosen={modes} colors={MODE_COLORS} onChange={showModes} />
+          </section>
+          <section>
+            <h3>{t.map.show}</h3>
             <label className="check">
               <input
                 type="checkbox"
@@ -646,19 +670,18 @@ export function MapPage() {
               />
               {t.map.grid}
             </label>
-          </section>
-          <section>
-            <h3>{t.map.modes}</h3>
-            {MODES.filter((m) => m === 'ft8' || modesSeen.has(m)).map((m) => (
-              <label key={m} className="check">
-                <input type="checkbox" checked={modes.has(m)} onChange={() => toggleMode(m)} />
-                <span className="swatch" style={{ background: MODE_COLORS[m] }} /> {MODE_LABELS[m]}
-              </label>
-            ))}
-          </section>
-          {hasSky && (
-            <section>
-              <h3>{t.satellites.title}</h3>
+            <label className="check" title={t.stations.title}>
+              <input
+                type="checkbox"
+                checked={showStations}
+                onChange={(e) => {
+                  setShowStations(e.target.checked);
+                  localStorage.setItem('rustysdr.map.stations', e.target.checked ? 'on' : 'off');
+                }}
+              />
+              {t.map.stationsNow}
+            </label>
+            {hasSky && (
               <label className="check">
                 <input
                   type="checkbox"
@@ -668,74 +691,34 @@ export function MapPage() {
                     localStorage.setItem('rustysdr.map.satellites', e.target.checked ? 'on' : 'off');
                   }}
                 />
-                {t.satellites.showOnMap}
-              </label>
-              <p className="map-note">
+                {t.satellites.title}
                 <a href="/satellites">{t.satellites.see}</a>
-              </p>
-            </section>
-          )}
-          <section>
-            <h3>{t.stations.label}</h3>
-            <label className="check">
-              <input
-                type="checkbox"
-                checked={showStations}
-                onChange={(e) => {
-                  setShowStations(e.target.checked);
-                  localStorage.setItem('rustysdr.map.stations', e.target.checked ? 'on' : 'off');
-                }}
-              />
-              {t.stations.show}
-            </label>
-            {showStations && (
-              <>
-                <input
-                  type="search"
-                  value={search}
-                  placeholder={t.stations.search}
-                  aria-label={t.stations.search}
-                  onChange={(e) => setSearch(e.target.value)}
-                />
-                {stations ? (
-                  <p className="map-note">
-                    {t.stations.found(found.length, found.filter((s) => s.site.lat === null).length)}{' '}
-                    <a href="http://www.eibispace.de/" target="_blank" rel="noreferrer">
-                      EiBi
-                    </a>
-                  </p>
-                ) : (
-                  <p className={`map-note ${problem ? 'bad' : ''}`}>{problem ?? t.settings.loading}</p>
-                )}
-                {tuned && (
-                  <p className={`map-note ${tuned.ok ? '' : 'bad'}`} role="status">
-                    {tuned.ok ? '✓' : '✗'} {tuned.text}
-                  </p>
-                )}
-              </>
+              </label>
             )}
           </section>
-          <section>
-            <h3>{t.map.band}</h3>
-            <select value={band} onChange={(e) => setBand(e.target.value)}>
-              <option value="">{t.map.allBands}</option>
-              {bands.map((b) => (
-                <option key={b} value={b}>
-                  {bandLabel(b, t)}
-                </option>
-              ))}
-            </select>
-          </section>
-          <section>
-            <h3>{t.map.period}</h3>
-            <select value={hours} onChange={(e) => setHours(Number(e.target.value))}>
-              {PERIODS.filter((h) => h <= (info?.hours ?? 24)).map((h) => (
-                <option key={h} value={h}>
-                  {t.map.lastHours(h)}
-                </option>
-              ))}
-            </select>
-          </section>
+          <div className="map-pair">
+            <section>
+              <h3>{t.map.band}</h3>
+              <select value={band} onChange={(e) => setBand(e.target.value)}>
+                <option value="">{t.map.allBands}</option>
+                {bands.map((b) => (
+                  <option key={b} value={b}>
+                    {bandLabel(b, t)}
+                  </option>
+                ))}
+              </select>
+            </section>
+            <section>
+              <h3>{t.map.period}</h3>
+              <select value={hours} onChange={(e) => setHours(Number(e.target.value))}>
+                {PERIODS.filter((h) => h <= (info?.hours ?? 24)).map((h) => (
+                  <option key={h} value={h}>
+                    {t.map.lastHours(h)}
+                  </option>
+                ))}
+              </select>
+            </section>
+          </div>
           <section>
             <h3>{t.map.colorBy}</h3>
             <div className="seg">
@@ -746,28 +729,7 @@ export function MapPage() {
                 {t.controls.mode}
               </button>
             </div>
-            {colorBy === 'band' && (
-              <div className="legend">
-                {bands.map((b) => (
-                  <span key={b}>
-                    <span className="swatch" style={{ background: bandColor(b) }} /> {bandLabel(b, t)}
-                  </span>
-                ))}
-              </div>
-            )}
           </section>
-          {kinds.length > 0 && (
-            <section>
-              <h3>{t.map.icons}</h3>
-              <div className="legend">
-                {kinds.map((k) => (
-                  <span key={k} className="icon-key">
-                    <Icon html={kindIcon(k, 18)} /> {t.map.iconKinds[k]}
-                  </span>
-                ))}
-              </div>
-            </section>
-          )}
           <section className="recent">
             <h3>{t.map.recent}</h3>
             {recent.length === 0 && <p className="muted">{t.map.empty}</p>}
@@ -796,7 +758,62 @@ export function MapPage() {
             </ul>
           </section>
         </aside>
-        <div className="map-canvas" ref={el} />
+        <div className="map-area">
+          <div className="map-canvas" ref={el} />
+          {showStations && (
+            <div className="map-search">
+              <input
+                type="search"
+                value={search}
+                placeholder={t.stations.search}
+                aria-label={t.stations.search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+              {stations ? (
+                <p className="map-note">
+                  {t.stations.found(found.length, found.filter((s) => s.site.lat === null).length)}{' '}
+                  <a href="http://www.eibispace.de/" target="_blank" rel="noreferrer">
+                    EiBi
+                  </a>
+                </p>
+              ) : (
+                <p className={`map-note ${problem ? 'bad' : ''}`}>{problem ?? t.settings.loading}</p>
+              )}
+              {tuned && (
+                <p className={`map-note ${tuned.ok ? '' : 'bad'}`} role="status">
+                  {tuned.ok ? '✓' : '✗'} {tuned.text}
+                </p>
+              )}
+            </div>
+          )}
+          {(colors.length > 0 || kinds.length > 0) && (
+            <div className={`map-legend ${showLegend ? 'open' : ''}`}>
+              <button
+                aria-expanded={showLegend}
+                onClick={() => {
+                  setShowLegend(!showLegend);
+                  localStorage.setItem('rustysdr.map.legend', showLegend ? 'off' : 'on');
+                }}
+              >
+                {t.map.legend} <Glyph name={showLegend ? 'down' : 'up'} size={14} />
+              </button>
+              {showLegend && (
+                <div className="legend">
+                  {colors.map(([color, label]) => (
+                    <span key={label}>
+                      <span className="swatch" style={{ background: color }} /> {label}
+                    </span>
+                  ))}
+                  {kinds.map((k) => (
+                    <span key={k} className="icon-key">
+                      <Icon html={kindIcon(k, 18)} /> {t.map.iconKinds[k]}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

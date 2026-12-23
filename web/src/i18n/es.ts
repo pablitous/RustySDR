@@ -639,7 +639,6 @@ export const es = {
   stations: {
     label: 'Emisoras',
     title: 'Emisoras que están al aire ahora, sobre todo en onda corta, según los horarios de EiBi',
-    show: 'Al aire ahora, sobre todo en onda corta',
     search: 'Nombre, idioma, país o MHz',
     count: (c: number) => n(c, 'emisora', 'emisoras'),
     found: (c: number, unplaced: number) =>
@@ -832,8 +831,7 @@ export const es = {
   },
   satellites: {
     title: 'Satélites',
-    see: 'Ver los próximos pases',
-    showOnMap: 'Mostrar satélites',
+    see: 'ver pases',
     noLocation: 'Falta la ubicación del receptor para calcular los pases.',
     loading: 'Bajando las órbitas…',
     none: 'No hay pases en los próximos tres días.',
@@ -1279,6 +1277,12 @@ export const es = {
     allBands: 'Todas',
     period: 'Período',
     lastHours: (h: number) => `Últimas ${h} h`,
+    allModes: 'Todos',
+    show: 'Mostrar',
+    stationsNow: 'Emisoras al aire ahora',
+    noModes: 'Ninguno',
+    someModes: (some: number, all: number) => `${some} de ${all}`,
+    legend: 'Referencias',
     colorBy: 'Color según',
     recent: 'Últimas estaciones',
     empty: 'Todavía no hay estaciones. Elegí FT8, WSPR, JS8, APRS, AIS o ADS-B en el receptor.',

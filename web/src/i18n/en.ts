@@ -639,7 +639,6 @@ export const en: Dict = {
   stations: {
     label: 'Stations',
     title: 'Stations on the air right now, mostly shortwave, from the EiBi schedules',
-    show: 'On the air now, mostly shortwave',
     search: 'Name, language, country or MHz',
     count: (c: number) => n(c, 'station', 'stations'),
     found: (c: number, unplaced: number) =>
@@ -831,8 +830,7 @@ export const en: Dict = {
   },
   satellites: {
     title: 'Satellites',
-    see: 'See the next passes',
-    showOnMap: 'Show satellites',
+    see: 'see passes',
     noLocation: 'The location of the receiver is needed to work out the passes.',
     loading: 'Downloading the orbits…',
     none: 'There are no passes in the next three days.',
@@ -1267,6 +1265,12 @@ export const en: Dict = {
     allBands: 'All',
     period: 'Period',
     lastHours: (h: number) => `Last ${h} h`,
+    allModes: 'All',
+    show: 'Show',
+    stationsNow: 'Stations on the air now',
+    noModes: 'None',
+    someModes: (some: number, all: number) => `${some} of ${all}`,
+    legend: 'Legend',
     colorBy: 'Color by',
     recent: 'Latest stations',
     empty: 'No stations yet. Pick FT8, WSPR, JS8, APRS, AIS or ADS-B in the receiver.',

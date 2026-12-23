@@ -31,13 +31,51 @@
 }
 .recent li button:hover { background: rgb(var(--muted-rgb) / 0.1); }
 .recent .right { width: 100%; font-size: 12px; }
-.map-canvas { flex: 1; min-width: 0; background: var(--bg); }
+.map-area { flex: 1; min-width: 0; min-height: 0; position: relative; isolation: isolate; }
+.map-canvas { height: 100%; background: var(--bg); }
+/* Encima del mapa (los controles de Leaflet están en 1000). */
+.map-search, .map-legend {
+  position: absolute; z-index: 1000; box-sizing: border-box; background: rgb(var(--bg-rgb) / 0.88); color: var(--text);
+  border: 1px solid var(--line); border-radius: 10px; font-size: 13px;
+}
+.map-search { top: 10px; left: 56px; width: min(340px, calc(100% - 66px)); padding: 8px 10px; }
+.map-search input {
+  width: 100%; box-sizing: border-box; background: var(--bg); color: var(--text); border: 1px solid var(--line);
+  border-radius: 8px; padding: 6px 8px; font: inherit;
+}
+.map-legend { left: 10px; bottom: 10px; max-width: min(420px, calc(100% - 20px)); }
+.map-legend button {
+  all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 6px 10px; cursor: pointer; color: var(--muted); font-size: 12px; font-weight: 600;
+}
+.map-legend button:focus-visible { outline: 2px solid var(--accent); border-radius: 10px; }
+.map-legend .legend { margin: 0; padding: 0 10px 8px; max-height: 30vh; overflow: auto; color: var(--text); }
+.map-pair { display: flex; gap: 10px; }
+.map-pair section { flex: 1; min-width: 0; }
+.map-side .check a { margin-left: auto; color: var(--accent); font-size: 12px; }
+.map-select svg { flex: none; transform: rotate(90deg); color: var(--muted); }
+.map-select {
+  display: flex; align-items: center; justify-content: space-between;
+  width: 100%; box-sizing: border-box; text-align: left; color: var(--text); border: 1px solid var(--line); border-radius: 8px;
+  padding: 6px 4px 6px 8px; font: inherit; cursor: pointer; background: var(--bg);
+}
+.map-modes {
+  position: fixed; z-index: 30; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; padding: 8px 10px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgb(0 0 0 / 0.4); font-size: 13px;
+}
+.map-modes .check { display: flex; align-items: center; gap: 6px; padding: 4px 0; }
+.map-modes .all { border-bottom: 1px solid var(--line); margin-bottom: 4px; padding-bottom: 6px; }
 .leaflet-container { font: inherit; }
 .spot-popup { font-size: 13px; line-height: 1.4; }
 .spot-popup table { border-collapse: collapse; margin-top: 6px; font-size: 12px; }
 .spot-popup td { padding: 1px 6px 1px 0; white-space: nowrap; }
 .spot-popup tr.msg td { color: #475569; font-family: ui-monospace, Menlo, monospace; padding-bottom: 5px; }
 .spot-popup .muted { color: #64748b; }
+/* Una notebook con poca altura. */
+@media (max-height: 740px) and (min-width: 761px) {
+  .map-side { gap: 10px; }
+  .recent { flex-basis: calc(3 * var(--row) + 22px); }
+}
 @media (max-width: 760px) {
   .map-body { flex-direction: column-reverse; }
   .map-side { width: auto; height: 38%; border-right: none; border-top: 1px solid var(--line); }
