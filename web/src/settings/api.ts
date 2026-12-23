@@ -207,6 +207,8 @@ export interface Config {
   rig: { enabled: boolean; server: string };
   recordings: RecordingsCfg;
   satellites: SatellitesCfg;
+  /** `keep_days`: 0 = todos. */
+  statistics: { enabled: boolean; public: boolean; keep_days: number };
 }
 
 export interface Visitors {

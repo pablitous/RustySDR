@@ -384,6 +384,17 @@ En **Acceso**, en esa misma pantalla, hay más opciones. Vienen todas apagadas y
 Si RustySDR está detrás de un proxy inverso (nginx, Caddy, Cloudflare…), activá **Hay un proxy inverso**: si no, todos los visitantes
 aparecen con la dirección del proxy. No se puede bloquear la dirección propia, y desde la misma máquina siempre se puede entrar.
 
+## Estadísticas
+
+Se prenden en **Configuración → General** y se ven en **Más → Estadísticas**:
+
+- **Recepción:** estaciones por día, a qué hora se recibe cada banda, qué bandas rinden más y la estación más lejana de cada banda y
+  modo. Cuenta todo lo que se decodifica, con gente o en segundo plano. Se pueden mostrar también a los visitantes.
+- **Visitas:** cuántas hubo, cuánto tiempo, a qué hora, y qué perfiles y modos se escucharon. Las ve solo quien inició sesión. No se
+  guardan direcciones ni nombres, solo los totales de cada día.
+
+Los resúmenes quedan en `stats.json`, junto a `config.toml`, durante dos años (se puede cambiar).
+
 ## Segundo plano
 
 RustySDR puede seguir decodificando cuando no hay nadie conectado: junta barcos, aviones, FT8, WSPR, APRS y demás, y al entrar

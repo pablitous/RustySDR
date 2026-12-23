@@ -5,6 +5,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import './map.css';
 import type { SpotMode, Spot, Station } from '../protocol';
+import { bandLabel } from '../format';
 import { MODE_LABELS } from '../tuning';
 import { aprsSymbol } from '../aprsSymbols';
 import { Icon as Glyph } from '../components/Icon';
@@ -166,10 +167,6 @@ function ago(ms: number, now: number, t: Dict) {
   const h = Math.floor(m / 60);
   return t.common.ago(`${h} h ${m % 60 ? `${m % 60} min` : ''}`.trim());
 }
-
-/** Nombre de la banda (las de radioaficionados van en metros; la marina, traducida). */
-const bandLabel = (band: string | null | undefined, t: Dict) =>
-  band === 'VHF marina' ? t.map.marineVhf : band === 'VHF aérea' ? t.map.airVhf : (band ?? '');
 
 /** Descripción de un barco en el idioma elegido (los spots viejos traen el texto armado). */
 function shipText(s: Spot, t: Dict): string {

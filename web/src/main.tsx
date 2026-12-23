@@ -10,6 +10,7 @@ const MapPage = lazy(() => import('./map/MapPage').then((m) => ({ default: m.Map
 const Settings = lazy(() => import('./settings/Settings').then((m) => ({ default: m.Settings })));
 const RecordingsPage = lazy(() => import('./pages/RecordingsPage').then((m) => ({ default: m.RecordingsPage })));
 const SatellitesPage = lazy(() => import('./pages/SatellitesPage').then((m) => ({ default: m.SatellitesPage })));
+const StatisticsPage = lazy(() => import('./pages/StatisticsPage').then((m) => ({ default: m.StatisticsPage })));
 
 /** Cada página se descarga recién al abrirla. */
 const PAGES = {
@@ -17,6 +18,7 @@ const PAGES = {
   map: MapPage,
   recordings: RecordingsPage,
   satellites: SatellitesPage,
+  statistics: StatisticsPage,
 };
 
 function Root() {

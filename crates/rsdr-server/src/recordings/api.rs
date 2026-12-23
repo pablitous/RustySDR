@@ -24,7 +24,7 @@ pub fn routes() -> Router<Arc<AppState>> {
         .layer(axum::middleware::from_fn(with_lang))
 }
 
-fn signed_in(app: &AppState, headers: &HeaderMap) -> bool {
+pub fn signed_in(app: &AppState, headers: &HeaderMap) -> bool {
     session_token(headers).is_some_and(|t| app.sessions.user(&t).is_some())
 }
 

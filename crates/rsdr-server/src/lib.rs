@@ -21,6 +21,7 @@ mod recordings;
 mod reports;
 mod rig;
 mod satellites;
+mod statistics;
 mod stats;
 mod ws;
 
@@ -144,6 +145,7 @@ pub struct AppState {
     pub(crate) recordings: Arc<recordings::Store>,
     pub(crate) satellites: Arc<satellites::Satellites>,
     pub(crate) clients: Arc<clients::Clients>,
+    statistics: Arc<statistics::Statistics>,
     cpu: Arc<stats::CpuSampler>,
     reload: tokio::sync::Mutex<()>,
 }
@@ -163,6 +165,7 @@ impl AppState {
         tokio::task::spawn_blocking(move || olds.iter().for_each(|r| r.shutdown())).await?;
         self.recordings.configure(&config.recordings);
         self.satellites.configure(&config);
+        self.statistics.configure(&config);
         let live = Live::start(
             config,
             &self.saved,
@@ -221,7 +224,9 @@ pub async fn serve(
         }
     });
     tokio::spawn(state.satellites.clone().refresh());
+    tokio::spawn(statistics::run(state.clone()));
     let saved = state.saved.clone();
+    let statistics = state.statistics.clone();
     axum::serve(
         listener,
         router(state).into_make_service_with_connect_info::<SocketAddr>(),
@@ -229,6 +234,7 @@ pub async fn serve(
     .with_graceful_shutdown(shutdown_signal())
     .await?;
     saved.save_if_dirty();
+    statistics.save_if_dirty();
     Ok(())
 }
 
@@ -283,6 +289,10 @@ pub fn state(mut config: Config, config_path: PathBuf) -> anyhow::Result<AppStat
     let clients = Arc::new(clients::Clients::open(Some(clients::Clients::path_for(
         &config_path,
     ))));
+    let statistics = Arc::new(statistics::Statistics::open(
+        statistics::Statistics::path_for(&config_path),
+        &config,
+    ));
     let reports = reports::Reports::default();
     reports.configure(&config, &spots);
     Ok(AppState {
@@ -302,6 +312,7 @@ pub fn state(mut config: Config, config_path: PathBuf) -> anyhow::Result<AppStat
         )?)),
         recordings,
         satellites,
+        statistics,
         spots,
         images,
         config_path,
@@ -331,6 +342,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .merge(bookmarks::routes())
         .merge(recordings::routes())
         .merge(satellites::routes())
+        .merge(statistics::routes())
         .merge(rig::routes());
     if state.started.legacy_protocol {
         app = app.route("/ws/", get(legacy::handler));
@@ -416,6 +428,7 @@ async fn status(
         // Si quien pregunta puede ver las grabaciones, y hay.
         "recordings": recordings::offered(&state, &headers),
         "satellites": state.satellites.enabled(),
+        "statistics": statistics::offered(&state, &headers),
         // Qué se está decodificando sin oyentes (`null` = nada en este momento).
         "background": live.background.iter()
             .map(|(id, s)| (id.clone(), s.borrow().clone()))

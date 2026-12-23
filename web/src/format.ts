@@ -1,3 +1,5 @@
+import type { Dict } from './i18n/es';
+
 /** 145000000 → "145.000 000" (MHz con separación de miles, como en las radios). */
 export function formatMHz(hz: number): string {
   const mhz = Math.floor(hz / 1e6);
@@ -33,3 +35,7 @@ export function localTime(utc: string) {
   const [h, m] = utc.split(':').map(Number);
   return clock(new Date().setUTCHours(h, m, 0, 0));
 }
+
+/** Nombre de la banda (las de radioaficionados van en metros; la marina, traducida). */
+export const bandLabel = (band: string | null | undefined, t: Dict) =>
+  band === 'VHF marina' ? t.map.marineVhf : band === 'VHF aérea' ? t.map.airVhf : (band ?? '');

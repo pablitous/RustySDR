@@ -52,7 +52,7 @@ Una parte del manual se leyó resumida: conviene confirmar los detalles antes de
 - [x] Grabaciones en el servidor, con horario o cuando alguien habla
 - [x] Pases de satélites, con recepción automática. Los horarios coinciden con los de Skyfield; falta probar la recepción
   automática con un pase real.
-- [ ] Estadísticas
+- [x] Estadísticas de recepción y de visitas
 - [ ] Volver atrás en el tiempo
 
 ## Otros SDR

@@ -28,6 +28,28 @@ pub struct Config {
     pub recordings: RecordingsConfig,
     /// Pases de satélites.
     pub satellites: SatellitesConfig,
+    pub statistics: StatisticsConfig,
+}
+
+/// Qué se oyó y qué escucharon los visitantes, día por día.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct StatisticsConfig {
+    pub enabled: bool,
+    /// Los visitantes ven las de recepción, y no solo quien inició sesión.
+    pub public: bool,
+    /// Cuántos días se guardan. 0 = todos.
+    pub keep_days: u32,
+}
+
+impl Default for StatisticsConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            public: false,
+            keep_days: 730,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]

@@ -1,3 +1,4 @@
+import { StatisticsCard } from './StatisticsCard';
 import { Suspense, lazy, useState } from 'react';
 import type { Config, ConfigResponse } from './api';
 import { Field, NumberInput, RestartBadge, Toggle } from './fields';
@@ -246,6 +247,8 @@ export function GeneralSection({
           </Field>
         </div>
       </section>
+
+      <StatisticsCard config={config} update={update} />
 
       <section className="card">
         <h2>{g.rig}</h2>

@@ -6,7 +6,7 @@ mod api;
 mod file;
 pub mod recorder;
 
-pub use api::{offered, routes};
+pub use api::{offered, routes, signed_in};
 
 use crate::decode::images::{parse_stamp, stamp};
 use rsdr_core::config::{RecordingFormat, RecordingsConfig};

@@ -98,6 +98,12 @@ norad = 25544
 receive = true
 downlinks = [{ freq = "145.8 MHz", mode = "sstvfm" }, { freq = "145.825 MHz", mode = "packet" }]
 
+# Estadísticas de lo que se recibe y de las visitas, en Más → Estadísticas.
+[statistics]
+enabled = false
+public = false            # true = los visitantes ven las de recepción (las de visitas, nunca)
+keep_days = 730           # cuántos días se guardan; 0 = todos
+
 # Cada mensaje decodificado, en JSON, en el tema rustysdr/<modo>.
 [reports.mqtt]
 enabled = false

@@ -11,6 +11,7 @@ const GLYPHS = {
   // Botones
   menu: line('M4 7h16M4 12h16M4 17h16'),
   status: line('M5 20v-7M12 20V4M19 20V9'),
+  chart: line('M4 4v16h16M8 16v-4M12.5 16V7M17 16v-6.5'),
   map: line('M9 5 3 7v13l6-2 6 2 6-2V5l-6 2zM9 5v13M15 7v13'),
   settings:
     ring(12, 12, 3) +
