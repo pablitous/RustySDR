@@ -1,3 +1,4 @@
+import { ask } from '../ask';
 import { useState } from 'react';
 import { useT } from '../i18n';
 import { clearStatistics } from '../statistics';
@@ -10,8 +11,8 @@ export function StatisticsCard({ config, update }: { config: Config; update: (fn
   const s_ = t.statistics;
   const c = config.statistics;
   const [result, setResult] = useState<string | null>(null);
-  const clear = () => {
-    if (!confirm(s_.confirmClear)) return;
+  const clear = async () => {
+    if (!(await ask(s_.confirmClear))) return;
     clearStatistics()
       .then(() => setResult(s_.cleared))
       .catch((e: Error) => setResult(e.message));

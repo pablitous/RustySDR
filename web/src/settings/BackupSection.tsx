@@ -1,3 +1,4 @@
+import { ask } from '../ask';
 import { useRef, useState } from 'react';
 import { api } from './api';
 import { useT } from '../i18n';
@@ -19,7 +20,7 @@ export function BackupSection({ path, onError }: { path: string; onError: (e: un
       onError(new Error(b.notJson));
       return;
     }
-    if (!confirm(b.confirmRestore)) return;
+    if (!(await ask(b.confirmRestore))) return;
     setBusy(true);
     try {
       const r = await api.restore(data);

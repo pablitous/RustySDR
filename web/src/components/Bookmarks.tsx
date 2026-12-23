@@ -1,3 +1,4 @@
+import { ask } from '../ask';
 import { useEffect, useState, type FormEvent } from 'react';
 import { deleteBookmark, goTo, loadBookmarks, saveBookmark } from '../bookmarks';
 import { formatMHz } from '../format';
@@ -211,8 +212,8 @@ function Form({ mark, done }: { mark: Bookmark | null; done: () => void }) {
             type="button"
             className="chip delete"
             disabled={busy}
-            onClick={() => {
-              if (confirm(t.bookmarks.confirmDelete(mark.name))) void run(() => deleteBookmark(mark.id));
+            onClick={async () => {
+              if (await ask(t.bookmarks.confirmDelete(mark.name))) void run(() => deleteBookmark(mark.id));
             }}
           >
             {t.bookmarks.delete}

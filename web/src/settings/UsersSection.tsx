@@ -1,3 +1,4 @@
+import { ask } from '../ask';
 import { useEffect, useState } from 'react';
 import { api, type UserInfo } from './api';
 import { Field } from './fields';
@@ -40,8 +41,8 @@ export function UsersSection({ onError }: { onError: (e: unknown) => void }) {
               <button
                 className="chip danger"
                 disabled={u.user === me || users.length === 1}
-                onClick={() => {
-                  if (confirm(u_.confirmDelete(u.user))) api.removeUser(u.user).then(setUsers).catch(onError);
+                onClick={async () => {
+                  if (await ask(u_.confirmDelete(u.user))) api.removeUser(u.user).then(setUsers).catch(onError);
                 }}
               >
                 {u_.delete}

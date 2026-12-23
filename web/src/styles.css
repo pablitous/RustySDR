@@ -205,6 +205,8 @@ a.station-label:hover { color: var(--text); }
   position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 45; width: min(420px, calc(100vw - 32px));
   padding: 20px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 16px 50px rgb(0 0 0 / 0.6);
 }
+dialog.link-prompt { margin: 0; color: inherit; }
+dialog.link-prompt::backdrop { background: rgb(0 0 0 / 0.5); }
 .link-prompt p { margin: 0 0 16px; line-height: 1.5; }
 .link-prompt .actions { display: flex; flex-wrap: wrap; gap: 10px; }
 /* --- Bookmarks propios --- */

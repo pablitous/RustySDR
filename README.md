@@ -44,6 +44,12 @@ cd apps/desktop
 npx @tauri-apps/cli@2 dev
 ```
 
+La app de escritorio no necesita navegador ni servidor aparte: trae el suyo adentro. La configuración, el mapa y las demás páginas se abren
+en su propia ventana, y los enlaces a otros sitios, en tu navegador. Guarda su configuración aparte de la versión web, en
+`%APPDATA%\io.github.rustysdr.desktop` (Windows), `~/Library/Application Support/io.github.rustysdr.desktop` (macOS) o
+`~/.config/io.github.rustysdr.desktop` (Linux). Si el puerto está ocupado, usa el siguiente que esté libre. Para armar el instalador de
+tu sistema: `npx @tauri-apps/cli@2 build` en `apps/desktop`.
+
 Para trabajar en la interfaz con recarga instantánea: dejar `cargo run -p rustysdr` corriendo y, en otra terminal, `cd web && npm run dev`
 (abre http://localhost:5173 y redirige la API al servidor).
 

@@ -1,4 +1,5 @@
 // Grabaciones hechas en el servidor: escuchar, bajar y borrar.
+import { ask } from '../ask';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../components/Icon';
 import { ListenLock } from '../components/ListenLock';
@@ -91,7 +92,7 @@ export function RecordingsPage() {
     setPlaying(r);
   };
   const remove = async (files: string[]) => {
-    if (!confirm(r_.confirmRemove(files.length))) return;
+    if (!(await ask(r_.confirmRemove(files.length)))) return;
     try {
       if (playing && files.includes(playing.file)) setPlaying(null);
       await removeRecordings(files);

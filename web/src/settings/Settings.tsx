@@ -1,3 +1,4 @@
+import { holdPage, leaveTo } from '../ask';
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, type Config, type ConfigResponse, type Me } from './api';
 import { GeneralSection } from './GeneralSection';
@@ -10,7 +11,7 @@ import { VisitorsSection } from './VisitorsSection';
 import { BackupSection } from './BackupSection';
 import { Login } from './Login';
 import { LangSelect } from '../components/LangSelect';
-import { useT } from '../i18n';
+import { t as getT, useT } from '../i18n';
 import { Icon } from '../components/Icon';
 
 type Tab = 'general' | 'receivers' | 'recordings' | 'satellites' | 'reports' | 'visitors' | 'users' | 'backup';
@@ -53,7 +54,16 @@ export function Settings() {
             <Icon name="left" size={14} /> {t.settings.back}
           </button>
         ) : (
-          <a className="back" href="/">
+          <a
+            className="back"
+            href="/"
+            onClick={(e) => {
+              // Con Ctrl o Mayúsculas abre otra pestaña: de acá no se va.
+              if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+              e.preventDefault();
+              void leaveTo('/');
+            }}
+          >
             <Icon name="left" size={14} /> {t.settings.goTo}
           </a>
         )}
@@ -122,9 +132,7 @@ function Editor({ onSessionLost }: { onSessionLost: () => void }) {
   // Aviso al salir con cambios sin guardar.
   useEffect(() => {
     if (!dirty) return;
-    const onLeave = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener('beforeunload', onLeave);
-    return () => window.removeEventListener('beforeunload', onLeave);
+    return holdPage(() => getT().common.leaveUnsaved);
   }, [dirty]);
 
   if (!loaded || !draft) return <p className="settings-loading">{t.settings.loadingConfig}</p>;

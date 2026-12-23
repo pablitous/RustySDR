@@ -1,3 +1,4 @@
+import { holdPage } from '../ask';
 import { useEffect, useState } from 'react';
 import { recorder, useRecorder } from '../recorder';
 import { scanner, useScan, type ScanSource } from '../scanner';
@@ -5,7 +6,7 @@ import { formatMHz } from '../format';
 import { connection } from '../connection';
 import { IQ_WIDTHS, iqMegabytes, useIqRecorder } from '../iqRecorder';
 import { useApp } from '../store';
-import { useT } from '../i18n';
+import { t as getT, useT } from '../i18n';
 import { Icon } from './Icon';
 
 const clock = (s: number) =>
@@ -27,9 +28,7 @@ export function ScanRecord() {
   // Cerrar la página perdería lo grabado.
   useEffect(() => {
     if (!on && !iqOn) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
+    return holdPage(() => getT().common.leaveRecording);
   }, [on, iqOn]);
 
   return (

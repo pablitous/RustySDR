@@ -1,3 +1,4 @@
+import { ask } from '../ask';
 import { useCallback, useEffect, useState } from 'react';
 import { api, type AccessCfg, type Config, type Visitors } from './api';
 import { Field, NumberInput, Toggle } from './fields';
@@ -72,8 +73,8 @@ export function VisitorsSection({
                 </button>
                 <button
                   className="chip danger"
-                  onClick={() => {
-                    if (confirm(v_.confirmBan(c.ip)))
+                  onClick={async () => {
+                    if (await ask(v_.confirmBan(c.ip)))
                       void api.ban(c.ip, c.name ?? '', null).then(setData).catch(onError);
                   }}
                 >
@@ -225,8 +226,8 @@ export function VisitorsSection({
           <button
             type="button"
             className="chip danger align-end"
-            onClick={() => {
-              if (confirm(v_.confirmClear)) api.clearChat().catch(onError);
+            onClick={async () => {
+              if (await ask(v_.confirmClear)) api.clearChat().catch(onError);
             }}
           >
             {v_.clear}

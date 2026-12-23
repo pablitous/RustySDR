@@ -1,3 +1,4 @@
+import { ask } from '../ask';
 import { Fragment, useEffect, useState } from 'react';
 import { api, formatHz, parseHz, type Config, type ProfileCfg, type ReceiverCfg } from './api';
 import { BackgroundCard } from './BackgroundCard';
@@ -155,8 +156,8 @@ function ReceiverCard({
         <button
           className="chip danger"
           disabled={total === 1}
-          onClick={() => {
-            if (confirm(x_.confirmDelete(r.name || r.id))) update((c) => void c.receiver.splice(index, 1));
+          onClick={async () => {
+            if (await ask(x_.confirmDelete(r.name || r.id))) update((c) => void c.receiver.splice(index, 1));
           }}
         >
           {x_.deleteReceiver}

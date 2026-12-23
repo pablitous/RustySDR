@@ -12,6 +12,10 @@ export const es = {
   common: {
     language: 'Idioma',
     close: 'Cerrar',
+    accept: 'Aceptar',
+    cancel: 'Cancelar',
+    leaveUnsaved: 'Hay cambios sin guardar. ¿Salir igual?',
+    leaveRecording: 'Hay una grabación en curso, y si salís se pierde. ¿Salir igual?',
     map: 'Mapa',
     settings: 'Configuración',
     auto: 'Auto',

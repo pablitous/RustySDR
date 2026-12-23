@@ -14,6 +14,10 @@ export const en: Dict = {
   common: {
     language: 'Language',
     close: 'Close',
+    accept: 'OK',
+    cancel: 'Cancel',
+    leaveUnsaved: 'You have unsaved changes. Leave anyway?',
+    leaveRecording: 'A recording is in progress and will be lost. Leave anyway?',
     map: 'Map',
     settings: 'Settings',
     auto: 'Auto',
