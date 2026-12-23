@@ -19,7 +19,8 @@ export const plain = (s: string) =>
 
 const NUMBER = '\\d+(?:[.,]\\d*)?';
 const RANGE = new RegExp(`(${NUMBER})(?:\\s*[-–]\\s*|\\s+(?:a|to)\\s+)(${NUMBER})\\s*(mhz|khz)?(?!\\S)`, 'g');
-const SINGLE = new RegExp(`(?<!\\S)(${NUMBER})(?:\\s*(mhz|khz))?(?!\\S)`, 'g');
+// Con el espacio de adelante capturado: Safari no entiende `(?<!` hasta la 16.4 y dejaba la página en negro.
+const SINGLE = new RegExp(`(^|\\s)(${NUMBER})(?:\\s*(mhz|khz))?(?!\\S)`, 'g');
 
 /** Las frecuencias que empiezan como lo escrito: «14.2» va de 14,2 a 14,3 MHz. */
 function typed(number: string, unit?: string): Span[] {
@@ -44,7 +45,7 @@ export function parseSearch(search: string): Term[] {
       terms.push({ text: null, spans: [[from, to]] });
       return ' ';
     })
-    .replace(SINGLE, (_, n: string, unit?: string) => {
+    .replace(SINGLE, (_, _before: string, n: string, unit?: string) => {
       terms.push({ text: unit ? null : n, spans: typed(n, unit) });
       return ' ';
     });

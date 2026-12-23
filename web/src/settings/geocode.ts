@@ -22,12 +22,19 @@ interface Answer {
 const cache = new Map<string, unknown>();
 let next = 0;
 
+/** Como `AbortSignal.timeout`, que Safari no tiene hasta la 16. */
+function timeout(ms: number): AbortSignal {
+  const c = new AbortController();
+  setTimeout(() => c.abort(), ms);
+  return c.signal;
+}
+
 async function ask<T>(url: string): Promise<T> {
   if (cache.has(url)) return cache.get(url) as T;
   const wait = next - Date.now();
   next = Math.max(next, Date.now()) + 1100;
   if (wait > 0) await new Promise((done) => setTimeout(done, wait));
-  const r = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+  const r = await fetch(url, { signal: timeout(15_000) });
   if (!r.ok) throw new Error(`${r.status}`);
   const data = (await r.json()) as T;
   cache.set(url, data);
@@ -61,7 +68,7 @@ export async function placeAt(server: string, lat: number, lon: number): Promise
 /** Metros sobre el nivel del mar del terreno. */
 export async function altitudeAt(lat: number, lon: number): Promise<number | null> {
   const r = await fetch(`https://api.open-meteo.com/v1/elevation?latitude=${lat}&longitude=${lon}`, {
-    signal: AbortSignal.timeout(15_000),
+    signal: timeout(15_000),
   });
   if (!r.ok) throw new Error(`${r.status}`);
   const m = ((await r.json()) as { elevation?: number[] }).elevation?.[0];

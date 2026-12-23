@@ -10,5 +10,6 @@ export default defineConfig({
       '/ws/': { target: 'ws://localhost:8073', ws: true },
     },
   },
-  build: { outDir: 'dist', emptyOutDir: true },
+  // La app de Mac usa el Safari del sistema: el 15.4 es el de macOS Monterey 12.3.
+  build: { outDir: 'dist', emptyOutDir: true, target: ['safari15.4', 'chrome111', 'firefox114'] },
 });

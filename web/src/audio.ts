@@ -4,17 +4,26 @@
 /** Audio acumulado como máximo, en segundos. */
 export const MAX_BUFFER_S = 0.6;
 
-/** Audio en espera de sonar, sin cortes. Va también adentro del AudioWorklet, así que no puede usar nada de afuera. */
+/**
+ * Audio en espera de sonar, sin cortes. Va también adentro del AudioWorklet, así que no puede usar nada de afuera.
+ * Por eso los campos van con `declare` y se inicializan en el constructor: si no, al compilar para Safari
+ * viejo quedan a cargo de una función auxiliar que está afuera, y no se oye nada.
+ */
 class Queue {
-  private queue: Float32Array[] = [];
-  private offset = 0;
-  private playing = false;
-  buffered = 0;
-  played = 0;
-  private target: number;
-  private max: number;
+  declare private queue: Float32Array[];
+  declare private offset: number;
+  declare private playing: boolean;
+  declare buffered: number;
+  declare played: number;
+  declare private target: number;
+  declare private max: number;
 
   constructor(rate: number, maxSeconds: number) {
+    this.queue = [];
+    this.offset = 0;
+    this.playing = false;
+    this.buffered = 0;
+    this.played = 0;
     this.target = rate * 0.15; // 150 ms antes de empezar
     this.max = rate * maxSeconds; // con más que esto acumulado se descarta lo viejo
   }
