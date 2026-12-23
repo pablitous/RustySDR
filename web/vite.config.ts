@@ -11,5 +11,6 @@ export default defineConfig({
     },
   },
   // La app de Mac usa el Safari del sistema: el 15.4 es el de macOS Monterey 12.3.
+  // Si cambia, actualizar «Sistemas compatibles» en el README y `minimumSystemVersion` en tauri.conf.json.
   build: { outDir: 'dist', emptyOutDir: true, target: ['safari15.4', 'chrome111', 'firefox114'] },
 });

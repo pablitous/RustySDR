@@ -15,6 +15,18 @@ y la imagen de Docker, en `ghcr.io/pablitous/rustysdr` (ver [Docker](#docker)).
 Los instaladores todavía no están firmados. En Windows, si aparece el aviso azul: **Más información → Ejecutar de todas formas**.
 En macOS, la primera vez hay que autorizarlo en **Ajustes del Sistema → Privacidad y seguridad → Abrir igualmente**.
 
+### Sistemas compatibles
+
+| | Desde |
+| --- | --- |
+| Windows | 10, de 64 bits |
+| macOS | 12.3 (Monterey), Intel o Apple Silicon |
+| Linux | Ubuntu 22.04, Debian 12 o equivalentes, en PC de 64 bits |
+| Docker | PC (amd64) o ARM de 64 bits (arm64) |
+| Navegador, para la versión web | Safari 15.4, Chrome o Edge 111, Firefox 114 |
+
+La app usa el motor web del sistema: en un Linux más viejo puede abrir en negro, y macOS avisa que no es compatible.
+
 ## Estructura
 
 | Carpeta | Contenido |
