@@ -143,7 +143,8 @@ export interface DecodersCfg {
   decoding_depth: number;
   map_hours: number;
   map_style: MapStyle;
-  /** Falta si está vacía. */
+  /** Faltan si están vacías. */
+  carto_key?: string;
   stadia_key?: string;
 }
 

@@ -551,6 +551,7 @@ async fn map_session(
             "station": rsdr_core::protocol::Station::from(&live.config.server),
             "hours": live.config.decoders.map_hours,
             "map_style": live.config.decoders.map_style,
+            "carto_key": live.config.decoders.carto_key,
             "stadia_key": live.config.decoders.stadia_key,
             "spots": app.spots.snapshot(),
         })))

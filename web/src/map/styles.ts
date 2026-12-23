@@ -67,5 +67,3 @@ export const MAP_STYLES: Record<MapStyle, Style> = {
 };
 export const MAP_STYLE_NAMES = Object.keys(MAP_STYLES) as MapStyle[];
 
-export const isStadia = (style: MapStyle) => style.startsWith('stadia-');
-

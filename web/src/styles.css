@@ -521,8 +521,8 @@ code { font-size: 12px; background: rgb(var(--muted-rgb) / 0.12); padding: 1px 5
 .report-state { margin: -4px 0 12px 26px; font-size: 13px; color: var(--muted); }
 .report-state.ok { color: var(--ok); }
 .report-state.bad { color: var(--warn); }
-.wsjt-status .ok { color: var(--ok); }
-.wsjt-status .bad { color: var(--warn); }
+.wsjt-status .ok, .key-state.ok { color: var(--ok); }
+.wsjt-status .bad, .key-state.bad { color: var(--warn); }
 
 /* --- APRS --- */
 .aprs-list { list-style: none; margin: 0; padding: 0; }

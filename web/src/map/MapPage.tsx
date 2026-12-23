@@ -16,7 +16,8 @@ import { ICON_KINDS, iconKind, kindIcon, spotIcon } from './icons';
 import { useBroadcasts, useStations, useStationText } from '../broadcasts';
 import { tuneElsewhere } from '../tuneLink';
 import { stationText } from '../components/StationLabel';
-import { MAP_STYLE_NAMES, MAP_STYLES, isStadia } from './styles';
+import { provider, usable, useKeys } from './keys';
+import { MAP_STYLE_NAMES, MAP_STYLES } from './styles';
 import { tiles } from './tiles';
 import { GridLayer } from './gridLayer';
 import { drawStations } from './stationsLayer';
@@ -31,6 +32,7 @@ interface Init {
   station: Station;
   hours: number;
   map_style: MapStyle;
+  carto_key: string;
   stadia_key: string;
   spots: Spot[];
 }
@@ -223,7 +225,16 @@ export function MapPage() {
   const { sky } = useSky(hasSky && showSky && !locked);
   const skyLayer = useRef<L.LayerGroup | null>(null);
   const [chosenStyle, setChosenStyle] = useState(savedStyle);
-  const style = chosenStyle ?? info?.map_style;
+  const keys = useKeys({ carto: info?.carto_key, stadia: info?.stadia_key });
+  // El elegido; si pide una clave que falta o no sirve, el de este receptor, y si tampoco, el que anda siempre.
+  // Mientras se comprueba la clave, ninguno.
+  const checking = (s: MapStyle) => {
+    const who = provider(s);
+    return !!who && keys[who] === 'checking';
+  };
+  const wanted: MapStyle[] = info ? [...(chosenStyle ? [chosenStyle] : []), info.map_style, 'osm'] : [];
+  const first = wanted.find((s) => usable(s, keys) || checking(s));
+  const style = first && !checking(first) ? first : undefined;
   const [noTiles, setNoTiles] = useState(false);
   const [showGrid, setShowGrid] = useState(() => localStorage.getItem('rustysdr.map.grid') === 'on');
   const problem = useBroadcasts((s) => s.error);
@@ -317,13 +328,14 @@ export function MapPage() {
   }, []);
 
   // El fondo. Hasta saber cuál es el de este receptor no se pide ninguno.
-  const stadiaKey = info?.stadia_key ?? '';
+  const service = style && provider(style);
+  const tileKey = (service && info?.[`${service}_key`]) || '';
   useEffect(() => {
     if (!map.current || !style) return;
     setNoTiles(false);
-    const layer = tiles(style, stadiaKey, setNoTiles).addTo(map.current);
+    const layer = tiles(style, tileKey, setNoTiles).addTo(map.current);
     return () => void layer.remove();
-  }, [style, stadiaKey]);
+  }, [style, tileKey]);
   const dark = !!style && !!MAP_STYLES[style].dark;
   useEffect(() => {
     if (!map.current || !showGrid) return;
@@ -606,7 +618,7 @@ export function MapPage() {
               }}
             >
               {!style && <option value="">…</option>}
-              {MAP_STYLE_NAMES.map((s) => (
+              {MAP_STYLE_NAMES.filter((s) => usable(s, keys)).map((s) => (
                 <option key={s} value={s}>
                   {MAP_STYLES[s].label}
                 </option>
@@ -614,7 +626,7 @@ export function MapPage() {
             </select>
             {noTiles && style && (
               <p className="map-note bad" role="status">
-                {isStadia(style) ? t.map.noStadia : t.map.noTiles}
+                {t.map.noTiles}
               </p>
             )}
             <label className="check">

@@ -31,7 +31,8 @@ map_hours = 24                  # horas que queda cada estación en el mapa (spo
 # Mapa de fondo de quien no eligió otro: osm, opentopo, esri-topo, esri-street, esri-imagery, esri-natgeo, esri-gray,
 # carto-positron, carto-dark, carto-voyager, stadia-alidade o stadia-dark.
 map_style = "osm"
-# stadia_key = ""               # los de Stadia la piden si se entra por un nombre público (gratis en stadiamaps.com)
+# carto_key = ""                # clave para los de CARTO (gratis en carto.com/basemaps/apikey); sin ella no aparecen
+# stadia_key = ""               # clave para los de Stadia (gratis en client.stadiamaps.com); sin ella no aparecen
 
 # Visitantes. En los números, 0 = sin límite; no alcanzan a quien inició sesión.
 [access]

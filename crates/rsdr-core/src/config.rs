@@ -510,7 +510,10 @@ pub struct DecodersConfig {
     pub map_hours: u32,
     /// El mapa de fondo de quien no eligió otro.
     pub map_style: MapStyle,
-    /// Clave de Stadia Maps. Va en la dirección de cada imagen: la ve cualquiera que abra el mapa.
+    /// Claves de CARTO y de Stadia Maps: sin ellas, sus mapas no se pueden elegir. Van en la dirección de cada
+    /// imagen: las ve cualquiera que abra el mapa.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub carto_key: String,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub stadia_key: String,
 }
@@ -543,6 +546,7 @@ impl Default for DecodersConfig {
             decoding_depth: 3,
             map_hours: 24,
             map_style: MapStyle::Osm,
+            carto_key: String::new(),
             stadia_key: String::new(),
         }
     }

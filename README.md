@@ -510,8 +510,8 @@ con locator se ubican en el **Mapa** (`/map`), con filtros por modo, banda y per
   (`C:\WSJT\wsjtx\bin`, `/Applications/wsjtx.app`, `/usr/bin`). Si está en otro lado, indicá la carpeta en
   Configuración → General. Ahí también se ve si los encontró.
 - El mapa de fondo se elige en una lista: OpenStreetMap, OpenTopoMap, los de Esri (con el satelital), los de CARTO y los de
-  Stadia. Cada uno ve el que eligió; el que se ve de entrada se pone en **Configuración → General**. Los de Stadia piden
-  una clave, gratuita, si se entra al receptor por un nombre público.
+  Stadia. Cada uno ve el que eligió; el que se ve de entrada se pone en **Configuración → General → Mapa**. Los de CARTO
+  y los de Stadia piden una clave, gratuita, que se pone ahí mismo: sin una que sirva, no aparecen en la lista.
 - **Cuadros QTH (Maidenhead)** dibuja la grilla de locators, más fina a medida que se acerca el mapa: `GF`, `GF05`, `GF05te`.
 - Las estaciones del mapa se guardan 24 h (configurable) en `spots.jsonl`, junto a `config.toml`.
 - Se decodifica mientras haya alguien en ese modo, aunque no tenga el audio prendido.
