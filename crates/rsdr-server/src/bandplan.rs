@@ -115,6 +115,7 @@ fn listen_mode(signal: &str, underlying: Option<&str>, freq: u64) -> String {
     let signal = match signal {
         "meteor-lrpt" => "meteor",
         "page" => "pocsag",
+        "lora-aprs" => "lora",
         s => s,
     };
     if let Ok(m) = signal.parse::<crate::decode::ListenMode>() {
@@ -141,6 +142,7 @@ fn dial_label(signal: &str) -> String {
     match signal {
         "packet" => "APRS".into(),
         "cwskimmer" => "CW".into(),
+        "lora-aprs" => "LoRa APRS".into(),
         s => s.to_uppercase(),
     }
 }

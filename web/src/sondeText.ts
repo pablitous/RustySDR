@@ -4,7 +4,8 @@ import { locale } from './i18n';
 import type { SondeInfo } from './protocol';
 
 export const num = (v: number, digits = 0) =>
-  v.toLocaleString(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  // Sin el signo de «−0».
+  (Number(v.toFixed(digits)) || 0).toLocaleString(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
 /** Altura, si sube o baja, velocidad y rumbo. */
 export function sondeFlight(s: SondeInfo, t: Dict): string {

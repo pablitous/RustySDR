@@ -42,6 +42,9 @@ pub struct Spot {
     /// Datos de una radiosonda: modelo, altura, temperatura… (el indicativo es su número de serie).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sonde: Option<serde_json::Value>,
+    /// Datos de una estación de LoRa: red, nombre, altura, batería…
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lora: Option<serde_json::Value>,
     /// Nombre de un barco (el indicativo es el MMSI), o vuelo de un avión.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
@@ -212,11 +215,13 @@ impl SpotStore {
             ais: ais_info(d),
             adsb: d.adsb.clone(),
             sonde: d.sonde.clone(),
+            lora: d.lora.clone(),
             name: d
                 .ais
                 .as_ref()
                 .and_then(|a| a["name"].as_str())
                 .or_else(|| d.adsb.as_ref()?["flight"].as_str())
+                .or_else(|| d.lora.as_ref()?["name"].as_str())
                 .map(String::from),
             course: d
                 .aprs
@@ -224,11 +229,13 @@ impl SpotStore {
                 .or(d.ais.as_ref())
                 .or(d.adsb.as_ref())
                 .or(d.sonde.as_ref())
+                .or(d.lora.as_ref())
                 .and_then(|a| a["course"].as_f64()),
             speed_kmh: d
                 .aprs
                 .as_ref()
                 .or(d.sonde.as_ref())
+                .or(d.lora.as_ref())
                 .and_then(|a| a["speed_kmh"].as_f64())
                 .or_else(|| {
                     d.ais

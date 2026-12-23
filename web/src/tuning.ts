@@ -32,7 +32,7 @@ export const DIGITAL: Record<
   {
     label: string;
     /** Con qué panel se muestran los mensajes. */
-    panel: 'wsjt' | 'aprs' | 'ais' | 'text' | 'image' | 'call' | 'pager' | 'plane' | 'acars' | 'sensor' | 'sonde' | 'report' | 'skimmer';
+    panel: 'wsjt' | 'aprs' | 'ais' | 'text' | 'image' | 'call' | 'pager' | 'plane' | 'acars' | 'sensor' | 'sonde' | 'lora' | 'report' | 'skimmer';
     /** Paso de sintonía (Hz). */
     step: number;
     /** Duración del ciclo (ms), en los modos que decodifican por ciclos. */
@@ -57,6 +57,7 @@ export const DIGITAL: Record<
   vdl2: { label: 'VDL2', panel: 'acars', step: 25_000 },
   hfdl: { label: 'HFDL', panel: 'acars', step: 1000 },
   sonde: { label: 'Sonde', panel: 'sonde', step: 10_000 },
+  lora: { label: 'LoRa', panel: 'lora', step: 5_000 },
   ism: { label: 'ISM', panel: 'sensor', step: 10_000 },
   cwdecoder: { label: 'CW Decoder', panel: 'text', step: 10 },
   cwskimmer: { label: 'CW Skimmer', panel: 'skimmer', step: 1_000 },

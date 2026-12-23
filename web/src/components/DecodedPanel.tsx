@@ -13,6 +13,7 @@ import { PlanePanel } from './PlanePanel';
 import { ReportPanel } from './ReportPanel';
 import { SensorPanel } from './SensorPanel';
 import { SkimmerPanel } from './SkimmerPanel';
+import { LoraPanel } from './LoraPanel';
 import { SondePanel } from './SondePanel';
 import { TextPanel } from './TextPanel';
 import { useT } from '../i18n';
@@ -46,6 +47,7 @@ const PANELS = {
   acars: AcarsPanel,
   sensor: SensorPanel,
   sonde: SondePanel,
+  lora: LoraPanel,
   report: ReportPanel,
   skimmer: SkimmerPanel,
 };

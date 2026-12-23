@@ -68,6 +68,34 @@ impl Ax25 {
         })
     }
 
+    /// De un paquete en formato TNC2, como lo mandan los que usan LoRa.
+    pub fn from_tnc2(line: &[u8]) -> Option<Self> {
+        let end = line
+            .iter()
+            .position(|b| b"\r\n\0".contains(b))
+            .unwrap_or(line.len());
+        let line = &line[..end];
+        let colon = line.iter().position(|b| *b == b':')?;
+        let (source, rest) = std::str::from_utf8(&line[..colon]).ok()?.split_once('>')?;
+        let mut path = rest.split(',').map(String::from);
+        let call = |s: &str| {
+            (1..=10).contains(&s.trim_end_matches('*').len())
+                && s.bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'*')
+        };
+        let dest = path.next()?;
+        let path: Vec<String> = path.collect();
+        if !call(source) || !call(&dest) || !path.iter().all(|p| call(p)) {
+            return None;
+        }
+        Some(Self {
+            source: source.into(),
+            dest,
+            path,
+            info: line[colon + 1..].to_vec(),
+        })
+    }
+
     /// Quién, a quién y por dónde pasó, hasta los dos puntos.
     fn header(&self) -> String {
         let mut s = format!("{}>{}", self.source, self.dest);
@@ -80,7 +108,7 @@ impl Ax25 {
     }
 
     /// Formato TNC2 sin tocar el contenido, que puede no ser texto.
-    fn raw(&self) -> Vec<u8> {
+    pub fn raw(&self) -> Vec<u8> {
         let mut s = self.header().into_bytes();
         s.extend(&self.info);
         s
@@ -140,18 +168,18 @@ impl Aprs {
         match t {
             '!' | '=' => a.position(body),
             '/' | '@' => {
-                if body.len() > 7 {
-                    a.position(&body[7..]);
+                if let Some(rest) = body.get(7..) {
+                    a.position(rest);
                 }
             }
-            ';' if body.len() >= 17 => {
+            ';' if body.is_char_boundary(9) && body.is_char_boundary(17) => {
                 a.kind = "object";
                 a.name = body[..9].trim().to_string();
                 a.position(&body[17..]);
                 a.kind = "object";
             }
             ')' => {
-                if let Some(end) = body[..body.len().min(10)].find(['!', '_']) {
+                if let Some(end) = body.find(['!', '_']).filter(|i| *i < 10) {
                     a.name = body[..end].trim().to_string();
                     a.position(&body[end + 1..]);
                 }
@@ -197,18 +225,35 @@ impl Aprs {
         a
     }
 
+    /// Lo que la interfaz muestra del paquete.
+    pub fn details(&self, p: &Ax25) -> serde_json::Value {
+        serde_json::json!({
+            "source": p.source,
+            "kind": self.kind,
+            "comment": self.comment,
+            "speed_kmh": self.speed_kmh,
+            "course": self.course,
+            "altitude_m": self.altitude_m,
+            "weather": self.weather,
+            "path": p.path,
+        })
+    }
+
     fn position(&mut self, s: &str) {
         self.kind = "position";
         let b = s.as_bytes();
         if b.len() >= 19 && b[0].is_ascii_digit() {
             // Sin comprimir: DDMM.mmN/DDDMM.mmW>
-            let (Some(lat), Some(lon)) = (parse_lat(&s[0..8]), parse_lon(&s[9..18])) else {
+            let (Some(lat), Some(lon)) = (
+                s.get(..8).and_then(parse_lat),
+                s.get(9..18).and_then(parse_lon),
+            ) else {
                 return;
             };
             self.lat = Some(lat);
             self.lon = Some(lon);
             self.symbol = Some(format!("{}{}", b[8] as char, b[18] as char));
-            self.extension(&s[19..]);
+            self.extension(s.get(19..).unwrap_or(""));
         } else if b.len() >= 13 {
             // Comprimida: tabla, 4 bytes de latitud y 4 de longitud en base 91, símbolo, cs, tipo.
             let (Some(y), Some(x)) = (base91(&b[1..5]), base91(&b[5..9])) else {
@@ -405,8 +450,11 @@ fn parse_weather_ext(comment: &mut String) -> Option<Weather> {
     let mut rest = comment.as_str();
     if b.len() >= 7 && b[3] == b'/' {
         w.wind_dir = rest[..3].parse().ok();
-        w.wind_kmh = rest[4..7].parse::<f64>().ok().map(|mph| mph * 1.609);
-        rest = &rest[7..];
+        w.wind_kmh = rest
+            .get(4..7)
+            .and_then(|s| s.parse::<f64>().ok())
+            .map(|mph| mph * 1.609);
+        rest = rest.get(7..).unwrap_or("");
     }
     let mut out = String::new();
     let w = parse_weather_fields(rest, w, &mut out);
@@ -420,8 +468,11 @@ fn parse_weather(s: &str, comment: &mut String) -> Option<Weather> {
     let mut rest = s;
     if s.len() >= 8 && s.starts_with('c') && s.as_bytes()[4] == b's' {
         w.wind_dir = s[1..4].parse().ok();
-        w.wind_kmh = s[5..8].parse::<f64>().ok().map(|mph| mph * 1.609);
-        rest = &s[8..];
+        w.wind_kmh = s
+            .get(5..8)
+            .and_then(|s| s.parse::<f64>().ok())
+            .map(|mph| mph * 1.609);
+        rest = s.get(8..).unwrap_or("");
     }
     parse_weather_fields(rest, w, comment)
 }
@@ -495,16 +546,7 @@ pub fn to_decoded(frame: &[u8], time: i64, freq: u64) -> Option<rsdr_core::proto
         lat: a.lat,
         lon: a.lon,
         symbol: a.symbol.clone(),
-        aprs: Some(serde_json::json!({
-            "source": p.source,
-            "kind": a.kind,
-            "comment": a.comment,
-            "speed_kmh": a.speed_kmh,
-            "course": a.course,
-            "altitude_m": a.altitude_m,
-            "weather": a.weather,
-            "path": p.path,
-        })),
+        aprs: Some(a.details(&p)),
         ..Default::default()
     })
 }
@@ -524,6 +566,36 @@ mod tests {
 
     fn near(a: Option<f64>, b: f64) -> bool {
         a.is_some_and(|a| (a - b).abs() < 0.001)
+    }
+
+    /// Lo que llega del aire puede traer cualquier cosa: nunca tiene que cortar el programa.
+    #[test]
+    fn odd_text_is_harmless() {
+        for t in ['!', '/', '@', ';', ')', ':', '_', '>', '`', 'T', 'x'] {
+            for n in 0..24 {
+                for tail in [
+                    "ñandú 12/34 c123s456",
+                    "3436.00S/05822.50W_123/45é",
+                    "9é99.99N/01620.00E_",
+                ] {
+                    let _ = Aprs::parse(&pkt("APRS", &format!("{t}{}{tail}", "1".repeat(n))));
+                    let _ = Aprs::parse(&pkt("APRS", &format!("{t}{}é{tail}", "1".repeat(n))));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn reads_tnc2() {
+        let p = Ax25::from_tnc2(b"LU1ABC-7>APLT00,WIDE1-1*:>hola\0\0").unwrap();
+        assert_eq!(
+            (p.source.as_str(), p.dest.as_str(), p.info.as_slice()),
+            ("LU1ABC-7", "APLT00", &b">hola"[..])
+        );
+        assert_eq!(p.tnc2(), "LU1ABC-7>APLT00,WIDE1-1*:>hola");
+        for bad in ["hola", "a b>c:d", ">b:c", "A>B,una ruta:x"] {
+            assert!(Ax25::from_tnc2(bad.as_bytes()).is_none(), "{bad}");
+        }
     }
 
     #[test]

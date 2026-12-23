@@ -30,7 +30,11 @@ export type IconKind =
   | 'balloon'
   | 'drone'
   | 'vehicle'
-  | 'obstacle';
+  | 'obstacle'
+  // LoRa
+  | 'node'
+  | 'repeater'
+  | 'paraglider';
 
 interface Shape {
   color: string;
@@ -216,6 +220,30 @@ const SHAPES: Record<IconKind, Shape> = {
     turns: false,
     svg: `<path d="M0,-13 L13,11 H-13 Z" fill="currentColor" ${EDGE}/><path d="M0,-5 V3" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><circle cy="7" r="1.6" fill="#fff"/>`,
   },
+  node: {
+    color: '#c084fc',
+    size: 24,
+    turns: false,
+    svg:
+      `<path d="M4,-4 V-14" stroke="#0b0f14" stroke-width="4.6" stroke-linecap="round"/><path d="M4,-4 V-14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>` +
+      `<rect x="-7" y="-5" width="14" height="18" rx="2.5" fill="currentColor" ${EDGE}/><rect x="-4" y="-2" width="8" height="6" rx="1" ${DECK}/>`,
+  },
+  repeater: {
+    color: '#c084fc',
+    size: 28,
+    turns: false,
+    svg:
+      `<path d="M0,-6 L-7,14 M0,-6 L7,14 M-3,3 H3 M-5,9 H5 M-6,-13 Q-10,-7 -6,-1 M6,-13 Q10,-7 6,-1" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>` +
+      `<circle cy="-7" r="3" fill="currentColor" ${EDGE}/>`,
+  },
+  paraglider: {
+    color: '#c084fc',
+    size: 30,
+    turns: false,
+    svg:
+      `<path d="M-12,-3 L0,10 L12,-3 M-5,-7 L0,10 L5,-7" fill="none" stroke="currentColor" stroke-width="1.2"/>` +
+      `<path d="M-14,-2 C-10,-16 10,-16 14,-2 C8,-9 -8,-9 -14,-2 Z" fill="currentColor" ${EDGE}/><circle cy="11" r="3" fill="#fff" ${EDGE}/>`,
+  },
 };
 
 /** Clase de barco, según el código de tipo de AIS. */
@@ -260,7 +288,23 @@ const PLANES: Record<string, IconKind> = {
   C5: 'obstacle',
 };
 
+/** Lo que usa LoRa: casi todo son nodos fijos; con FANET, lo que vuela. */
+const LORA: Record<string, IconKind> = {
+  repeater: 'repeater',
+  room: 'repeater',
+  station: 'repeater',
+  paraglider: 'paraglider',
+  hangglider: 'paraglider',
+  balloon: 'balloon',
+  glider: 'glider',
+  plane: 'light',
+  helicopter: 'helicopter',
+  drone: 'drone',
+  vehicle: 'vehicle',
+};
+
 export function iconKind(s: Spot): IconKind {
+  if (s.mode === 'lora') return LORA[s.lora?.role ?? ''] ?? 'node';
   if (s.mode === 'dsc' || s.mode === 'dscvhf') return shipKind(undefined);
   if (s.mode === 'sonde') return 'balloon';
   if (s.mode !== 'ais') return PLANES[s.adsb?.category ?? ''] ?? 'jet';
@@ -284,6 +328,7 @@ function color(s: Spot, kind: IconKind): string {
   if (s.adsb?.squawk && ALERTS.includes(s.adsb.squawk)) return '#ef4444';
   if (s.adsb?.on_ground && SHAPES[kind].color === SHAPES.jet.color) return '#94a3b8';
   if (s.mode === 'sonde') return '#f472b6';
+  if (s.mode === 'lora') return s.lora?.role === 'distress' ? '#ef4444' : SHAPES.node.color;
   if (s.mode === 'vdl2' || s.mode === 'hfdl') return '#22d3ee';
   return SHAPES[kind].color;
 }

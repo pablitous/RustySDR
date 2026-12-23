@@ -38,6 +38,7 @@ export type SpotMode =
   | 'vdl2'
   | 'hfdl'
   | 'sonde'
+  | 'lora'
   | 'dsc'
   | 'dscvhf';
 /** Modos que dan texto corrido. */
@@ -241,6 +242,49 @@ export interface SondeInfo {
   messages: number;
 }
 
+/** Lo que se entiende de una trama de LoRa. */
+export interface LoraInfo {
+  net: 'aprs' | 'meshtastic' | 'meshcore' | 'meshcom' | 'lorawan' | 'fanet';
+  /** `text`, `position`, `node`, `telemetry`, `weather`, `encrypted`… */
+  kind: string;
+  /** Quién transmite, y su nombre si se conoce. */
+  id?: string;
+  name?: string;
+  short?: string;
+  /** A quién; nada si es para todos. */
+  to?: string;
+  to_name?: string;
+  /** Canal, o de quién es la red. */
+  channel?: string;
+  text?: string;
+  /** Qué es: `repeater`, `paraglider`… */
+  role?: string;
+  /** Cuántas veces se repitió, y por dónde pasó. */
+  hops?: number;
+  via?: string;
+  altitude_m?: number;
+  speed_kmh?: number;
+  course?: number;
+  climb_ms?: number;
+  satellites?: number;
+  temperature_c?: number;
+  humidity?: number;
+  pressure_hpa?: number;
+  wind_dir?: number;
+  wind_kmh?: number;
+  gust_kmh?: number;
+  /** Por ciento. */
+  battery?: number;
+  voltage?: number;
+  counter?: number;
+  port?: number;
+  size?: number;
+  /** Cómo llegó: velocidad, ancho y corrimiento de la frecuencia (Hz). */
+  sf: number;
+  bw: number;
+  offset_hz: number;
+}
+
 /** Un mensaje decodificado (FT8, FT4, WSPR). */
 export interface Decoded {
   mode: SpotMode | PagerModeName | DeviceModeName | ReportModeName | SkimmerModeName;
@@ -263,6 +307,7 @@ export interface Decoded {
   ais?: AisInfo;
   adsb?: AircraftInfo;
   sonde?: SondeInfo;
+  lora?: LoraInfo;
   /** Mensaje de un avión o para un avión (`callsign` es la matrícula). */
   acars?: {
     flight?: string | null;
@@ -380,6 +425,7 @@ export interface Spot {
   adsb?: AircraftInfo;
   /** Datos de la radiosonda (`callsign` es su número de serie). */
   sonde?: SondeInfo;
+  lora?: LoraInfo;
   /** Nombre del barco (AIS: `callsign` es el MMSI), o vuelo del avión. */
   name?: string;
   course?: number;

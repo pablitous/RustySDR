@@ -20,7 +20,7 @@ const KEEP_ON_AIR: [&str; 4] = ["TCPIP", "TCPXX", "NOGATE", "RFONLY"];
 
 /// El paquete como lo espera APRS-IS; `None` si no corresponde pasarlo.
 fn gate(h: &Heard, igate: &str) -> Option<Vec<u8>> {
-    if h.decoded.mode != "packet" {
+    if !matches!(h.decoded.mode.as_str(), "packet" | "lora") {
         return None;
     }
     let raw = h.decoded.raw.as_deref()?;

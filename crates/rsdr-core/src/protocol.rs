@@ -367,6 +367,9 @@ pub struct Decoded {
     /// Lo que mandó una radiosonda: modelo, altura, temperatura…
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sonde: Option<serde_json::Value>,
+    /// Lo que se entiende de una trama de LoRa: red, quién, a quién, texto, altura…
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lora: Option<serde_json::Value>,
     /// Lo que mandó un sensor (ISM), tal como lo entrega `rtl_433`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ism: Option<serde_json::Value>,

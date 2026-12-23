@@ -322,6 +322,24 @@ El panel y el mapa muestran la posición, la altura y hasta dónde llegó, si su
 modelo, la temperatura, la humedad y la presión. Los formatos se conocen por el trabajo de
 [rs1729](https://github.com/rs1729/RS) y de [DF9DQ](https://github.com/einergehtnochrein/ra-firmware).
 
+## LoRa: APRS, Meshtastic, MeshCore y otras redes
+
+**LoRa** recibe las redes de mensajes y de sensores que usan esa modulación. Sintonizá la frecuencia de la red: la velocidad
+(SF7 a SF12), el ancho (62,5 a 500 kHz) y de qué red es se reconocen solos.
+
+| Red | Dónde | Qué se lee |
+|---|---|---|
+| APRS por LoRa | 433,775 MHz (868 MHz en algunos países) | Todo: posiciones, mensajes, clima y estado |
+| Meshtastic | 919,875 MHz en la Argentina, 906,875 en Estados Unidos, 869,525 en Europa | Quién le habla a quién, y los canales con la clave pública de fábrica: mensajes, nombres, posiciones y telemetría |
+| MeshCore | 910,525, 923,125 u 869,618 MHz, según el país | Los anuncios de los nodos y el canal público; lo privado queda cifrado |
+| MeshCom | 433,175 MHz | Mensajes y posiciones |
+| LoRaWAN | 915 a 928 MHz, u 868 MHz | Quién transmite y cuánto; el contenido va cifrado con la clave de cada sensor |
+| FANET | 920,8 MHz (868,2 en Europa) | Parapentes, aladeltas y estaciones de viento |
+
+Hay dos perfiles: «LoRa APRS 70 cm» y «LoRa 33 cm (Meshtastic)». Si tu red usa otra frecuencia, cambiásela al perfil. Lo que
+trae posición se ve en el mapa. Las estaciones de APRS por LoRa también se pasan a APRS-IS, si está activado. Los nombres de
+los nodos llegan cada varias horas: mientras tanto se ve su número.
+
 ## Sensores: ISM
 
 **ISM** muestra lo que mandan los termómetros, estaciones meteorológicas, sensores de neumáticos, medidores y otros

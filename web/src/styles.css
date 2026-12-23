@@ -551,6 +551,7 @@ select.chip { padding: 5px 8px; }
 .decoded-wrap.closed .decoded-toggle { width: 30px; }
 .decoded-toggle-text { writing-mode: vertical-rl; font-size: 12px; letter-spacing: 0.04em; white-space: nowrap; }
 .decoded-wrap .decoded { border-left: none; }
+.lora-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .aprs-detail.ais, .aprs-text.ais, .aprs-path.ais { padding-left: 26px; }
 @media (max-width: 900px) and (min-height: 501px) {
   .workspace.with-decoded .decoded-wrap.open { height: 40%; }

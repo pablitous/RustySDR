@@ -18,6 +18,7 @@ rsdr-core = { path = "crates/rsdr-core" }
 rsdr-dsp = { path = "crates/rsdr-dsp" }
 rsdr-device = { path = "crates/rsdr-device" }
 rsdr-server = { path = "crates/rsdr-server" }
+aes = "0.9"
 anyhow = "1"
 axum = { version = "0.8", features = ["ws"] }
 clap = { version = "4", features = ["derive", "env"] }

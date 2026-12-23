@@ -589,8 +589,16 @@ waterfall_auto = true
 name = "LoRa APRS 70 cm"
 center = "434 MHz"
 sample_rate = "2.4 MHz"
-mode = "packet"
+mode = "lora"
 start_freq = "433.775 MHz"
+waterfall_auto = true
+
+[[receiver.profile]]
+name = "LoRa 33 cm (Meshtastic)"
+center = "920.5 MHz"
+sample_rate = "2.4 MHz"
+mode = "lora"
+start_freq = "919.875 MHz"
 waterfall_auto = true
 
 [[receiver.profile]]

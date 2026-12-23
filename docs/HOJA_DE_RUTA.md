@@ -27,6 +27,9 @@ Una parte del manual se leyó resumida: conviene confirmar los detalles antes de
   Rust: habría que sumar una biblioteca en C. En la Argentina, además, no hay emisoras de DAB ni de HD Radio.
 - [x] Radiosondas (RS41, DFM, M10, M20 y MTS01), probadas con grabaciones reales de cada una, menos las DFM06 y DFM17. La M10 de
   la grabación no tenía GPS: falta ver una con posición.
+- [x] LoRa: APRS, Meshtastic, MeshCore, MeshCom, LoRaWAN y FANET. La señal está probada con grabaciones reales (MeshCore en
+  923 MHz y LoRa a SF7 en 868 MHz) y con señales generadas para el resto de las velocidades. El contenido de Meshtastic,
+  MeshCom y FANET se probó con tramas armadas según su documentación: falta verlo con tramas del aire.
 - [x] SELCALL (cinco tonos), DTMF y SELCAL de aviones
 - [x] EAS
 - [x] Aviones en 978 MHz (UAT), que se usan en Estados Unidos. Los mensajes están comparados con los de dump978, pero
