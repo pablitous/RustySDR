@@ -10,6 +10,7 @@ import { clock } from './format';
 import { currentLang, t, useLang } from './i18n';
 import { expandRow } from './reducedRow';
 import { liveImage } from './liveImage';
+import { iqRecorder } from './iqRecorder';
 import { recorder } from './recorder';
 import {
   AudioFlags,
@@ -79,6 +80,7 @@ class Connection {
     };
     ws.onclose = () => {
       const { image, calls, goodbye, locked, set } = useApp.getState();
+      iqRecorder.end();
       // La imagen a medio recibir ya no va a terminar; si se guardó, está en la lista al reabrir.
       set({
         status: 'closed',
@@ -221,6 +223,20 @@ class Connection {
   }
 
   /** Vuelve atrás esos segundos; `null` = en vivo. */
+  /** Graba el IQ crudo alrededor de lo sintonizado. */
+  recordIq(khz: number) {
+    const { rx, tunedOffset } = useApp.getState();
+    if (!rx) return;
+    const freq = rx.center_hz + tunedOffset;
+    iqRecorder.prepare(freq, khz);
+    this.send({ type: 'iq', freq, rate: khz * 1000 });
+  }
+
+  stopIq() {
+    this.send({ type: 'iq', freq: 0, rate: null });
+    iqRecorder.end();
+  }
+
   rewind(seconds: number | null) {
     const { rewind, image, calls, set } = useApp.getState();
     if (!rewind) return;
@@ -273,6 +289,7 @@ class Connection {
           modes: msg.modes,
           chat: msg.chat,
           recordFormat: msg.record_format,
+          iqKhz: msg.iq_khz,
           station: msg.station,
           profileChange: msg.profile_change,
           lightWaterfall: msg.light_waterfall,
@@ -320,6 +337,13 @@ class Connection {
         break;
       case 'rewind':
         app.set({ rewind: { available: msg.available, delay: msg.delay } });
+        break;
+      case 'iq_start':
+        iqRecorder.begin(msg.freq, msg.rate, msg.time);
+        break;
+      case 'iq_end':
+        iqRecorder.end();
+        app.set({ error: msg.message });
         break;
       case 'noise_reduction':
         app.set({ nrAutoDb: msg.db });
@@ -418,6 +442,8 @@ class Connection {
       if (!samples) return;
       recorder.push(samples, this.audioRate);
       audioPlayer.push(samples);
+    } else if (data[0] === FrameKind.Iq) {
+      iqRecorder.push(payload, data[1] === 1);
     } else if (data[0] === FrameKind.SecondaryWaterfall) {
       for (const fn of this.audioRowListeners) fn(payload);
     } else if (data[0] === FrameKind.Image) {

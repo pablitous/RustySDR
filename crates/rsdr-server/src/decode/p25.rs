@@ -541,9 +541,15 @@ impl P25 {
             |c: &CallInfo| c.channel == Some(channel) && c.to.as_deref() == Some(&to.to_string());
         if let Some((call, seen)) = self.assigned.iter_mut().find(|(c, _)| same(c)) {
             *seen = self.now;
-            // El aviso que se repite no dice quién habla: se completa cuando llega el que sí.
-            if from != 0 && call.from.is_none() {
+            // El aviso que se repite no dice quién habla ni si va cifrada: se completa cuando llega el que sí.
+            let old = call.clone();
+            if from != 0 {
                 call.from = Some(from.to_string());
+            }
+            if let Some(o) = options {
+                (call.emergency, call.encrypted) = (o & 0x80 != 0, o & 0x40 != 0);
+            }
+            if *call != old {
                 out.push(Event::Call(call.clone()));
             }
             return;
@@ -909,13 +915,14 @@ mod tests {
 
     #[test]
     fn the_control_channel_tells_where_each_call_goes() {
-        // La llamada llega antes que las frecuencias.
+        // La llamada llega antes que las frecuencias, y quién habla, al final.
         let blocks = [
-            coded(0x00, [0x40, 0x10, 0x08, 0x00, 0x65, 0x01, 0x02, 0x03]),
+            coded(0x02, [0x10, 0x08, 0x00, 0x65, 0x10, 0x08, 0x00, 0x65]),
             coded(0x3D, [0x10, 0x00, 0x00, 0x64, 0x0A, 0x21, 0xFE, 0x80]),
             coded(0x80 | 0x3B, [0, 0xBE, 0xE0, 0x01, 0xF3, 0x10, 0x05, 0]),
         ];
-        let bits = frame(7, &slice(&blocks.concat()));
+        let who = coded(0x80, [0x40, 0x10, 0x08, 0x00, 0x65, 0x01, 0x02, 0x03]);
+        let bits = [frame(7, &slice(&blocks.concat())), frame(7, &slice(&who))].concat();
         for noise_hz in [0.0, 600.0] {
             let hz = air(&[bits.clone(), bits.clone()].concat(), -800.0, noise_hz);
             let mut p = P25::new(RATE, 851_000_000);

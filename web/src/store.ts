@@ -91,6 +91,8 @@ export interface AppStore {
   chat: ChatLine[] | null;
   /** Formato de las grabaciones, según la configuración del servidor. */
   recordFormat: RecordFormat;
+  /** Ancho máximo del IQ crudo que se puede bajar (kHz); 0 = no se puede. */
+  iqKhz: number;
   station: Station | null;
   /** Último aviso de la administración, hasta que se cierra. */
   announcement: string | null;
@@ -162,6 +164,7 @@ export const useApp = create<AppStore>((set) => ({
   error: null,
   chat: null,
   recordFormat: 'wav',
+  iqKhz: 0,
   station: null,
   announcement: null,
   goodbye: null,

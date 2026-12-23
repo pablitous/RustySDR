@@ -28,7 +28,7 @@ Una parte del manual se leyó resumida: conviene confirmar los detalles antes de
 - [ ] TETRA: falta. Es una radio entera aparte (π/4-DQPSK, cuatro tiempos), y su voz usa un códec que solo se consigue como
   código de la norma, sin permiso claro para distribuirlo. Se puede hacer sin voz: redes, celdas y llamadas.
 - [ ] Transcribir voz a texto: OpenWebRX+ usa Whisper. Haría falta un servidor de Whisper aparte, configurable.
-- [ ] Bajar el IQ crudo de lo que se escucha.
+- [x] Bajar el IQ crudo de lo que se escucha, configurable y apagado por defecto.
 - [ ] Imágenes del satélite Elektro-L (LRIT en banda L, 1691 MHz): hace falta una antena parabólica y un amplificador.
 - FreeDV y RADE: no se hacen por ahora. Los modos de FreeDV que se pueden portar (700D y 1600) se están retirando del programa oficial,
   y el que los reemplaza (RADE) es una red neuronal que necesita sus propios archivos y bibliotecas.

@@ -12,6 +12,7 @@ mod clients;
 pub mod decode;
 mod dsp;
 mod http;
+mod iq;
 mod legacy;
 mod listener;
 pub mod persist;

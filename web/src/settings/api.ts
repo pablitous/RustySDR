@@ -25,6 +25,8 @@ export interface ServerCfg {
   audio_quality: 'low' | 'normal' | 'high';
   /** Memoria para volver atrás, en MB por receptor; 0 = apagado. */
   rewind_mb: number;
+  iq_khz: number;
+  iq_public: boolean;
 }
 
 export interface ProfileCfg {

@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { recorder, useRecorder } from '../recorder';
 import { scanner, useScan, type ScanSource } from '../scanner';
 import { formatMHz } from '../format';
+import { connection } from '../connection';
+import { IQ_WIDTHS, iqMegabytes, useIqRecorder } from '../iqRecorder';
 import { useApp } from '../store';
 import { useT } from '../i18n';
 import { Icon } from './Icon';
@@ -15,6 +17,8 @@ export function ScanRecord() {
   const audioOn = useApp((s) => s.audioOn);
   const format = useApp((s) => s.recordFormat);
   const { on, seconds } = useRecorder();
+  const iqOn = useIqRecorder((s) => s.on);
+  const canIq = useApp((s) => s.iqKhz > 0);
 
   // Sin audio no llega nada que grabar: se cierra el archivo.
   useEffect(() => {
@@ -22,11 +26,11 @@ export function ScanRecord() {
   }, [audioOn, on]);
   // Cerrar la página perdería lo grabado.
   useEffect(() => {
-    if (!on) return;
+    if (!on && !iqOn) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
-  }, [on]);
+  }, [on, iqOn]);
 
   return (
     <div className="group scan-record">
@@ -40,7 +44,76 @@ export function ScanRecord() {
       >
         <span className="rec-dot" aria-hidden /> {on ? clock(seconds) : 'REC'}
       </button>
+      {canIq && <Iq />}
       <Scan />
+    </div>
+  );
+}
+
+/** Grabar un pedazo de la banda sin demodular. */
+function Iq() {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const { on, seconds, freq, khz } = useIqRecorder();
+  const most = useApp((s) => s.iqKhz);
+  const band = useApp((s) => (s.rx?.sample_rate ?? 0) / 1000);
+  const tuned = useApp((s) => (s.rx ? s.rx.center_hz + s.tunedOffset : 0));
+  const widths = IQ_WIDTHS.filter((w) => w <= most && w <= band);
+  const width = widths.includes(khz) ? khz : (widths.at(-1) ?? 0);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
+
+  return (
+    <div className="scan">
+      <button
+        className={`chip rec ${on ? 'on' : ''}`}
+        aria-expanded={on ? undefined : open}
+        aria-label={t.iq.title}
+        title={on ? t.iq.stop(formatMHz(freq)) : t.iq.title}
+        onClick={() => (on ? connection.stopIq() : setOpen(!open))}
+      >
+        {on ? (
+          <>
+            <span className="rec-dot" aria-hidden /> IQ {clock(seconds)}
+          </>
+        ) : (
+          'IQ'
+        )}
+      </button>
+      {open && !on && (
+        <>
+          <div className="popover-backdrop" onClick={() => setOpen(false)} />
+          <div className="popover" role="dialog" aria-label={t.iq.title}>
+            <label>
+              {t.iq.width(formatMHz(tuned))}
+              <select value={width} onChange={(e) => useIqRecorder.setState({ khz: Number(e.target.value) })}>
+                {widths.map((w) => (
+                  <option key={w} value={w}>
+                    {t.iq.option(w, Math.round(iqMegabytes(w)))}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="actions">
+              <button
+                className="play"
+                disabled={!width}
+                onClick={() => {
+                  setOpen(false);
+                  connection.recordIq(width);
+                }}
+              >
+                <span>{t.iq.start}</span>
+              </button>
+            </div>
+            <p className="hint">{t.iq.hint}</p>
+          </div>
+        </>
+      )}
     </div>
   );
 }

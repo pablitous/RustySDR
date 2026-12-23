@@ -5,6 +5,7 @@ use crate::audio::AudioEncoder;
 use crate::clients::{Bye, Notice, Visitor};
 use crate::decode::ListenMode;
 use crate::dsp::DspOutput;
+use crate::iq::IqTap;
 use crate::listener::Listener;
 use crate::rewind::Replay;
 use axum::extract::ws::{Message, Utf8Bytes, WebSocket, WebSocketUpgrade};
@@ -112,6 +113,32 @@ fn demod_state(l: &Listener) -> ServerMessage {
     }
 }
 
+/// Cómo quedó el IQ crudo: empezó, o no se puede.
+fn iq_state(iq: Option<&IqTap>, rx: &crate::ReceiverHandle, lang: Lang) -> Message {
+    text(&match iq {
+        Some(i) => ServerMessage::IqStart {
+            freq: i.freq,
+            rate: i.rate,
+            time: rx.clock(),
+        },
+        None => {
+            let why = tr!(
+                "La grabación de IQ terminó: ese ancho no entra en la banda que se está recibiendo.",
+                "The IQ recording ended: that width does not fit in the band being received."
+            );
+            ServerMessage::IqEnd {
+                message: why.get(lang).to_string(),
+            }
+        }
+    })
+}
+
+/// Cambió la banda, o el momento que se escucha: sigue en otro archivo, si la frecuencia todavía entra.
+fn restart_iq(iq: &mut Option<IqTap>, rx: &crate::ReceiverHandle, lang: Lang) -> Message {
+    *iq = iq.take().and_then(|i| IqTap::start(rx, i.freq, i.rate));
+    iq_state(iq.as_ref(), rx, lang)
+}
+
 /// Menos que esto es lo mismo que en vivo (ms).
 const LIVE: i64 = 2_000;
 
@@ -170,6 +197,11 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>, who: Visitor) -> any
             return Ok(());
         }
     };
+    let iq_khz = if guest && !app.config.server.iq_public {
+        0
+    } else {
+        app.config.server.iq_khz
+    };
     let chat_on = app.config.access.chat;
     let mut chat = clients.chat_events();
 
@@ -191,6 +223,7 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>, who: Visitor) -> any
                 ProfileChange::Everyone
             },
             light_waterfall: guest && access.waterfall.limits().is_some(),
+            iq_khz,
             greeting: Some(access.welcome.trim().to_string()).filter(|w| !w.is_empty()),
         }))
         .await?;
@@ -219,6 +252,8 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>, who: Visitor) -> any
     // Cascada chica del audio, en los modos digitales que decodifican el audio.
     let mut spectrum = rsdr_dsp::AudioSpectrum::new(AUDIO_FFT);
     let mut spectrum_seq = 0u16;
+    let mut iq: Option<IqTap> = None;
+    let mut iq_seq = 0u16;
 
     loop {
         tokio::select! {
@@ -269,6 +304,23 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>, who: Visitor) -> any
                     socket.send(text(&l.decoder_status(lang))).await?;
                 }
                 l.report(&seat);
+                if iq.as_ref().is_some_and(|i| !i.same_band(s.center_hz, s.sample_rate)) {
+                    socket.send(restart_iq(&mut iq, &l.rx, lang)).await?;
+                }
+            }
+            piece = async { iq.as_mut().expect("hay IQ").next().await }, if iq.is_some() => {
+                let Some(piece) = piece else {
+                    socket.send(restart_iq(&mut iq, &l.rx, lang)).await?;
+                    continue;
+                };
+                iq_seq = iq_seq.wrapping_add(1);
+                let header = FrameHeader {
+                    kind: FrameKind::Iq,
+                    flags: piece.gap as u8,
+                    seq: iq_seq,
+                    timestamp_ms: started.elapsed().as_millis() as u32,
+                };
+                socket.send(Message::Binary(header.encode(&piece.samples).into())).await?;
             }
             _ = rewind_tick.tick(), if live.history.enabled() => {
                 if replay.as_ref().is_some_and(Replay::ended) {
@@ -431,6 +483,9 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>, who: Visitor) -> any
                                 if r.id != l.rx.id {
                                     replay = None;
                                     l.switch_receiver(r.clone());
+                                    if let Some(i) = &mut iq {
+                                        i.outdate();
+                                    }
                                     live = r.clone();
                                     rows = l.rx.attend().await;
                                     state = l.rx.state();
@@ -491,7 +546,18 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>, who: Visitor) -> any
                             rows = rx.subscribe_rows();
                             l.switch_moment(rx);
                             socket.send(rewind_state(&live, replay.as_ref())).await?;
+                            if iq.is_some() {
+                                socket.send(restart_iq(&mut iq, &l.rx, lang)).await?;
+                            }
                         }
+                    }
+                    Ok(ClientMessage::Iq { rate: None, .. }) => iq = None,
+                    Ok(ClientMessage::Iq { freq, rate: Some(rate) }) => {
+                        iq = None;
+                        if IqTap::allowed(rate, iq_khz) {
+                            iq = IqTap::start(&l.rx, freq, rate);
+                        }
+                        socket.send(iq_state(iq.as_ref(), &l.rx, lang)).await?;
                     }
                     Ok(ClientMessage::Active) => seat.active(),
                     Ok(ClientMessage::Ping { t }) => socket.send(text(&ServerMessage::Pong { t })).await?,

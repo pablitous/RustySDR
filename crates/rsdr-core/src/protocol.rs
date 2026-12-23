@@ -80,6 +80,11 @@ pub enum ClientMessage {
     Rewind {
         seconds: Option<f64>,
     },
+    /// Bajar IQ crudo alrededor de `freq`, con esas muestras por segundo; `null` = parar.
+    Iq {
+        freq: u64,
+        rate: Option<u32>,
+    },
     /// Hay alguien usando la página: la visita no está inactiva.
     Active,
     Ping {
@@ -123,12 +128,25 @@ pub enum ServerMessage {
         /// Mensaje de bienvenida.
         #[serde(default)]
         greeting: Option<String>,
+        /// Ancho máximo del IQ crudo que puede bajar (kHz); 0 = no puede.
+        #[serde(default)]
+        iq_khz: u32,
     },
     /// Hace falta la contraseña para escuchar; el servidor cierra la conexión.
     Locked,
     /// En `seconds` termina el horario de visitas.
     Closing {
         seconds: u32,
+    },
+    /// Empieza el IQ crudo pedido, o sigue en otro archivo: `time` es de cuándo es (ms desde 1970).
+    IqStart {
+        freq: u64,
+        rate: u32,
+        time: i64,
+    },
+    /// El IQ crudo terminó sin que se pidiera.
+    IqEnd {
+        message: String,
     },
     /// Mensaje nuevo en el chat.
     Chat(ChatLine),
@@ -457,6 +475,8 @@ pub enum FrameKind {
     SecondaryWaterfall = 0x03,
     /// Renglones de una imagen: el primero (u16 LE) y los puntos en RGB. `seq` es la imagen.
     Image = 0x04,
+    /// IQ crudo: pares de 16 bits (LE). `flags` 1 = antes se perdió un pedazo.
+    Iq = 0x05,
 }
 
 /// Cabecera de 8 bytes: tipo, flags, secuencia (u16 LE), marca de tiempo en ms (u32 LE).

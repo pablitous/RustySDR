@@ -4,6 +4,7 @@ import { Suspense, lazy, useState } from 'react';
 import { formatHz, parseHz, type Config, type ConfigResponse } from './api';
 import { Field, NumberInput, RestartBadge, Toggle } from './fields';
 import { RECORD_FORMATS, type RecordFormat } from '../encoders';
+import { IQ_WIDTHS } from '../iqRecorder';
 import { LANGS, type Lang, locale, useT } from '../i18n';
 
 // Con el mapa (Leaflet), que se carga solo si hace falta.
@@ -186,6 +187,36 @@ export function GeneralSection({
           </select>
         </Field>
         <p className="hint">{g.recordingHint}</p>
+      </section>
+
+      <section className="card">
+        <h2>{g.iq}</h2>
+        <Toggle
+          label={g.iqEnable}
+          checked={s.iq_khz > 0}
+          onChange={(v) => update((c) => void (c.server.iq_khz = v ? 48 : 0))}
+          hint={g.iqHint}
+        />
+        {s.iq_khz > 0 && (
+          <>
+            <Field label={g.iqWidth} hint={g.iqWidthHint}>
+              <select value={s.iq_khz} onChange={(e) => update((c) => void (c.server.iq_khz = Number(e.target.value)))}>
+                {/* Uno puesto a mano en el archivo puede no ser de los de la lista. */}
+                {[...new Set([...IQ_WIDTHS, s.iq_khz])].map((w) => (
+                  <option key={w} value={w}>
+                    {g.iqWidthOption(w, ((w * 32) / 1000).toLocaleString(locale(), { maximumFractionDigits: 1 }))}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Toggle
+              label={g.iqPublic}
+              checked={s.iq_public}
+              onChange={(v) => update((c) => void (c.server.iq_public = v))}
+              hint={g.iqPublicHint}
+            />
+          </>
+        )}
       </section>
 
       <section className="card">

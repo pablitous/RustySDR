@@ -130,6 +130,8 @@ export type ClientMessage =
   | { type: 'voice_slot'; slot: number | null }
   | { type: 'waterfall'; width: number | null; lo?: number; span?: number }
   | { type: 'rewind'; seconds: number | null }
+  /** Bajar IQ crudo alrededor de esa frecuencia; `rate` nulo = parar. */
+  | { type: 'iq'; freq: number; rate: number | null }
   | { type: 'active' }
   | { type: 'ping'; t: number }
   | { type: 'chat'; name: string; text: string };
@@ -482,7 +484,11 @@ export type ServerMessage =
       light_waterfall: boolean;
       /** Mensaje de bienvenida. */
       greeting: string | null;
+      /** Ancho máximo del IQ crudo que puede bajar (kHz); 0 = no puede. */
+      iq_khz: number;
     }
+  | { type: 'iq_start'; freq: number; rate: number; time: number }
+  | { type: 'iq_end'; message: string }
   | ({ type: 'chat' } & ChatLine)
   | { type: 'locked' }
   | { type: 'closing'; seconds: number }
@@ -513,6 +519,7 @@ export const FrameKind = {
   Audio: 0x02,
   SecondaryWaterfall: 0x03,
   Image: 0x04,
+  Iq: 0x05,
 } as const;
 /** Fila de cascada completa, o reducida para ahorrar datos. */
 export const WaterfallFlags = { Full: 0, Reduced: 1 } as const;

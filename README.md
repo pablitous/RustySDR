@@ -385,6 +385,11 @@ La grabación se arma en tu navegador: no ocupa lugar en el servidor, y el volum
 **Configuración → General → Grabaciones**: WAV, MP3, FLAC (igual al WAV, pero más chico) u Opus (el que menos ocupa). Si el navegador
 no puede grabar en el elegido, guarda en WAV y avisa.
 
+**IQ** graba la señal sin demodular, para volver a decodificarla o analizarla con SDR#, SDR++, HDSDR, GNU Radio y otros. Viene
+apagado: se habilita en **Configuración → General → IQ crudo**, con el ancho máximo (de 12 a 768 kHz) y si pueden usarlo los
+visitantes. El botón aparece al lado de REC; mientras graba se puede sintonizar otra cosa. Se descarga un WAV de dos canales
+(I y Q) con la frecuencia en el nombre y adentro. A 48 kHz son 12 MB por minuto.
+
 **SCAN** busca señales en la banda visible y se queda en la primera que encuentra; 3 segundos después de que se corta, sigue. Puede
 recorrer todos los favoritos, solo los tuyos, o todos los canales según el paso de sintonía. **Saltear** ignora una señal por dos
 minutos. Como mira la cascada, revisa todas las frecuencias a la vez, sin sintonizarlas de a una.

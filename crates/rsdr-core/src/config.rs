@@ -588,6 +588,10 @@ pub struct ServerConfig {
     pub audio_quality: AudioQuality,
     /// Memoria para volver atrás en el tiempo, en megabytes por receptor. 0 = apagado.
     pub rewind_mb: u32,
+    /// Ancho máximo, en kHz, del IQ crudo que se puede bajar para analizarlo con otro programa. 0 = apagado.
+    pub iq_khz: u32,
+    /// Lo pueden bajar los visitantes, y no solo quien inició sesión.
+    pub iq_public: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -888,6 +892,8 @@ impl Default for ServerConfig {
             audio_codec: AudioCodec::default(),
             audio_quality: AudioQuality::default(),
             rewind_mb: 0,
+            iq_khz: 0,
+            iq_public: false,
         }
     }
 }
@@ -1491,6 +1497,12 @@ impl Config {
             return bad(text!(
                 "server.rewind_mb no puede pasar de 65536",
                 "server.rewind_mb cannot be more than 65536"
+            ));
+        }
+        if self.server.iq_khz > 768 {
+            return bad(text!(
+                "server.iq_khz no puede pasar de 768",
+                "server.iq_khz cannot be more than 768"
             ));
         }
         for s in &self.satellites.list {
