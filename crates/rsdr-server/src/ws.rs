@@ -1,6 +1,7 @@
 //! Protocolo v2 (`/api/v2/ws`): JSON tipado para control y frames binarios con cabecera de 8 bytes.
 
 use crate::AppState;
+use crate::audio::AudioEncoder;
 use crate::clients::{Bye, Notice, Visitor};
 use crate::decode::ListenMode;
 use crate::dsp::DspOutput;
@@ -9,10 +10,9 @@ use axum::extract::ws::{Message, Utf8Bytes, WebSocket, WebSocketUpgrade};
 use axum::extract::{ConnectInfo, State};
 use axum::http::HeaderMap;
 use axum::response::Response;
-use rsdr_core::config::{AccessConfig, ProfileChange};
+use rsdr_core::config::{AccessConfig, AudioCodec, ProfileChange};
 use rsdr_core::protocol::*;
 use rsdr_core::{Lang, Text, VERSION, text as tr};
-use rsdr_dsp::adpcm::AdpcmEncoder;
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -117,11 +117,12 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>, who: Visitor) -> any
     let app = app.live();
     // 1. Esperar `hello`.
     let hello = tokio::time::timeout(Duration::from_secs(10), socket.recv()).await?;
-    let mut lang = match hello {
+    let (mut lang, codecs) = match hello {
         Some(Ok(Message::Text(t))) => match serde_json::from_str::<ClientMessage>(&t)? {
             ClientMessage::Hello {
                 protocol,
                 lang: client_lang,
+                codecs,
                 ..
             } => {
                 let lang = client_lang
@@ -137,7 +138,7 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>, who: Visitor) -> any
                     socket.send(error(&msg, lang)).await?;
                     return Ok(());
                 }
-                lang
+                (lang, codecs)
             }
             _ => anyhow::bail!("se esperaba hello"),
         },
@@ -193,7 +194,12 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>, who: Visitor) -> any
     let mut light = access.waterfall.limits().filter(|_| guest).map(Light::new);
     let mut audio_seq = 0u16;
     let mut audio_rate = 0u32;
-    let mut adpcm = AdpcmEncoder::default();
+    let codec = match app.config.server.audio_codec {
+        AudioCodec::Opus if !codecs.iter().any(|c| c == "opus") => AudioCodec::Adpcm,
+        c => c,
+    };
+    let quality = app.config.server.audio_quality;
+    let mut encoder = AudioEncoder::new(codec, quality, 12_000);
     // Cascada chica del audio, en los modos digitales que decodifican el audio.
     let mut spectrum = rsdr_dsp::AudioSpectrum::new(AUDIO_FFT);
     let mut spectrum_seq = 0u16;
@@ -298,17 +304,19 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>, who: Visitor) -> any
                         }
                         if rate != audio_rate {
                             audio_rate = rate;
-                            adpcm = AdpcmEncoder::default();
-                            socket.send(text(&ServerMessage::AudioFormat { codec: "adpcm".into(), sample_rate: rate })).await?;
+                            encoder = AudioEncoder::new(codec, quality, rate);
+                            socket.send(text(&ServerMessage::AudioFormat { codec: encoder.name().into(), sample_rate: rate })).await?;
                         }
-                        audio_seq = audio_seq.wrapping_add(1);
-                        let header = FrameHeader {
-                            kind: FrameKind::Audio,
-                            flags: audio_flags::ADPCM,
-                            seq: audio_seq,
-                            timestamp_ms: started.elapsed().as_millis() as u32,
-                        };
-                        socket.send(Message::Binary(header.encode(&adpcm.encode_frame(&pcm)).into())).await?;
+                        for frame in encoder.push(&pcm) {
+                            audio_seq = audio_seq.wrapping_add(1);
+                            let header = FrameHeader {
+                                kind: FrameKind::Audio,
+                                flags: encoder.flag(),
+                                seq: audio_seq,
+                                timestamp_ms: started.elapsed().as_millis() as u32,
+                            };
+                            socket.send(Message::Binary(header.encode(&frame).into())).await?;
+                        }
                     }
                     Some(DspOutput::Level(db)) => {
                         socket.send(text(&ServerMessage::Smeter { db: (db * 10.0).round() / 10.0 })).await?;

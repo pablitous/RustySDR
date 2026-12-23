@@ -46,6 +46,14 @@ Una parte del manual se leyó resumida: conviene confirmar los detalles antes de
 - [x] Plugins (`.js` y `.css` propios) y sintonía a la par con un equipo de radio, con Hamlib. Falta probarla con un
   `rigctld` real.
 
+## Lo que sigue
+
+- [x] Audio con Opus, configurable
+- [ ] Grabaciones en el servidor, con horario o cuando alguien habla
+- [ ] Pases de satélites, con recepción automática
+- [ ] Estadísticas
+- [ ] Volver atrás en el tiempo
+
 ## Otros SDR
 
 Los RTL-SDR andan por USB o por red con `rtl_tcp`. Un solo driver para **SoapySDR** cubre SDRplay, Airspy, HackRF,

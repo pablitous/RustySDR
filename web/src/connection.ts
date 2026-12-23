@@ -4,6 +4,7 @@
 import { MAX_CALLS, MAX_DECODED, MAX_TEXT, useApp, type Level } from './store';
 import { audioPlayer } from './audio';
 import { decodeAdpcm, decodePcm16 } from './adpcm';
+import { opusPlayer } from './opus';
 import { loadBookmarks } from './bookmarks';
 import { clock } from './format';
 import { currentLang, t, useLang } from './i18n';
@@ -59,7 +60,7 @@ class Connection {
 
     ws.onopen = () => {
       this.retry = 0;
-      this.send({ type: 'hello', protocol: PROTOCOL_VERSION, client: 'rsdr-web', lang: currentLang() });
+      this.send({ type: 'hello', protocol: PROTOCOL_VERSION, client: 'rsdr-web', codecs: ['opus'], lang: currentLang() });
       const { audioOn, nr, nrDb } = useApp.getState();
       if (nr !== 'off') this.send({ type: 'set_noise_reduction', db: nrDb, auto: nr === 'auto' });
       if (audioOn) this.send({ type: 'audio', enabled: true });
@@ -291,6 +292,7 @@ class Connection {
       }
       case 'audio_format':
         this.audioRate = msg.sample_rate;
+        if (msg.codec === 'opus') opusPlayer.start(msg.sample_rate);
         if (app.audioOn && audioPlayer.sampleRate !== msg.sample_rate) void audioPlayer.start(msg.sample_rate);
         break;
       case 'smeter':
@@ -387,7 +389,14 @@ class Connection {
       const row = data[1] === WaterfallFlags.Reduced ? expandRow(payload) : payload;
       for (const fn of this.rowListeners) fn(row);
     } else if (data[0] === FrameKind.Audio) {
-      const samples = data[1] === AudioFlags.Adpcm ? decodeAdpcm(payload) : decodePcm16(payload);
+      const codec = data[1];
+      const samples =
+        codec === AudioFlags.Opus
+          ? opusPlayer.decode(payload)
+          : codec === AudioFlags.Adpcm
+            ? decodeAdpcm(payload)
+            : decodePcm16(payload);
+      if (!samples) return;
       recorder.push(samples, this.audioRate);
       audioPlayer.push(samples);
     } else if (data[0] === FrameKind.SecondaryWaterfall) {

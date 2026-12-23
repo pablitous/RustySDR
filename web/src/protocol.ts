@@ -102,7 +102,7 @@ export interface ImageInfo {
 export type ModeName = AnalogMode | DigitalMode;
 
 export type ClientMessage =
-  | { type: 'hello'; protocol: number; client: string; lang?: string }
+  | { type: 'hello'; protocol: number; client: string; codecs?: string[]; lang?: string }
   | { type: 'set_lang'; lang: string }
   | { type: 'select_profile'; receiver: string; profile: number }
   | { type: 'tune'; offset_hz: number; mode: ModeName; low_cut?: number; high_cut?: number }
@@ -394,7 +394,7 @@ export type ServerMessage =
   | { type: 'goodbye'; message: string; opens: number | null }
   | ({ type: 'receiver_state' } & ReceiverState)
   | ({ type: 'demod_state' } & DemodState)
-  | { type: 'audio_format'; codec: 'adpcm' | 'pcm16'; sample_rate: number }
+  | { type: 'audio_format'; codec: 'adpcm' | 'pcm16' | 'opus'; sample_rate: number }
   | { type: 'smeter'; db: number }
   | { type: 'idle'; seconds: number }
   | { type: 'squelch'; db: number }
@@ -419,4 +419,4 @@ export const FrameKind = {
 } as const;
 /** Fila de cascada completa, o reducida para ahorrar datos. */
 export const WaterfallFlags = { Full: 0, Reduced: 1 } as const;
-export const AudioFlags = { Pcm16: 0, Adpcm: 1 } as const;
+export const AudioFlags = { Pcm16: 0, Adpcm: 1, Opus: 2 } as const;

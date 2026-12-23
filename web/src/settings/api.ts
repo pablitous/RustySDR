@@ -21,6 +21,8 @@ export interface ServerCfg {
   language?: Lang | null;
   /** Formato de las grabaciones. */
   record_format: RecordFormat;
+  audio_codec: 'adpcm' | 'opus';
+  audio_quality: 'low' | 'normal' | 'high';
 }
 
 export interface ProfileCfg {

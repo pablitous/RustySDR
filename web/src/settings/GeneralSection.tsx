@@ -107,6 +107,35 @@ export function GeneralSection({
       </section>
 
       <section className="card">
+        <h2>{g.audio}</h2>
+        <div className="row">
+          <Field label={g.codec} hint={g.codecHints[s.audio_codec]}>
+            <select
+              value={s.audio_codec}
+              onChange={(e) => update((c) => void (c.server.audio_codec = e.target.value as typeof s.audio_codec))}
+            >
+              <option value="adpcm">ADPCM</option>
+              <option value="opus">Opus</option>
+            </select>
+          </Field>
+          {s.audio_codec === 'opus' && (
+            <Field label={g.quality} hint={g.qualityHints[s.audio_quality]}>
+              <select
+                value={s.audio_quality}
+                onChange={(e) => update((c) => void (c.server.audio_quality = e.target.value as typeof s.audio_quality))}
+              >
+                {(['low', 'normal', 'high'] as const).map((q) => (
+                  <option key={q} value={q}>
+                    {g.qualities[q]}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
+        </div>
+      </section>
+
+      <section className="card">
         <h2>{g.recording}</h2>
         <Field label={g.recordFormat} hint={g.recordHints[s.record_format]}>
           <select

@@ -2,6 +2,7 @@
 
 mod admin;
 mod assets;
+mod audio;
 pub mod auth;
 mod background;
 mod bandplan;

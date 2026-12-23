@@ -16,6 +16,8 @@ fft_fps = 25              # filas por segundo
 legacy_protocol = true    # compatibilidad con clientes de OpenWebRX+ en /ws/
 # language = "es"         # idioma para quien entra por primera vez ("es" o "en"); sin valor, el del navegador
 record_format = "wav"     # grabaciones (REC): "wav", "mp3", "flac" u "opus"
+audio_codec = "adpcm"     # audio para los navegadores: "adpcm" u "opus" (mejor sonido con menos datos)
+audio_quality = "normal"  # calidad de opus: "low", "normal" o "high"
 
 # Modos digitales y mapa. FT8, FT4 y WSPR usan los programas de WSJT-X (jt9 y wsprd):
 # la imagen de Docker los trae; en una PC, instalá WSJT-X y RustySDR los encuentra solo.

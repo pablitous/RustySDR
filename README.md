@@ -309,6 +309,13 @@ El botón **Estado** muestra u oculta, abajo a la izquierda, las estadísticas d
 espera, muestras reproducidas, tráfico de audio y total de este navegador, CPU del equipo (con temperatura en Linux) y
 oyentes conectados.
 
+## Compresión del audio
+
+En **Configuración → General → Audio** se elige cómo viaja el audio a los navegadores: **ADPCM** (de fábrica, 48 kbit/s por
+persona y 192 en FM comercial) u **Opus**, que suena mejor con menos de la mitad de los datos y tiene tres calidades. Opus lo
+comprime [ropus](https://crates.io/crates/ropus) y usa entre un 2 y un 5 % de un núcleo por persona. Las aplicaciones de
+OpenWebRX siguen recibiendo ADPCM.
+
 ## Grabar y escanear
 
 **REC** graba lo que estás escuchando y, al parar, descarga un archivo con la hora UTC, la frecuencia y el modo en el nombre.

@@ -311,6 +311,29 @@ pub struct ServerConfig {
     pub language: Option<Lang>,
     /// En qué formato se descargan las grabaciones (REC).
     pub record_format: RecordFormat,
+    /// Compresión del audio que se manda a los navegadores.
+    pub audio_codec: AudioCodec,
+    /// Calidad de Opus.
+    pub audio_quality: AudioQuality,
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum AudioCodec {
+    /// Simple y liviano para el servidor: 48 kbit/s (192 en FM comercial).
+    #[default]
+    Adpcm,
+    /// Suena mejor con menos datos; ocupa algo más de procesador por oyente.
+    Opus,
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum AudioQuality {
+    Low,
+    #[default]
+    Normal,
+    High,
 }
 
 /// Formato de las grabaciones. Las arma el navegador de quien escucha.
@@ -578,6 +601,8 @@ impl Default for ServerConfig {
             legacy_protocol: true,
             language: None,
             record_format: RecordFormat::default(),
+            audio_codec: AudioCodec::default(),
+            audio_quality: AudioQuality::default(),
         }
     }
 }

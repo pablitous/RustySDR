@@ -13,6 +13,7 @@
   "dependencies": {
     "@breezystack/lamejs": "1.2.7",
     "leaflet": "^1.9.4",
+    "opus-decoder": "0.7.12",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zustand": "^5.1.0"

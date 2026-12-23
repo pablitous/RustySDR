@@ -16,6 +16,9 @@ pub enum ClientMessage {
     Hello {
         protocol: u32,
         client: String,
+        /// Compresiones de audio que entiende, además de `adpcm`.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        codecs: Vec<String>,
         /// Idioma de los mensajes del servidor (`es`, `en`); sin él, castellano.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         lang: Option<String>,
@@ -423,6 +426,7 @@ pub struct RdsInfo {
 pub mod audio_flags {
     pub const PCM16: u8 = 0;
     pub const ADPCM: u8 = 1;
+    pub const OPUS: u8 = 2;
 }
 
 /// Tipo de frame binario (primer byte).

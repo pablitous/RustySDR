@@ -31,6 +31,7 @@ num-complex = "0.4"
 flate2 = "1"
 png = "0.18"
 pbkdf2 = { version = "0.13", features = ["hmac"] }
+ropus = "0.14"
 rpassword = "7"
 rust-embed = "8"
 rustfft = "6"
@@ -50,6 +51,8 @@ opt-level = 3
 [profile.dev.package.rustfft]
 opt-level = 3
 [profile.dev.package.nnnoiseless]
+opt-level = 3
+[profile.dev.package.ropus]
 opt-level = 3
 
 [profile.release]
