@@ -4,39 +4,36 @@
 /** Audio acumulado como máximo, en segundos. */
 export const MAX_BUFFER_S = 0.6;
 
-const WORKLET = `
-class RsdrAudio extends AudioWorkletProcessor {
-  constructor() {
-    super();
-    this.queue = [];
-    this.offset = 0;
-    this.buffered = 0;
-    this.playing = false;
-    this.played = 0;
-    this.reported = 0;
-    this.target = sampleRate * 0.15;   // 150 ms antes de empezar
-    this.max = sampleRate * ${MAX_BUFFER_S};       // más de 600 ms acumulados: se descarta lo viejo
-    this.port.onmessage = (e) => {
-      if (e.data === 'flush') { this.queue = []; this.offset = 0; this.buffered = 0; this.playing = false; return; }
-      this.queue.push(e.data);
-      this.buffered += e.data.length;
-      while (this.buffered > this.max && this.queue.length > 1) {
-        const old = this.queue.shift();
-        this.buffered -= old.length - this.offset;
-        this.offset = 0;
-      }
-    };
+/** Audio en espera de sonar, sin cortes. Va también adentro del AudioWorklet, así que no puede usar nada de afuera. */
+class Queue {
+  private queue: Float32Array[] = [];
+  private offset = 0;
+  private playing = false;
+  buffered = 0;
+  played = 0;
+  private target: number;
+  private max: number;
+
+  constructor(rate: number, maxSeconds: number) {
+    this.target = rate * 0.15; // 150 ms antes de empezar
+    this.max = rate * maxSeconds; // con más que esto acumulado se descarta lo viejo
   }
-  process(_inputs, outputs) {
-    // Para el panel de estado, unas 4 veces por segundo.
-    if (currentTime - this.reported >= 0.25) {
-      this.reported = currentTime;
-      this.port.postMessage({ buffered: this.buffered / sampleRate, played: this.played });
-      this.played = 0;
+
+  push(data: Float32Array) {
+    this.queue.push(data);
+    this.buffered += data.length;
+    while (this.buffered > this.max && this.queue.length > 1) {
+      this.buffered -= this.queue.shift()!.length - this.offset;
+      this.offset = 0;
     }
-    const out = outputs[0][0];
+  }
+
+  fill(out: Float32Array) {
     if (!this.playing) {
-      if (this.buffered < this.target) { out.fill(0); return true; }
+      if (this.buffered < this.target) {
+        out.fill(0);
+        return;
+      }
       this.playing = true;
     }
     let i = 0;
@@ -48,9 +45,36 @@ class RsdrAudio extends AudioWorkletProcessor {
       this.offset += n;
       this.buffered -= n;
       this.played += n;
-      if (this.offset >= cur.length) { this.queue.shift(); this.offset = 0; }
+      if (this.offset >= cur.length) {
+        this.queue.shift();
+        this.offset = 0;
+      }
     }
-    if (i < out.length) { out.fill(0, i); this.playing = false; } // se vació: volver a llenar
+    if (i < out.length) {
+      // Se vació: volver a llenar.
+      out.fill(0, i);
+      this.playing = false;
+    }
+  }
+}
+
+const WORKLET = `
+const Queue = ${Queue.toString()};
+class RsdrAudio extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this.queue = new Queue(sampleRate, ${MAX_BUFFER_S});
+    this.reported = 0;
+    this.port.onmessage = (e) => this.queue.push(e.data);
+  }
+  process(_inputs, outputs) {
+    // Para el panel de estado, unas 4 veces por segundo.
+    if (currentTime - this.reported >= 0.25) {
+      this.reported = currentTime;
+      this.port.postMessage({ buffered: this.queue.buffered / sampleRate, played: this.queue.played });
+      this.queue.played = 0;
+    }
+    this.queue.fill(outputs[0][0]);
     return true;
   }
 }
@@ -61,7 +85,8 @@ let workletUrl: string | null = null;
 
 export class AudioPlayer {
   private ctx: AudioContext | null = null;
-  private node: AudioWorkletNode | null = null;
+  private node: AudioNode | null = null;
+  private send: ((samples: Float32Array) => void) | null = null;
   private gain: GainNode | null = null;
   private rate = 0;
   private volume = 0.8;
@@ -96,14 +121,9 @@ export class AudioPlayer {
   private async build(rate: number) {
     await this.stop();
     const ctx = new AudioContext({ sampleRate: rate, latencyHint: 'interactive' });
-    workletUrl ??= URL.createObjectURL(new Blob([WORKLET], { type: 'application/javascript' }));
-    await ctx.audioWorklet.addModule(workletUrl);
-    const node = new AudioWorkletNode(ctx, 'rsdr-audio', { outputChannelCount: [1] });
-    node.port.onmessage = (e: MessageEvent<{ buffered: number; played: number }>) => {
-      if (this.node !== node) return;
-      this.buffered = e.data.buffered;
-      this.played += e.data.played;
-    };
+    // Por http desde otro equipo los navegadores no habilitan AudioWorklet: queda la forma vieja, que
+    // corre junto con la página.
+    const node = ctx.audioWorklet ? await this.worklet(ctx) : this.fallback(ctx);
     const gain = ctx.createGain();
     gain.gain.value = this.volume;
     node.connect(gain).connect(ctx.destination);
@@ -112,6 +132,34 @@ export class AudioPlayer {
     this.node = node;
     this.gain = gain;
     this.rate = rate;
+  }
+
+  private async worklet(ctx: AudioContext): Promise<AudioNode> {
+    workletUrl ??= URL.createObjectURL(new Blob([WORKLET], { type: 'application/javascript' }));
+    await ctx.audioWorklet.addModule(workletUrl);
+    const node = new AudioWorkletNode(ctx, 'rsdr-audio', { outputChannelCount: [1] });
+    node.port.onmessage = (e: MessageEvent<{ buffered: number; played: number }>) => {
+      if (this.node !== node) return;
+      this.buffered = e.data.buffered;
+      this.played += e.data.played;
+    };
+    this.send = (samples) => node.port.postMessage(samples, [samples.buffer]);
+    return node;
+  }
+
+  private fallback(ctx: AudioContext): AudioNode {
+    const queue = new Queue(ctx.sampleRate, MAX_BUFFER_S);
+    // Unos 85 ms por vez: más corto se corta mientras la página dibuja.
+    const node = ctx.createScriptProcessor(ctx.sampleRate > 16_000 ? 4096 : 1024, 1, 1);
+    node.onaudioprocess = (e) => {
+      queue.fill(e.outputBuffer.getChannelData(0));
+      if (this.node !== node) return;
+      this.buffered = queue.buffered / ctx.sampleRate;
+      this.played += queue.played;
+      queue.played = 0;
+    };
+    this.send = (samples) => queue.push(samples);
+    return node;
   }
 
   get sampleRate() {
@@ -123,7 +171,7 @@ export class AudioPlayer {
   }
 
   push(samples: Float32Array) {
-    this.node?.port.postMessage(samples, [samples.buffer]);
+    this.send?.(samples);
   }
 
   setVolume(v: number) {
@@ -135,6 +183,7 @@ export class AudioPlayer {
     const ctx = this.ctx;
     this.ctx = null;
     this.node = null;
+    this.send = null;
     this.gain = null;
     this.rate = 0;
     this.buffered = 0;
