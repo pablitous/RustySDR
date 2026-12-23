@@ -5,6 +5,7 @@ import { setVisible, useApp } from '../store';
 import { MODE_LABELS } from '../tuning';
 import { Bookmarks } from './Bookmarks';
 import { Chat } from './Chat';
+import { MoreLinks } from './MoreLinks';
 import { ViewOptions } from './ViewOptions';
 import { Logo } from './Logo';
 import { ProfilePicker } from './ProfilePicker';
@@ -116,6 +117,7 @@ export function TopBar() {
         <a className="chip tool settings-link" href="/map" target="rustysdr-map" title={t.top.mapTitle} aria-label={t.common.map}>
           <Icon name="map" /><span className="tool-text"> {t.common.map}</span>
         </a>
+        <MoreLinks />
         <a className="chip tool settings-link" href="/settings" target="rustysdr-settings" title={t.top.settingsTitle} aria-label={t.common.settings}>
           <Icon name="settings" /><span className="tool-text"> {t.common.settings}</span>
         </a>

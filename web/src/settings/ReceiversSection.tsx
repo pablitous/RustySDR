@@ -109,6 +109,7 @@ export function ReceiversSection({ config, update, modes, defaults, onError }: P
               ppm: 0,
               bias_tee: false,
               background: { enabled: false, minutes: 10, slot: [] },
+              recording: [],
               profile: structuredClone(defaults),
             }),
           )

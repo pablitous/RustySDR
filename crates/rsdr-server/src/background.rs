@@ -1,5 +1,7 @@
 //! Decodificación en segundo plano: cuando nadie usa un receptor, recorre los perfiles elegidos en la
-//! configuración, cada uno en su horario, y manda las estaciones al mapa.
+//! configuración, cada uno en su horario, y manda las estaciones al mapa. También atiende las tareas con
+//! horario, que son las grabaciones: esas van antes que los perfiles, y graban aunque haya gente mientras el
+//! perfil elegido llegue a su frecuencia.
 //!
 //! Las personas tienen prioridad: apenas alguien se conecta, el receptor vuelve al perfil de los
 //! oyentes (lo hace [`crate::receiver`]) y acá se suelta todo hasta que se vayan.
@@ -12,14 +14,18 @@ use crate::decode::wsjt::{self, Tools};
 use crate::decode::{Context, DigitalMode, ListenMode};
 use crate::dsp::{ClientDsp, DspOutput};
 use crate::listener::params_for;
-use rsdr_core::config::{Background, BackgroundSlot, Profile, ServerConfig};
+use crate::recordings::recorder::Recorder;
+use crate::recordings::{Label, Store};
+use rsdr_core::config::{
+    BackgroundSlot, Profile, ReceiverConfig, RecordingTask, ServerConfig, USABLE,
+};
 use serde::Serialize;
-use std::sync::Arc;
+use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::sync::{mpsc, oneshot, watch};
 
-/// Parte del ancho del perfil que se usa: los bordes llegan atenuados.
-const USABLE: f64 = 0.95;
 /// Cuánto se espera, al terminar un turno, a que acabe de decodificarse el último ciclo.
 const DRAIN: Duration = Duration::from_secs(60);
 
@@ -38,6 +44,44 @@ pub struct Shared {
     pub tools: Arc<Tools>,
     pub images: Arc<ImageStore>,
     pub spots: Arc<SpotStore>,
+    pub recordings: Arc<Store>,
+}
+
+/// En qué anda cada tarea, en el orden de la configuración.
+#[derive(Clone, Default)]
+pub struct Tasks(Arc<Mutex<Vec<Task>>>);
+
+#[derive(Clone)]
+enum Task {
+    /// No es la hora.
+    Idle,
+    /// El receptor está en un perfil que no llega.
+    Waiting,
+    /// Con lo que dice si está escribiendo.
+    Running(Arc<AtomicBool>),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Now {
+    Idle,
+    Waiting,
+    /// Espera que haya señal.
+    Listening,
+    Recording,
+}
+
+impl Tasks {
+    pub fn now(&self) -> Vec<Now> {
+        let list = self.0.lock().unwrap();
+        list.iter()
+            .map(|t| match t {
+                Task::Idle => Now::Idle,
+                Task::Waiting => Now::Waiting,
+                Task::Running(w) if w.load(Ordering::Relaxed) => Now::Recording,
+                Task::Running(_) => Now::Listening,
+            })
+            .collect()
+    }
 }
 
 /// Una frecuencia para decodificar dentro del perfil.
@@ -48,8 +92,13 @@ struct Job {
 }
 
 /// `None` si no hay nada para hacer en ese receptor.
-pub fn start(cfg: &Background, server: &ServerConfig, shared: Shared) -> Option<Status> {
-    if !cfg.enabled || cfg.slots.is_empty() {
+pub fn start(
+    cfg: &ReceiverConfig,
+    server: &ServerConfig,
+    shared: Shared,
+) -> Option<(Status, Tasks)> {
+    let decodes = cfg.background.enabled && !cfg.background.slots.is_empty();
+    if !decodes && !cfg.recordings.iter().any(|t| t.enabled) {
         return None;
     }
     let region = server
@@ -58,8 +107,51 @@ pub fn start(cfg: &Background, server: &ServerConfig, shared: Shared) -> Option<
         .map_or(0, |l| bandplan::itu_region(l.lat, l.lon));
     let marks = bandplan::load(region).marks;
     let (tx, status) = watch::channel(None);
-    tokio::spawn(run(cfg.clone(), marks, shared, tx));
-    Some(status)
+    let tasks = Tasks::default();
+    tokio::spawn(run(cfg.clone(), marks, shared, tx, tasks.clone()));
+    Some((status, tasks))
+}
+
+/// A qué perfil ir cuando no hay nadie, y si hay que ir igual aunque haya gente.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Plan {
+    profile: Option<usize>,
+    reserve: bool,
+}
+
+/// El perfil que más tareas atiende. Las que no esperan van antes, y después las que tienen horario,
+/// porque las otras graban el resto del día. A igual cantidad, el del segundo plano (así se hacen las dos
+/// cosas) o el que ya estaba.
+fn plan(
+    profiles: &[Profile],
+    tasks: &[&RecordingTask],
+    slot: Option<usize>,
+    before: Option<usize>,
+) -> Plan {
+    let weight = |t: &RecordingTask| match (t.force, t.always()) {
+        (true, _) => 10_000,
+        (_, false) => 100,
+        _ => 1,
+    };
+    let score = |p: &Profile| -> u32 {
+        let here = tasks.iter().filter(|t| p.reaches(t.freq));
+        here.map(|t| weight(t)).sum()
+    };
+    let best = profiles.iter().map(&score).max().unwrap_or(0);
+    if best == 0 {
+        return Plan {
+            profile: slot,
+            reserve: false,
+        };
+    }
+    let good = |i: &usize| profiles.get(*i).is_some_and(|p| score(p) == best);
+    Plan {
+        profile: slot
+            .filter(good)
+            .or(before.filter(good))
+            .or((0..profiles.len()).find(good)),
+        reserve: best >= 10_000,
+    }
 }
 
 /// Lo que se puede decodificar en un perfil: su propio modo y, con `whole_band`, los que el plan de
@@ -109,27 +201,35 @@ fn minute_of_day(ms: i64) -> u32 {
 }
 
 async fn run(
-    cfg: Background,
+    cfg: ReceiverConfig,
     marks: Vec<bandplan::Mark>,
     shared: Shared,
     status: watch::Sender<Option<Working>>,
+    tasks: Tasks,
 ) {
     let rx = shared.rx.clone();
     let mut state = rx.state();
-    let mut asked: Option<&BackgroundSlot> = None;
+    let mut asked = Plan::default();
     // Lo que se está decodificando: soltarlo lo detiene.
     let mut running: Option<(&BackgroundSlot, Vec<oneshot::Sender<()>>)> = None;
+    // Cada grabación, con la frecuencia central con la que empezó.
+    let mut recorders: BTreeMap<usize, (u64, Recorder)> = BTreeMap::new();
     loop {
         let now = wsjt::now_ms();
-        let slot = cfg.at(minute_of_day(now));
+        let slot = cfg.background.at(minute_of_day(now));
         let index = slot.and_then(|s| rx.profiles.iter().position(|p| p.name == s.profile));
-        if slot != asked {
-            asked = slot;
-            rx.set_background(index);
+        let active: Vec<_> = cfg.recordings.iter().filter(|t| t.active(now)).collect();
+        let next = plan(&rx.profiles, &active, index, asked.profile);
+        if next != asked {
+            asked = next;
+            rx.set_background(next.profile);
+            rx.reserve(next.profile.filter(|_| next.reserve));
         }
         // Se decodifica cuando el receptor ya está en ese perfil.
         let ready = {
             let s = state.borrow_and_update();
+            let here = (s.center_hz, &rx.profiles[s.profile]);
+            record(&cfg.recordings, now, here, &shared, &mut recorders, &tasks);
             index.is_some() && s.background && Some(s.profile) == index
         };
         let target = slot.filter(|_| ready);
@@ -185,6 +285,50 @@ async fn run(
     }
 }
 
+/// Empieza y termina las grabaciones según la hora y el perfil en el que está el receptor.
+fn record(
+    all: &[RecordingTask],
+    now: i64,
+    (center, profile): (u64, &Profile),
+    shared: &Shared,
+    recorders: &mut BTreeMap<usize, (u64, Recorder)>,
+    tasks: &Tasks,
+) {
+    let mut states = Vec::with_capacity(all.len());
+    for (i, t) in all.iter().enumerate() {
+        let active = t.active(now);
+        let reaches = profile.reaches(t.freq);
+        recorders.retain(|j, (c, _)| *j != i || (active && reaches && *c == center));
+        states.push(if !active {
+            Task::Idle
+        } else if !reaches {
+            Task::Waiting
+        } else {
+            let (_, r) = recorders.entry(i).or_insert_with(|| {
+                let mode = t
+                    .mode
+                    .parse()
+                    .unwrap_or(ListenMode::analog(rsdr_dsp::Mode::Nfm));
+                let label = Label {
+                    freq: t.freq.0,
+                    mode: mode.name(),
+                    name: t.name.clone(),
+                };
+                tracing::info!(
+                    "receptor {}: grabando {:?} en {}",
+                    shared.rx.id,
+                    t.name,
+                    t.freq
+                );
+                let r = Recorder::start(&shared.rx, &shared.recordings, label, mode, t.on_signal);
+                (center, r)
+            });
+            Task::Running(r.writing())
+        });
+    }
+    *tasks.0.lock().unwrap() = states;
+}
+
 /// Un modo en una frecuencia, hasta que se suelta el otro extremo de `stopped`.
 async fn decode(shared: Shared, job: Job, mut stopped: oneshot::Receiver<()>) {
     let Shared {
@@ -192,6 +336,7 @@ async fn decode(shared: Shared, job: Job, mut stopped: oneshot::Receiver<()>) {
         tools,
         images,
         spots,
+        ..
     } = shared;
     let (tx, mut out) = mpsc::channel(64);
     let ctx = Context {
@@ -297,6 +442,49 @@ mod tests {
             let all = found(name, true);
             assert_eq!(all.iter().filter(|j| j.mode == mode).count(), 1, "{name}");
         }
+    }
+
+    #[test]
+    fn recordings_choose_the_profile() {
+        let profiles = rsdr_core::config::default_profiles();
+        let at = |name: &str| profiles.iter().position(|p| p.name == name);
+        let task = |freq: u64, from: &str, force: bool| RecordingTask {
+            name: "x".into(),
+            enabled: true,
+            freq: rsdr_core::Hz(freq),
+            mode: "nfm".into(),
+            from: from.into(),
+            to: "00:00".into(),
+            days: Vec::new(),
+            date: None,
+            on_signal: true,
+            force,
+        };
+        let go = |tasks: &[RecordingTask], slot, before| {
+            plan(&profiles, &tasks.iter().collect::<Vec<_>>(), slot, before)
+        };
+        let ais = at("AIS (barcos)");
+        // Sin tareas, lo de siempre.
+        assert_eq!(go(&[], ais, None).profile, ais);
+        let marine = task(161_800_000, "00:00", false);
+        let fm = task(98_500_000, "20:00", false);
+        // El canal marino entra en el perfil de AIS: se hacen las dos cosas.
+        assert_eq!(go(std::slice::from_ref(&marine), ais, None).profile, ais);
+        // La que tiene horario le gana a la que está siempre.
+        let p = go(&[marine.clone(), fm.clone()], ais, None);
+        assert_eq!((p.profile, p.reserve), (at("FM comercial"), false));
+        // La que no espera le gana a las dos.
+        let p = go(
+            &[fm.clone(), task(161_800_000, "00:00", true), fm],
+            None,
+            ais,
+        );
+        assert_eq!((p.profile, p.reserve), (ais, true));
+        // Con un perfil que no existe, no se mueve.
+        assert_eq!(
+            go(&[task(5_000_000_000, "20:00", false)], None, ais).profile,
+            None
+        );
     }
 
     #[test]

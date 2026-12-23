@@ -327,6 +327,22 @@ no puede grabar en el elegido, guarda en WAV y avisa.
 recorrer todos los favoritos, solo los tuyos, o todos los canales según el paso de sintonía. **Saltear** ignora una señal por dos
 minutos. Como mira la cascada, revisa todas las frecuencias a la vez, sin sintonizarlas de a una.
 
+## Grabaciones en el servidor
+
+RustySDR también puede grabar solo, aunque no haya nadie conectado. Se programa en **Configuración → Grabaciones**: la frecuencia, el
+modo y cuándo (todos los días, algunos o una sola vez, con horario en UTC). No hay nada programado de fábrica.
+
+- **Solo cuando hay señal:** hace un archivo por conversación, sin los silencios. Si se apaga, graba el horario entero en archivos de
+  hasta una hora.
+- Los archivos quedan en la carpeta `recordings`, junto a `config.toml`, en Opus o en WAV. Al llegar al **espacio máximo** (2 GB) se
+  borran los más viejos.
+- En **Más → Grabaciones** se buscan, escuchan, descargan y borran. Las ve solo quien inició sesión, salvo que se habilite a los
+  visitantes.
+- La frecuencia tiene que entrar en algún perfil del receptor. Si no entra, la misma pantalla ofrece crear uno.
+- **Si hay gente**, se graba igual mientras el perfil que eligieron llegue a esa frecuencia; si no llega, espera a que se vayan. Con
+  **Cambiar de perfil aunque haya gente** no espera, y nadie puede cambiarlo hasta que termine. Si no hay nadie, las grabaciones van
+  antes que el segundo plano.
+
 ## Visitantes y chat
 
 **Chat** es para los que están conectados. Los usuarios con sesión iniciada aparecen con ✓, y nadie más puede llevar esa marca. Los

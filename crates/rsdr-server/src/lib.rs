@@ -17,6 +17,7 @@ mod listener;
 pub mod persist;
 mod plugins;
 mod receiver;
+mod recordings;
 mod reports;
 mod rig;
 mod stats;
@@ -47,6 +48,8 @@ pub struct Live {
     pub images: Arc<decode::images::ImageStore>,
     /// Qué se está decodificando sin oyentes, por receptor.
     background: BTreeMap<String, background::Status>,
+    /// En qué andan las grabaciones programadas, por receptor.
+    pub(crate) tasks: BTreeMap<String, background::Tasks>,
 }
 
 impl Live {
@@ -55,6 +58,7 @@ impl Live {
         saved: &Arc<persist::StateFile>,
         spots: &Arc<decode::spots::SpotStore>,
         images: &Arc<decode::images::ImageStore>,
+        recordings: &Arc<recordings::Store>,
     ) -> anyhow::Result<Self> {
         let receivers = config
             .enabled_receivers()
@@ -76,22 +80,25 @@ impl Live {
         }
         spots.set_hours(d.map_hours);
         let tools = Arc::new(tools);
-        let background = config
-            .enabled_receivers()
-            .zip(&receivers)
-            .filter_map(|(cfg, rx)| {
-                let shared = background::Shared {
-                    rx: rx.clone(),
-                    tools: tools.clone(),
-                    images: images.clone(),
-                    spots: spots.clone(),
-                };
-                let status = background::start(&cfg.background, &config.server, shared)?;
-                Some((rx.id.clone(), status))
-            })
-            .collect();
+        let (mut background, mut tasks) = (BTreeMap::new(), BTreeMap::new());
+        for (cfg, rx) in config.enabled_receivers().zip(&receivers) {
+            let shared = background::Shared {
+                rx: rx.clone(),
+                tools: tools.clone(),
+                images: images.clone(),
+                spots: spots.clone(),
+                recordings: recordings.clone(),
+            };
+            if let Some((status, work)) = background::start(cfg, &config.server, shared) {
+                background.insert(rx.id.clone(), status);
+                if cfg.recordings.iter().any(|t| t.enabled) {
+                    tasks.insert(rx.id.clone(), work);
+                }
+            }
+        }
         Ok(Self {
             background,
+            tasks,
             config,
             receivers,
             tools,
@@ -120,6 +127,7 @@ pub struct AppState {
     pub(crate) rig: rig::Rig,
     pub(crate) reports: reports::Reports,
     pub(crate) bookmarks: bookmarks::BookmarkStore,
+    pub(crate) recordings: Arc<recordings::Store>,
     pub(crate) clients: Arc<clients::Clients>,
     cpu: Arc<stats::CpuSampler>,
     reload: tokio::sync::Mutex<()>,
@@ -138,7 +146,14 @@ impl AppState {
         let restart = needs_restart(&self.started, &config.server);
         let olds = old.receivers.clone();
         tokio::task::spawn_blocking(move || olds.iter().for_each(|r| r.shutdown())).await?;
-        let live = Live::start(config, &self.saved, &self.spots, &self.images)?;
+        self.recordings.configure(&config.recordings);
+        let live = Live::start(
+            config,
+            &self.saved,
+            &self.spots,
+            &self.images,
+            &self.recordings,
+        )?;
         self.reports.configure(&live.config, &self.spots);
         *self.live.write().unwrap() = Arc::new(live);
         tracing::info!("configuración aplicada");
@@ -239,6 +254,10 @@ pub fn state(mut config: Config, config_path: PathBuf) -> anyhow::Result<AppStat
     ));
     let bookmarks =
         bookmarks::BookmarkStore::open(bookmarks::BookmarkStore::path_for(&config_path));
+    let recordings = Arc::new(recordings::Store::open(
+        recordings::Store::path_for(&config_path),
+        &config.recordings,
+    ));
     let clients = Arc::new(clients::Clients::open(Some(clients::Clients::path_for(
         &config_path,
     ))));
@@ -251,7 +270,14 @@ pub fn state(mut config: Config, config_path: PathBuf) -> anyhow::Result<AppStat
         bookmarks,
         clients,
         started: config.server.clone(),
-        live: RwLock::new(Arc::new(Live::start(config, &saved, &spots, &images)?)),
+        live: RwLock::new(Arc::new(Live::start(
+            config,
+            &saved,
+            &spots,
+            &images,
+            &recordings,
+        )?)),
+        recordings,
         spots,
         images,
         config_path,
@@ -279,6 +305,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v2/map/ws", get(ws::map_handler))
         .merge(admin::routes())
         .merge(bookmarks::routes())
+        .merge(recordings::routes())
         .merge(rig::routes());
     if state.started.legacy_protocol {
         app = app.route("/ws/", get(legacy::handler));
@@ -361,6 +388,8 @@ async fn status(
         // Idioma predeterminado de la interfaz (`null` = el del navegador).
         "language": live.config.server.language,
         "listeners": receivers,
+        // Si quien pregunta puede ver las grabaciones, y hay.
+        "recordings": recordings::offered(&state, &headers),
         // Qué se está decodificando sin oyentes (`null` = nada en este momento).
         "background": live.background.iter()
             .map(|(id, s)| (id.clone(), s.borrow().clone()))

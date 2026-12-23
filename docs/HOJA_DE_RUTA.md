@@ -49,7 +49,7 @@ Una parte del manual se leyó resumida: conviene confirmar los detalles antes de
 ## Lo que sigue
 
 - [x] Audio con Opus, configurable
-- [ ] Grabaciones en el servidor, con horario o cuando alguien habla
+- [x] Grabaciones en el servidor, con horario o cuando alguien habla
 - [ ] Pases de satélites, con recepción automática
 - [ ] Estadísticas
 - [ ] Volver atrás en el tiempo

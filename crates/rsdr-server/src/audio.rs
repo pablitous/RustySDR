@@ -20,6 +20,9 @@ pub struct OpusStream {
 }
 
 impl OpusStream {
+    /// Lo que dura una trama, en muestras de 48 kHz, que es como cuenta Ogg.
+    pub const PACKET_48K: u64 = OPUS_MS as u64 * 48;
+
     /// `rate` tiene que ser una de las que acepta Opus (8, 12, 16, 24 o 48 kHz).
     pub fn new(rate: u32, bits: u32) -> Option<Self> {
         let encoder =
@@ -33,6 +36,17 @@ impl OpusStream {
             pending: Vec::new(),
             frame: rate as usize * OPUS_MS / 1000,
         })
+    }
+
+    /// Cuánto silencio agregar para que salga todo, con el atraso del codificador (en muestras de 48 kHz).
+    pub fn padding(&self, delay_48k: u64) -> usize {
+        let missing = self.frame - self.pending.len();
+        let enough = missing as u64 * Self::PACKET_48K >= delay_48k * self.frame as u64;
+        if self.pending.is_empty() || enough {
+            missing
+        } else {
+            missing + self.frame
+        }
     }
 
     /// Suma audio; devuelve las tramas que se completaron.

@@ -88,34 +88,43 @@ pub fn png(rgb: &[u8], width: usize, height: usize) -> anyhow::Result<Vec<u8>> {
 
 /// Ficha de una imagen recibida en `time` (ms desde 1970, UTC).
 pub fn new_info(time: i64, freq: u64, format: &str) -> ImageInfo {
-    let secs = time.div_euclid(1000);
-    let (y, m, d) = civil(secs.div_euclid(86_400));
-    let s = secs.rem_euclid(86_400);
-    let file = format!(
-        "{y:04}{m:02}{d:02}-{:02}{:02}{:02}_{freq}_{}.png",
-        s / 3600,
-        s / 60 % 60,
-        s % 60,
-        format.replace(' ', "-")
-    );
+    let file = format!("{}_{freq}_{}.png", stamp(time), format.replace(' ', "-"));
     ImageInfo {
         file,
-        time: secs * 1000,
+        time: time.div_euclid(1000) * 1000,
         freq,
         format: format.into(),
     }
 }
 
-fn parse_name(file: &str) -> Option<ImageInfo> {
-    let mut parts = file.strip_suffix(".png")?.split('_');
-    let (when, freq, format) = (parts.next()?, parts.next()?, parts.next()?);
-    if parts.next().is_some() || when.len() != 15 || !when.is_ascii() {
+/// `20261221-141955`, en UTC.
+pub(crate) fn stamp(time: i64) -> String {
+    let secs = time.div_euclid(1000);
+    let (y, m, d) = civil(secs.div_euclid(86_400));
+    let s = secs.rem_euclid(86_400);
+    let (h, min, s) = (s / 3600, s / 60 % 60, s % 60);
+    format!("{y:04}{m:02}{d:02}-{h:02}{min:02}{s:02}")
+}
+
+/// Al revés que [`stamp`]; `None` si no es una fecha que haya escrito `stamp`.
+pub(crate) fn parse_stamp(when: &str) -> Option<i64> {
+    if when.len() != 15 || !when.is_ascii() {
         return None;
     }
     let num = |r: std::ops::Range<usize>| when[r].parse::<i64>().ok();
     let days = days(num(0..4)?, num(4..6)?, num(6..8)?);
-    let time = ((days * 24 + num(9..11)?) * 60 + num(11..13)?) * 60 + num(13..15)?;
-    let info = new_info(time * 1000, freq.parse().ok()?, &format.replace('-', " "));
+    let secs = ((days * 24 + num(9..11)?) * 60 + num(11..13)?) * 60 + num(13..15)?;
+    (stamp(secs * 1000) == when).then_some(secs * 1000)
+}
+
+fn parse_name(file: &str) -> Option<ImageInfo> {
+    let mut parts = file.strip_suffix(".png")?.split('_');
+    let (when, freq, format) = (parts.next()?, parts.next()?, parts.next()?);
+    if parts.next().is_some() {
+        return None;
+    }
+    let time = parse_stamp(when)?;
+    let info = new_info(time, freq.parse().ok()?, &format.replace('-', " "));
     // Solo los nombres que escribe RustySDR: ida y vuelta tienen que coincidir.
     (info.file == file).then_some(info)
 }

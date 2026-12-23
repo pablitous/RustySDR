@@ -24,6 +24,9 @@ const GLYPHS = {
   muted: line(`${SPEAKER}M16 9.5l5 5M21 9.5l-5 5`),
   /** Un radar: gira entero, con el centro en el medio del cuadro. */
   scan: ring(12, 12, 9) + ring(12, 12, 1.5) + line('M12 10.5V3M12 7a5 5 0 1 0 5 5'),
+  cassette: line('M3.5 6h17v12.5h-17zM8.5 18.5l1.2-3h4.6l1.2 3M8.5 11h7') + ring(8, 11, 1.6) + ring(16, 11, 1.6),
+  download: line('M12 4v11M7 10.5l5 5 5-5M5 20h14'),
+  trash: line('M4.5 7h15M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5'),
   play: solid('M7 5l12 7-12 7z'),
   stop: solid('M6.5 6.5h11v11h-11z'),
   edit: line('M4 20l1-4L16 5l3 3L8 19zM13.5 7.5l3 3'),

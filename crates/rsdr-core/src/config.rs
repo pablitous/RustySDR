@@ -24,6 +24,157 @@ pub struct Config {
     pub reports: ReportsConfig,
     /// Equipo de radio que se sintoniza a la par.
     pub rig: RigConfig,
+    /// Grabaciones hechas en el servidor. Qué grabar va en cada receptor.
+    pub recordings: RecordingsConfig,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct RecordingsConfig {
+    pub format: RecordingFormat,
+    /// Megabytes en total: al pasarse se borran las más viejas. 0 = sin límite.
+    pub max_mb: u32,
+    /// Las pueden escuchar los visitantes, y no solo quien inició sesión.
+    pub public: bool,
+}
+
+impl Default for RecordingsConfig {
+    fn default() -> Self {
+        Self {
+            format: RecordingFormat::Opus,
+            max_mb: 2000,
+            public: false,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum RecordingFormat {
+    #[default]
+    Opus,
+    Wav,
+}
+
+/// Algo para grabar solo.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct RecordingTask {
+    pub name: String,
+    #[serde(default = "yes")]
+    pub enabled: bool,
+    pub freq: Hz,
+    #[serde(default = "default_mode")]
+    pub mode: String,
+    /// Horario UTC, `HH:MM`. Si las dos horas son iguales, todo el día; si `to` es menor que
+    /// `from`, pasa la medianoche.
+    #[serde(default = "midnight")]
+    pub from: String,
+    #[serde(default = "midnight")]
+    pub to: String,
+    /// En qué días empieza. Vacío = todos.
+    #[serde(default)]
+    pub days: Vec<Day>,
+    /// Una sola vez, en esa fecha (`2026-12-24`). Pisa a `days`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub date: Option<String>,
+    /// Solo mientras hay señal, con un archivo por conversación.
+    #[serde(default = "yes")]
+    pub on_signal: bool,
+    /// Cambiar de perfil aunque haya gente escuchando otro.
+    #[serde(default)]
+    pub force: bool,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Day {
+    Mon,
+    Tue,
+    Wed,
+    Thu,
+    Fri,
+    Sat,
+    Sun,
+}
+
+impl Day {
+    const WEEK: [Self; 7] = [
+        Self::Mon,
+        Self::Tue,
+        Self::Wed,
+        Self::Thu,
+        Self::Fri,
+        Self::Sat,
+        Self::Sun,
+    ];
+
+    /// De un día contado desde 1970, que empezó un jueves.
+    fn of(day: i64) -> Self {
+        Self::WEEK[(day + 3).rem_euclid(7) as usize]
+    }
+}
+
+/// Días desde 1970 de una fecha `AAAA-MM-DD`.
+fn parse_date(s: &str) -> Option<i64> {
+    let mut parts = s.split('-');
+    let mut num = |len: usize| {
+        let p = parts.next()?;
+        (p.len() == len && p.bytes().all(|b| b.is_ascii_digit()))
+            .then(|| p.parse::<i64>().ok())
+            .flatten()
+    };
+    let (year, m, d) = (num(4)?, num(2)?, num(2)?);
+    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    let last = match m {
+        2 => 28 + i64::from(leap),
+        4 | 6 | 9 | 11 => 30,
+        1..=12 => 31,
+        _ => return None,
+    };
+    if parts.next().is_some() || !(1..=last).contains(&d) || year < 1970 {
+        return None;
+    }
+    // Algoritmo de Howard Hinnant.
+    let y = year - i64::from(m <= 2);
+    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + d - 1;
+    let yoe = y.rem_euclid(400);
+    Some(y.div_euclid(400) * 146_097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719_468)
+}
+
+impl RecordingTask {
+    /// Desde y hasta cuándo (ms desde 1970): la vez en curso o, si no, la próxima.
+    pub fn next(&self, now_ms: i64) -> Option<(i64, i64)> {
+        let from = i64::from(minute_of_day(&self.from)?) * 60_000;
+        let mut to = i64::from(minute_of_day(&self.to)?) * 60_000;
+        if to <= from {
+            to += DAY_MS;
+        }
+        let today = now_ms.div_euclid(DAY_MS);
+        let days = match &self.date {
+            Some(d) => {
+                let d = parse_date(d)?;
+                d..=d
+            }
+            // La que empezó ayer puede seguir.
+            None => today - 1..=today + 7,
+        };
+        let chosen = |d: &i64| {
+            self.date.is_some() || self.days.is_empty() || self.days.contains(&Day::of(*d))
+        };
+        days.filter(chosen)
+            .map(|d| (d * DAY_MS + from, d * DAY_MS + to))
+            .find(|(_, end)| *end > now_ms)
+    }
+
+    pub fn active(&self, now_ms: i64) -> bool {
+        self.enabled && self.next(now_ms).is_some_and(|(start, _)| start <= now_ms)
+    }
+
+    /// Está siempre, sin horario.
+    pub fn always(&self) -> bool {
+        self.from == self.to && self.days.is_empty() && self.date.is_none()
+    }
 }
 
 /// Un equipo de radio controlado con Hamlib, a través de su programa `rigctld`.
@@ -393,6 +544,9 @@ pub struct ReceiverConfig {
     /// Qué decodificar cuando no hay nadie conectado.
     #[serde(default)]
     pub background: Background,
+    /// Qué grabar, y cuándo.
+    #[serde(default, rename = "recording")]
+    pub recordings: Vec<RecordingTask>,
     #[serde(default, rename = "profile")]
     pub profiles: Vec<Profile>,
 }
@@ -552,11 +706,19 @@ impl<'de> Deserialize<'de> for Gain {
     }
 }
 
+/// Parte del ancho de un perfil que se aprovecha.
+pub const USABLE: f64 = 0.95;
+
 /// Niveles por defecto de la cascada (dBFS).
 pub const WATERFALL_MIN: f32 = -105.0;
 pub const WATERFALL_MAX: f32 = -15.0;
 
 impl Profile {
+    /// Si esa frecuencia se recibe con este perfil: los bordes llegan atenuados.
+    pub fn reaches(&self, freq: Hz) -> bool {
+        freq.0.abs_diff(self.center.0) as f64 <= self.sample_rate.0 as f64 / 2.0 * USABLE
+    }
+
     /// Ganancia efectiva: la del perfil o, si no tiene, la del receptor.
     pub fn effective_gain(&self, receiver: &ReceiverConfig) -> Option<f32> {
         match self.gain {
@@ -1164,6 +1326,7 @@ impl Config {
                 gains: Default::default(),
                 settings: Default::default(),
                 background: Background::default(),
+                recordings: Vec::new(),
                 profiles: Vec::new(),
             });
         }
@@ -1290,6 +1453,29 @@ impl Config {
                             "receiver {id:?}: the background time {time:?} is not valid (HH:MM)"
                         ));
                     }
+                }
+            }
+            for t in &r.recordings {
+                let name = &t.name;
+                if name.trim().is_empty() {
+                    return bad(text!(
+                        "receptor {id:?}: hay una grabación sin nombre",
+                        "receiver {id:?}: a recording has no name"
+                    ));
+                }
+                let date = t.date.as_deref().is_none_or(|d| parse_date(d).is_some());
+                if !date || [&t.from, &t.to].iter().any(|h| minute_of_day(h).is_none()) {
+                    return bad(text!(
+                        "la grabación {name:?} tiene una fecha o una hora que no es válida",
+                        "the recording {name:?} has a date or time that is not valid"
+                    ));
+                }
+                if !r.profiles.iter().any(|p| p.reaches(t.freq)) {
+                    let freq = t.freq;
+                    return bad(text!(
+                        "la grabación {name:?} es en {freq}, y ningún perfil del receptor llega a esa frecuencia: agregá uno",
+                        "the recording {name:?} is on {freq}, and no profile of the receiver reaches that frequency: add one"
+                    ));
                 }
             }
             for p in &r.profiles {
@@ -1604,6 +1790,47 @@ mod tests {
         assert!(Config::from_toml_str(&toml("AIS (barcos)", "6")).is_err());
     }
 
+    #[test]
+    fn recordings_know_their_next_time() {
+        let toml = |extra: &str| {
+            format!(
+                "[[receiver]]\nid = \"a\"\n[[receiver.recording]]\nname = \"x\"\nfreq = \"98.5 MHz\"\n{extra}"
+            )
+        };
+        let task = |extra: &str| {
+            let c = Config::from_toml_str(&toml(extra)).unwrap();
+            assert_eq!(Config::from_toml_str(&c.to_toml()).unwrap(), c);
+            c.receivers[0].recordings[0].clone()
+        };
+        const HOUR: i64 = 3_600_000;
+        // Jueves 24 de diciembre de 2026, 00:00.
+        let thu = parse_date("2026-12-24").unwrap() * DAY_MS;
+        assert_eq!(thu, 1_798_070_400_000);
+        let t = task("from = \"20:00\"\nto = \"22:00\"");
+        assert_eq!(t.next(thu), Some((thu + 20 * HOUR, thu + 22 * HOUR)));
+        assert!(!t.active(thu) && t.active(thu + 21 * HOUR) && !t.active(thu + 22 * HOUR));
+        assert_eq!(t.next(thu + 22 * HOUR).unwrap().0, thu + 44 * HOUR);
+        // La del sábado a la noche sigue el domingo.
+        let t = task("from = \"22:00\"\nto = \"02:00\"\ndays = [\"sat\"]");
+        assert_eq!(t.next(thu), Some((thu + 70 * HOUR, thu + 74 * HOUR)));
+        assert!(t.active(thu + 73 * HOUR) && !t.active(thu + 26 * HOUR));
+        // Una sola vez, y después nunca más.
+        let t = task("from = \"10:00\"\nto = \"11:00\"\ndate = \"2026-12-31\"");
+        assert_eq!(t.next(thu).unwrap().0, thu + (7 * 24 + 10) * HOUR);
+        assert_eq!(t.next(thu + 8 * DAY_MS), None);
+        let t = task("");
+        assert!(t.always() && t.on_signal && t.active(thu) && t.active(thu - 1));
+        for bad in [
+            "from = \"25:00\"",
+            "date = \"2026-02-29\"",
+            "date = \"24/12/2026\"",
+        ] {
+            assert!(Config::from_toml_str(&toml(bad)).is_err(), "{bad}");
+        }
+        // Una frecuencia a la que no llega ningún perfil.
+        assert!(Config::from_toml_str(&toml("").replace("98.5", "5000")).is_err());
+    }
+
     /// Una instalación nueva, con o sin copiar el ejemplo, arranca igual.
     #[test]
     fn example_config_is_the_default() {
@@ -1669,6 +1896,7 @@ mod tests {
             gains: Default::default(),
             settings: Default::default(),
             background: Background::default(),
+            recordings: Vec::new(),
             profiles: default_profiles(),
         });
         c.finish().expect("los perfiles por defecto validan");

@@ -481,12 +481,21 @@ impl Seat {
         rx: &crate::ReceiverHandle,
         profile: usize,
     ) -> Result<(), Text> {
-        let same = {
+        let (same, reserved) = {
             let s = rx.state();
             let s = s.borrow();
-            s.profile == profile && !s.background
+            (s.profile == profile && !s.background, s.reserved)
         };
-        if self.user.is_some() || same {
+        if same {
+            return Ok(());
+        }
+        if reserved {
+            return Err(text!(
+                "El receptor está ocupado con una tarea programada: cuando termine se va a poder cambiar de perfil.",
+                "The receiver is busy with a scheduled task: you will be able to change the profile when it ends."
+            ));
+        }
+        if self.user.is_some() {
             return Ok(());
         }
         match who {

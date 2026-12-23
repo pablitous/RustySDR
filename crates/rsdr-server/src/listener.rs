@@ -16,7 +16,7 @@ use tokio::sync::mpsc;
 
 /// Squelch automático: sigue al ruido de fondo.
 #[derive(Default)]
-struct AutoSquelch {
+pub(crate) struct AutoSquelch {
     /// Ruido del canal en dBFS; `None` hasta medirlo en la frecuencia actual.
     noise: Option<f32>,
     /// Filas de la cascada desde la última medición.
@@ -26,6 +26,21 @@ struct AutoSquelch {
 impl AutoSquelch {
     /// Cuánto por encima del ruido se abre (dB).
     const MARGIN: f32 = 6.0;
+
+    /// Mide con una fila de la cascada. Devuelve el nivel de squelch, si cambió.
+    pub(crate) fn step(&mut self, row: &[f32], rate: f64, p: &DemodParams) -> Option<f32> {
+        let now = rsdr_dsp::channel_noise(row, rate, p.offset_hz, p.low_cut, p.high_cut);
+        let (noise, fresh) = match self.noise {
+            Some(n) => (n + (now - n) * 0.2, false),
+            None => (now, true),
+        };
+        self.noise = Some(noise);
+        let db = (noise + Self::MARGIN).clamp(-150.0, 0.0).round();
+        // Un cambio de menos de 1 dB puede ser solo el redondeo.
+        let near = |old: f32| (noise + Self::MARGIN - old).abs() < 1.0;
+        let same = p.squelch_db == Some(db) || (!fresh && p.squelch_db.is_some_and(near));
+        (!same).then_some(db)
+    }
 }
 
 pub struct Listener {
@@ -268,20 +283,8 @@ impl Listener {
             return None;
         }
         a.rows = 0;
-        let p = &self.params;
         let rate = self.rx.state().borrow().sample_rate as f64;
-        let now = rsdr_dsp::channel_noise(row, rate, p.offset_hz, p.low_cut, p.high_cut);
-        let (noise, fresh) = match a.noise {
-            Some(n) => (n + (now - n) * 0.2, false),
-            None => (now, true),
-        };
-        a.noise = Some(noise);
-        let db = (noise + AutoSquelch::MARGIN).clamp(-150.0, 0.0).round();
-        // Un cambio de menos de 1 dB puede ser solo el redondeo.
-        let near = |old: f32| (noise + AutoSquelch::MARGIN - old).abs() < 1.0;
-        if p.squelch_db == Some(db) || (!fresh && p.squelch_db.is_some_and(near)) {
-            return None;
-        }
+        let db = a.step(row, rate, &self.params)?;
         self.params.squelch_db = Some(db);
         self.push();
         Some(db)

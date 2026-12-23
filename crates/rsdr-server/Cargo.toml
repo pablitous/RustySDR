@@ -16,6 +16,7 @@ getrandom.workspace = true
 hex.workspace = true
 mime_guess.workspace = true
 num-complex.workspace = true
+ogg.workspace = true
 pbkdf2.workspace = true
 png.workspace = true
 ropus.workspace = true

@@ -239,7 +239,9 @@ a.station-label:hover { color: var(--text); }
 .goodbye .err { margin: 0; }
 .greeting p { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 60dvh; overflow: auto; }
 /* --- Temas de color --- */
-.themes { position: relative; }
+.themes, .more-links { position: relative; }
+.more-links .popover { left: auto; right: 0; width: 240px; }
+.more-links .popover .chip { display: flex; align-items: center; gap: 10px; min-height: 42px; color: var(--text); text-decoration: none; }
 .themes .popover { left: auto; right: 0; }
 .theme-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .theme-choice, .palette-choice {
@@ -405,6 +407,10 @@ code { font-size: 12px; background: rgb(var(--muted-rgb) / 0.12); padding: 1px 5
 .slot > .toggle { align-self: center; }
 .slot > .chip { align-self: center; margin-left: auto; }
 .slot-modes { flex: 1 1 100%; }
+.slot-modes.warn { margin: 0; color: var(--warn); font-size: 13px; }
+.slot-more { flex: 1 1 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px 20px; align-items: start; }
+.week { display: flex; flex-wrap: wrap; gap: 4px; }
+.week .chip { min-width: 38px; min-height: 36px; padding: 6px; justify-content: center; }
 .profile-row {
   display: grid; gap: 6px; align-items: start; min-width: 860px;
   grid-template-columns: 1.3fr 1.4fr 1fr 0.9fr 1.1fr 1fr auto;
@@ -588,7 +594,7 @@ select.chip { padding: 5px 8px; }
 .app { overflow: hidden; }
 .app button, .app select, .app label { touch-action: manipulation; }
 .menu, .more { display: contents; }
-.menu .view-options { display: none; }
+.menu .view-options, .topbar .menu > .menu-only { display: none; }
 .zoom-bar .view-options { display: contents; }
 .zoom-bar .saver { display: none; }
 .menu-button, .more-button, .controls .tune-buttons { display: none; }
@@ -631,6 +637,8 @@ select.chip { padding: 5px 8px; }
   .menu .profile, .menu .status, .menu .view-options { grid-column: 1 / -1; }
   .menu .status { margin: 0; order: 5; }
   .menu .chip { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 42px; }
+  .more-links { display: none; }
+  .topbar .menu > .menu-only { display: flex; text-decoration: none; }
   .menu .profile { flex-wrap: wrap; }
   .menu .profile-button { flex: 1; max-width: none; justify-content: space-between; }
   .profile .popover-backdrop { display: none; }
@@ -716,9 +724,9 @@ select.chip { padding: 5px 8px; }
   .topbar .status { order: 1; }
   .topbar .bookmarks { order: 2; }
   .topbar .bookmarks .popover { left: auto; right: 0; }
-  .topbar .chat, .topbar .menu > .tool, .topbar .menu > .themes { order: 3; }
+  .topbar .chat, .topbar .menu > .tool, .topbar .menu > .themes, .topbar .menu > .more-links { order: 3; }
   .topbar .menu > .lang { order: 4; }
-  .topbar .chat, .topbar .menu > .tool, .topbar .menu > .themes, .topbar .menu > .lang { margin-left: calc(4px - var(--gap)); }
+  .topbar .chat, .topbar .menu > .tool, .topbar .menu > .themes, .topbar .menu > .more-links, .topbar .menu > .lang { margin-left: calc(4px - var(--gap)); }
   .topbar .bookmarks { margin-left: 0; }
   .topbar .tool {
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 46px; height: 44px; padding: 3px 6px;

@@ -40,6 +40,8 @@ pub struct RxState {
     pub profile: usize,
     /// El perfil es el del segundo plano, y no el que eligieron los oyentes.
     pub background: bool,
+    /// Una tarea programada fijó el perfil: no se puede cambiar.
+    pub reserved: bool,
     pub center_hz: u64,
     pub sample_rate: u64,
     /// Rango de niveles para pintar la cascada.
@@ -55,6 +57,8 @@ enum Ctl {
     SelectProfile(usize),
     /// Perfil para cuando no hay nadie.
     Background(Option<usize>),
+    /// Perfil que va sí o sí, aunque haya gente en otro.
+    Reserve(Option<usize>),
     Shutdown,
 }
 
@@ -98,6 +102,7 @@ impl ReceiverHandle {
         let (state_tx, state) = watch::channel(RxState {
             profile: start_profile,
             background: false,
+            reserved: false,
             center_hz: first.center.0,
             sample_rate: first.sample_rate.0,
             db_min,
@@ -189,6 +194,11 @@ impl ReceiverHandle {
     /// Qué perfil escuchar cuando no hay nadie.
     pub fn set_background(&self, profile: Option<usize>) {
         let _ = self.ctl.send(Ctl::Background(profile));
+    }
+
+    /// Fija el perfil aunque haya gente. Al soltarlo (`None`) vuelve el que eligieron.
+    pub fn reserve(&self, profile: Option<usize>) {
+        let _ = self.ctl.send(Ctl::Reserve(profile));
     }
 
     pub fn subscribe_iq(&self) -> broadcast::Receiver<Arc<IqBlock>> {
@@ -300,6 +310,8 @@ struct Wanted {
     chosen: usize,
     /// El del segundo plano.
     background: Option<usize>,
+    /// El de una tarea que no espera a que se vayan.
+    reserved: Option<usize>,
 }
 
 impl Worker {
@@ -336,6 +348,10 @@ impl Worker {
                 wanted.background = b;
                 true
             }
+            Ok(Ctl::Reserve(r)) => {
+                wanted.reserved = r;
+                true
+            }
             Ok(Ctl::Shutdown) | Err(mpsc::RecvTimeoutError::Disconnected) => false,
             Err(mpsc::RecvTimeoutError::Timeout) => true,
         }
@@ -345,6 +361,7 @@ impl Worker {
         let mut wanted = Wanted {
             chosen: self.start_profile,
             background: None,
+            reserved: None,
         };
         // Si el dispositivo no abre (desenchufado, sin driver), se reintenta cada 5 s
         // y los oyentes ven el error en la interfaz.
@@ -384,6 +401,7 @@ impl Worker {
                         active = false;
                     }
                     Ok(Ctl::Background(b)) => wanted.background = b,
+                    Ok(Ctl::Reserve(r)) => wanted.reserved = r,
                     Err(mpsc::TryRecvError::Empty) => break,
                     Ok(Ctl::Shutdown) | Err(mpsc::TryRecvError::Disconnected) => {
                         device.stop();
@@ -397,15 +415,16 @@ impl Worker {
                 last_seen = Some(Instant::now());
                 used = true;
             }
-            let background = wanted
-                .background
-                .filter(|_| !people && last_seen.is_none_or(|t| t.elapsed() >= GRACE));
+            let reserved = wanted.reserved;
+            let background = wanted.background.filter(|_| {
+                reserved.is_none() && !people && last_seen.is_none_or(|t| t.elapsed() >= GRACE)
+            });
 
             if self.reset && used && !people && last_seen.unwrap_or(started).elapsed() >= GRACE {
                 used = false;
                 wanted.chosen = 0;
                 self.forget();
-                if background.is_none() {
+                if background.is_none() && reserved.is_none() {
                     // Quien llegue ya lo ve en su lugar.
                     active &= profile == 0;
                     profile = 0;
@@ -414,8 +433,9 @@ impl Worker {
                 }
             }
 
+            let busy = people || background.is_some() || reserved.is_some();
             // Sin oyentes ni segundo plano se libera el hardware.
-            if !people && background.is_none() && self.iq.receiver_count() == 0 {
+            if !busy && self.iq.receiver_count() == 0 {
                 if active {
                     device.stop();
                     active = false;
@@ -425,22 +445,24 @@ impl Worker {
             }
 
             // Si solo queda algún decodificador cerrándose, no se cambia nada.
-            if people || background.is_some() {
-                let target = background.unwrap_or(wanted.chosen);
+            if busy {
+                let target = reserved.or(background).unwrap_or(wanted.chosen);
                 active &= target == profile;
                 profile = target;
             }
             let p = &self.cfg.profiles[profile];
             // Se avisa antes de sintonizar: aunque falle, quien llega ya ve su perfil.
             let publish = |s: &mut RxState| {
-                let changed = (s.profile, s.background) != (profile, background.is_some());
+                let before = (s.profile, s.background, s.reserved);
                 show(s, p, profile, background.is_some());
+                s.reserved = reserved.is_some();
+                let changed = before != (s.profile, s.background, s.reserved);
                 if changed {
                     s.error = None;
                 }
                 changed
             };
-            if people || background.is_some() {
+            if busy {
                 self.state.send_if_modified(publish);
             }
             if !active {

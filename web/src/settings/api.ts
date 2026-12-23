@@ -56,6 +56,7 @@ export interface ReceiverCfg {
   gains?: Record<string, number>;
   settings?: Record<string, string>;
   background: BackgroundCfg;
+  recording: RecordingCfg[];
   profile: ProfileCfg[];
 }
 
@@ -74,6 +75,32 @@ export interface SoapyAbilities {
   agc: boolean;
   /** Anchos de banda: de tanto a tanto (iguales = ese solo). */
   rates: [number, number][];
+}
+
+export const WEEK = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
+
+/** Algo para grabar en el servidor. */
+export interface RecordingCfg {
+  name: string;
+  enabled: boolean;
+  freq: string | number;
+  mode: string;
+  /** Horas UTC, «HH:MM»; iguales = todo el día. */
+  from: string;
+  to: string;
+  /** Vacío = todos. */
+  days: (typeof WEEK)[number][];
+  /** Una sola vez, «AAAA-MM-DD». */
+  date?: string;
+  on_signal: boolean;
+  force: boolean;
+}
+
+export interface RecordingsCfg {
+  format: 'opus' | 'wav';
+  /** 0 = sin límite. */
+  max_mb: number;
+  public: boolean;
 }
 
 /** Qué decodificar cuando no hay nadie conectado. */
@@ -164,6 +191,7 @@ export interface Config {
   access: AccessCfg;
   reports: ReportsCfg;
   rig: { enabled: boolean; server: string };
+  recordings: RecordingsCfg;
 }
 
 export interface Visitors {

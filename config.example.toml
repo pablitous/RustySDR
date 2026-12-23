@@ -67,6 +67,12 @@ beacon = false            # publicar la posición exacta del receptor
 # enabled = true
 # server = "localhost:4532"
 
+# Grabaciones en el servidor (carpeta recordings). Qué grabar va en cada receptor.
+[recordings]
+format = "opus"           # opus (unos 13 MB por hora) o wav (86 MB por hora)
+max_mb = 2000             # al pasarse se borran las más viejas; 0 = sin límite
+public = false            # true = las pueden escuchar los visitantes
+
 # Cada mensaje decodificado, en JSON, en el tema rustysdr/<modo>.
 [reports.mqtt]
 enabled = false
@@ -101,6 +107,17 @@ bias_tee = false          # alimentar un LNA o antena activa por el coaxial
 # from = "10:00"            # horario UTC; sin estas dos líneas, todo el día
 # to = "22:00"
 # whole_band = true         # también FT4, WSPR, JS8 y demás modos de esa banda
+
+# Grabaciones programadas (es más fácil desde Configuración → Grabaciones).
+# [[receiver.recording]]
+# name = "Emergencias"
+# freq = "121.5 MHz"        # tiene que entrar en alguno de los perfiles de abajo
+# mode = "am"
+# from = "20:00"            # horario UTC; sin estas dos líneas, todo el día
+# to = "22:00"
+# days = ["sat", "sun"]     # sin esta línea, todos los días; date = "2026-12-24" = una sola vez
+# on_signal = true          # solo mientras hay señal, con un archivo por conversación; false = todo el tiempo
+# force = false             # true = cambiar de perfil aunque haya gente escuchando otro
 
 # Perfiles: los mismos que trae RustySDR. Si no ponés ninguno, se usan todos estos.
 [[receiver.profile]]
