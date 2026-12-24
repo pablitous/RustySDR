@@ -95,8 +95,7 @@ compilar ni para el RTL-SDR.
 1. Instalá SoapySDR y el módulo de tu equipo, y comprobá que `SoapySDRUtil --find` lo vea.
    - **Linux (Debian/Ubuntu):** `apt install libsoapysdr0.8 soapysdr-tools soapysdr0.8-module-airspy` (o el tuyo).
    - **Windows:** el instalador de [PothosSDR](https://downloads.myriadrf.org/builds/PothosSDR/).
-   - **macOS:** `brew install soapysdr` y el módulo del equipo. El de SDRplay está en [MacPorts](https://www.macports.org), para Mac con
-     Intel: `sudo port install SoapySDRPlay3` (incluye la API de SDRplay).
+   - **macOS:** `brew install soapysdr` y el módulo del equipo. Para SDRplay, ver [más abajo](#sdrplay-en-mac).
    - **Docker:** la imagen ya trae Airspy, BladeRF, HackRF, LimeSDR, Red Pitaya y SoapyRemote.
    - **SDRplay:** necesita además su API, que es cerrada y se baja de su sitio, y el módulo SoapySDRPlay3.
 2. En Configuración → Receptores, elegí **SoapySDR** y después el equipo. Aparecen sus antenas, sus etapas de ganancia y
@@ -106,6 +105,26 @@ Si el equipo no tiene el ancho de banda de un perfil, RustySDR usa el siguiente 
 biblioteca está en otra carpeta, indicala con la variable `RSDR_SOAPY_LIB`.
 
 Este driver está probado contra una biblioteca simulada, todavía no con equipos reales.
+
+### SDRplay en Mac
+
+Los RSP (RSP1, RSP1A, RSP2, RSPduo, RSPdx…) no andan con solo enchufarlos: necesitan SoapySDR, el módulo SoapySDRPlay3 y la API de
+SDRplay. Hace falta RustySDR 0.1.2 o más nuevo.
+
+**Mac con Intel:**
+
+1. Instalá [MacPorts](https://www.macports.org/install.php) para tu versión de macOS.
+2. En la Terminal: `sudo port install SoapySDRPlay3`. Instala también SoapySDR y la API de SDRplay.
+3. Reiniciá la Mac con el equipo enchufado y ejecutá `SoapySDRUtil --find`. Tiene que aparecer con `driver = sdrplay`; si no
+   aparece, el problema está en la instalación y no en RustySDR.
+4. En RustySDR: Configuración → Receptores → **SoapySDR**, y elegí el equipo. No se elige solo: `device = "auto"` busca nada más que
+   RTL-SDR.
+
+**Mac con Apple Silicon:** el paquete de la API que trae MacPorts es solo para Intel. Hay que instalar la
+[API de SDRplay](https://www.sdrplay.com/api/) y SoapySDR (`brew install soapysdr`), y compilar el módulo
+[SoapySDRPlay3](https://github.com/pothosware/SoapySDRPlay3). Después, los pasos 3 y 4.
+
+Si RustySDR no lo encuentra, el motivo aparece al elegir SoapySDR: «no está instalado» o «no se pudo cargar», con el detalle.
 
 ## Filtro, bandas y favoritos
 
