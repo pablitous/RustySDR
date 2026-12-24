@@ -113,6 +113,8 @@ fn candidates() -> Vec<String> {
             "libSoapySDR.dylib",
             "/opt/homebrew/lib/libSoapySDR.dylib",
             "/usr/local/lib/libSoapySDR.dylib",
+            // MacPorts, de donde sale el módulo de SDRplay.
+            "/opt/local/lib/libSoapySDR.dylib",
         ]
     } else {
         &[
@@ -140,10 +142,26 @@ unsafe fn open_library(path: &str) -> Result<Library, libloading::Error> {
 }
 
 fn load() -> Result<Api, Text> {
-    for path in candidates() {
+    load_from(candidates())
+}
+
+fn load_from(paths: Vec<String>) -> Result<Api, Text> {
+    let mut broken = None;
+    for path in paths {
         // SAFETY: son las rutas de instalación de SoapySDR; la versión se comprueba abajo.
-        let Ok(library) = (unsafe { open_library(&path) }) else {
-            continue;
+        let library = match unsafe { open_library(&path) } {
+            Ok(library) => library,
+            Err(e) => {
+                // Está, pero no carga: es de otro procesador, le falta algo o el sistema no la deja.
+                if std::path::Path::new(&path).is_file() {
+                    tracing::warn!("no se pudo cargar {path}: {e}");
+                    broken.get_or_insert(text!(
+                        "la biblioteca SoapySDR de {path} no se pudo cargar: {e}",
+                        "the SoapySDR library at {path} could not be loaded: {e}"
+                    ));
+                }
+                continue;
+            }
         };
         let api = unsafe { Api::from(library) }.map_err(|e| {
             text!(
@@ -163,10 +181,7 @@ fn load() -> Result<Api, Text> {
         tracing::info!("SoapySDR {version}: {path}");
         return Ok(api);
     }
-    Err(text!(
-        "SoapySDR no está instalado",
-        "SoapySDR is not installed"
-    ))
+    Err(broken.unwrap_or_else(|| text!("SoapySDR no está instalado", "SoapySDR is not installed")))
 }
 
 /// La biblioteca, si se pudo cargar. Si falta se vuelve a buscar la próxima vez, por si la instalan.
@@ -696,6 +711,17 @@ impl SdrDevice for SoapyDevice {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_library_that_cannot_load_is_not_missing() {
+        // Un archivo que existe y no es una biblioteca.
+        let here = concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml").to_string();
+        let missing = "/no/existe/libSoapySDR".to_string();
+        let error = |paths| load_from(paths).err().unwrap().es;
+        assert!(error(vec![missing.clone()]).contains("no está instalado"));
+        let broken = error(vec![here.clone(), missing]);
+        assert!(broken.contains("no se pudo cargar") && broken.contains(&here));
+    }
 
     #[test]
     fn picks_the_closest_rate_above() {

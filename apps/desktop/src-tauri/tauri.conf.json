@@ -27,7 +27,8 @@
     ],
     "macOS": {
       "minimumSystemVersion": "12.3",
-      "signingIdentity": "-"
+      "signingIdentity": "-",
+      "hardenedRuntime": false
     }
   }
 }

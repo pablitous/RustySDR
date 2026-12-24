@@ -95,7 +95,8 @@ compilar ni para el RTL-SDR.
 1. Instalá SoapySDR y el módulo de tu equipo, y comprobá que `SoapySDRUtil --find` lo vea.
    - **Linux (Debian/Ubuntu):** `apt install libsoapysdr0.8 soapysdr-tools soapysdr0.8-module-airspy` (o el tuyo).
    - **Windows:** el instalador de [PothosSDR](https://downloads.myriadrf.org/builds/PothosSDR/).
-   - **macOS:** `brew install soapysdr` y el módulo del equipo.
+   - **macOS:** `brew install soapysdr` y el módulo del equipo. El de SDRplay está en [MacPorts](https://www.macports.org), para Mac con
+     Intel: `sudo port install SoapySDRPlay3` (incluye la API de SDRplay).
    - **Docker:** la imagen ya trae Airspy, BladeRF, HackRF, LimeSDR, Red Pitaya y SoapyRemote.
    - **SDRplay:** necesita además su API, que es cerrada y se baja de su sitio, y el módulo SoapySDRPlay3.
 2. En Configuración → Receptores, elegí **SoapySDR** y después el equipo. Aparecen sus antenas, sus etapas de ganancia y
