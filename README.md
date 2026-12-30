@@ -1,668 +1,723 @@
 # RustySDR
 
-Receptor SDR web escrito en Rust, inspirado en [OpenWebRX+](https://github.com/0xAF/openwebrxplus).
-La misma aplicación funciona como **servidor web en Docker** y como **app de escritorio** en Windows, macOS y Linux.
+**English** · [Español](README.es.md)
 
-> Estado: **Fase 2**. Receptor RTL-SDR (V4 incluido) o simulado, cascada en vivo, AM / SAM / NFM / WFM / USB / LSB / CW
-> con audio, squelch y S-meter, configuración web, y decodificación de **FT8, WSPR, JS8, APRS, barcos (AIS), aviones (ADS-B, ACARS, VDL2), sensores** y más, con mapa de estaciones.
-> Arquitectura completa: [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md).
+A web SDR receiver written in Rust, inspired by [OpenWebRX+](https://github.com/0xAF/openwebrxplus). Plug in an inexpensive USB radio
+dongle and open it in any browser: to listen from somewhere else, from your phone, or to share it. The same application runs as a
+**web server in Docker** and as a **desktop app** on Windows, macOS and Linux.
 
-## Descargar
+**[Download](https://github.com/pablitous/RustySDR/releases/latest)** · [Website](https://pablitous.github.io/RustySDR/)
 
-Los instaladores para Windows, macOS y Linux están en [Releases](https://github.com/pablitous/RustySDR/releases/latest),
-y la imagen de Docker, en `ghcr.io/pablitous/rustysdr` (ver [Docker](#docker)).
+![The FM band in RustySDR: spectrum, waterfall and controls](site/img/en/fm.webp)
 
-Los instaladores todavía no están firmados. En Windows, si aparece el aviso azul: **Más información → Ejecutar de todas formas**.
-En macOS, la primera vez hay que autorizarlo en **Ajustes del Sistema → Privacidad y seguridad → Abrir igualmente**.
+## What it does
 
-### Sistemas compatibles
+**Listen.** Live waterfall, AM, SAM, NFM, WFM, USB, LSB and CW, each listener on their own frequency. A filter you can drag, noise
+reduction, automatic squelch, RDS on FM and the names of the shortwave stations on the air. You can [go back](#going-back-in-time) a few
+minutes, [record and scan](#recording-and-scanning).
 
-| | Desde |
+![Short wave, with the stations scheduled to be on the air](site/img/en/shortwave.webp)
+
+**Decode 50 digital modes**, with the messages next to the waterfall:
+
+| | |
 | --- | --- |
-| Windows | 10, de 64 bits |
-| macOS | 12.3 (Monterey), Intel o Apple Silicon |
-| Linux | Ubuntu 22.04, Debian 12 o equivalentes, en PC de 64 bits |
-| Docker | PC (amd64) o ARM de 64 bits (arm64) |
-| Navegador, para la versión web | Safari 15.4, Chrome o Edge 111, Firefox 114 |
+| Amateur radio | FT8, FT4, WSPR, JT65, JT9, Q65, FST4, FST4W, MSK144, JS8, APRS |
+| Morse and text | CW, RTTY, PSK31, PSK63, NAVTEX, and CW and RTTY skimmers |
+| Aircraft | ADS-B, UAT 978, ACARS, VDL2, HFDL, SELCAL |
+| Ships | AIS, DSC on HF and VHF |
+| Digital voice | DMR, YSF, D-Star, NXDN, P25, TETRA, M17 ([which ones you can hear](#digital-radio-dmr-ysf-d-star-nxdn-p25-tetra-and-m17)) |
+| Images | SSTV, weather fax, Meteor-M satellites |
+| Sensors and networks | LoRa (APRS, Meshtastic, MeshCore, LoRaWAN), ISM sensors, radiosondes |
+| Pagers and alerts | POCSAG, FLEX, EAS, DTMF and five-tone calls |
 
-La app usa el motor web del sistema: en un Linux más viejo puede abrir en negro, y macOS avisa que no es compatible.
+![Ships received by AIS](site/img/en/ais.webp)
 
-## Estructura
+**See it on the map.** Stations, ships, aircraft, balloons and satellites. The receiver can go on decoding by itself when nobody is
+connected, and keep [statistics](#statistics) of what it receives.
 
-| Carpeta | Contenido |
+![Map of the stations received in 24 hours](site/img/en/map.webp)
+
+![Reception statistics](site/img/en/statistics.webp)
+
+**Follow satellites.** It shows the [next passes](#next-passes-and-automatic-reception) and can receive them by itself.
+
+![Next satellite passes](site/img/en/satellites.webp)
+
+**Share the receiver.** A link with what you see and hear, chat, visitor limits, password and blocks. It also works
+[on the phone](#on-the-phone).
+
+<p>
+<img src="site/img/en/phone.webp" width="260" alt="The receiver on a phone">
+<img src="site/img/en/phone-map.webp" width="260" alt="The map on a phone">
+</p>
+
+**Set everything up from the web**, without editing files. [All the screens](https://pablitous.github.io/RustySDR/#settings) are on the
+website.
+
+![Settings: visitors and chat](site/img/en/settings-visitors.webp)
+
+## Guide
+
+- **Getting started:** [Download](#download) · [Docker](#docker) · [RTL-SDR](#using-your-rtl-sdr) · [Other SDRs](#using-other-sdrs-soapysdr) · [Settings](#settings-from-the-web)
+- **Listening:** [Filter, bands and bookmarks](#filter-bands-and-bookmarks) · [Phone](#on-the-phone) · [Noise](#noise-reduction) · [RDS](#broadcast-fm-rds) · [Going back](#going-back-in-time) · [Record and scan](#recording-and-scanning) · [Colours](#colour-themes)
+- **Decoding:** [FT8, APRS, AIS and the map](#ft8-wspr-js8-aprs-ais-and-the-map) · [Text](#text-modes-cw-rtty-psk31-and-navtex) · [SSTV](#images-sstv) · [Fax](#weather-fax) · [Meteor](#weather-satellites-meteor) · [Digital radio](#digital-radio-dmr-ysf-d-star-nxdn-p25-tetra-and-m17) · [Pagers](#pagers-pocsag-and-flex) · [Aircraft](#aircraft-ads-b-acars-vdl2-and-hfdl) · [Calls and alerts](#calls-and-alerts-dsc-selcal-tones-and-eas) · [Radiosondes](#weather-balloons-radiosondes) · [LoRa](#lora-aprs-meshtastic-meshcore-and-other-networks) · [Sensors](#sensors-ism)
+- **Server:** [Visitors and chat](#visitors-and-chat) · [Background](#background-decoding) · [Recordings](#recordings-on-the-server) · [Reports](#reports-pskreporter-wsprnet-aprs-is-and-mqtt) · [Statistics](#statistics) · [Audio](#audio-compression) · [Radio](#tuning-together-with-a-radio) · [Add-ons](#your-own-add-ons) · [Languages](#languages)
+- [**Development**](#development)
+
+## Download
+
+The installers for Windows, macOS and Linux are in [Releases](https://github.com/pablitous/RustySDR/releases/latest), and the Docker image
+is `ghcr.io/pablitous/rustysdr` (see [Docker](#docker)).
+
+The installers are not signed yet. On Windows, if the blue warning shows up: **More info → Run anyway**. On macOS, the first time you
+have to allow it in **System Settings → Privacy & Security → Open Anyway**.
+
+### Supported systems
+
+| | From |
 | --- | --- |
-| `crates/rsdr-core` | Configuración (`config.toml`), frecuencias legibles y protocolo v2 |
-| `crates/rsdr-dsp` | FFT de la cascada, filtros, demoduladores, AGC y códec ADPCM |
-| `crates/rsdr-device` | Drivers: RTL-SDR por USB (Rust puro), rtl_tcp, SoapySDR y simulado |
-| `crates/rsdr-server` | Servidor HTTP/WebSocket con la web embebida y compatibilidad con OpenWebRX+ en `/ws/` |
-| `apps/rustysdr` | Binario del servidor |
-| `apps/desktop` | App de escritorio con Tauri 2 |
-| `web/` | Interfaz web en React + TypeScript + Vite (cascada en WebGL2) |
-| `docker/` | Dockerfile |
+| Windows | 10, 64-bit |
+| macOS | 12.3 (Monterey), Intel or Apple Silicon |
+| Linux | Ubuntu 22.04, Debian 12 or similar, on a 64-bit PC |
+| Docker | PC (amd64) or 64-bit ARM (arm64) |
+| Browser, for the web version | Safari 15.4, Chrome or Edge 111, Firefox 114 |
 
-## Requisitos para desarrollar
+The app uses the web engine of the system: on an older Linux it may open black, and macOS warns that it is not compatible.
 
-- [Rust](https://rustup.rs) estable (1.88 o más nuevo).
-- [Node.js](https://nodejs.org) 22.
-- Para la app de escritorio, los requisitos de Tauri de tu sistema: <https://v2.tauri.app/start/prerequisites/>
-  (en Windows: Microsoft C++ Build Tools y WebView2, que ya viene con Windows 10/11).
-
-## Probarlo
+## Docker
 
 ```bash
-# 1. Compilar la web (queda embebida en el binario)
-cd web
-npm install
-npm run build
-cd ..
-
-# 2. Servidor: abrir http://localhost:8073
-cargo run -p rustysdr
-
-# 3. App de escritorio (misma interfaz en una ventana propia)
-cd apps/desktop
-npx @tauri-apps/cli@2 dev
+docker compose up -d
+# open http://localhost:8073
 ```
 
-La app de escritorio no necesita navegador ni servidor aparte: trae el suyo adentro. La configuración, el mapa y las demás páginas se abren
-en su propia ventana, y los enlaces a otros sitios, en tu navegador. Guarda su configuración aparte de la versión web, en
-`%APPDATA%\io.github.rustysdr.desktop` (Windows), `~/Library/Application Support/io.github.rustysdr.desktop` (macOS) o
-`~/.config/io.github.rustysdr.desktop` (Linux). Si el puerto está ocupado, usa el siguiente que esté libre. Para armar el instalador de
-tu sistema: `npx @tauri-apps/cli@2 build` en `apps/desktop`.
+It uses the latest published version, for PC or 64-bit ARM (Raspberry Pi). To update:
+`docker compose pull && docker compose up -d`. To build the image from the code in the folder: `docker compose up -d --build`.
 
-Para trabajar en la interfaz con recarga instantánea: dejar `cargo run -p rustysdr` corriendo y, en otra terminal, `cd web && npm run dev`
-(abre http://localhost:5173 y redirige la API al servidor).
+The configuration lives in `./data/config.toml` (see [config.example.toml](config.example.toml)). Any value can be overridden with
+environment variables: `RSDR_SERVER__PORT=8080`, `RSDR_SERVER__NAME="My receiver"`.
 
-## Usar tu RTL-SDR
+## Using your RTL-SDR
 
-RustySDR habla directo con el RTL-SDR por USB (no necesita librtlsdr ni SoapySDR) y reconoce el RTL-SDR Blog V4,
-incluido su upconverter para HF. Con `device = "auto"` usa el primero que encuentre.
+RustySDR talks to the RTL-SDR directly over USB (it needs neither librtlsdr nor SoapySDR) and recognises the RTL-SDR Blog V4, including
+its HF upconverter. With `device = "auto"` it uses the first one it finds.
 
-- **Windows:** instalá el driver WinUSB con [Zadig](https://zadig.akeo.ie): Options → List All Devices,
-  elegí "Bulk-In, Interface (Interface 0)", driver WinUSB, "Replace Driver". Se hace una sola vez.
-- **Linux:** dale permisos USB a tu usuario (regla udev o grupo `plugdev`, ver `compose.yaml`). Si el driver de TV del
-  kernel tomó el RTL-SDR, RustySDR se lo saca al abrirlo.
-- **macOS:** funciona sin instalar nada.
+- **Windows:** install the WinUSB driver with [Zadig](https://zadig.akeo.ie): Options → List All Devices, choose "Bulk-In, Interface
+  (Interface 0)", WinUSB driver, "Replace Driver". You do it only once.
+- **Linux:** give your user USB permissions (a udev rule or the `plugdev` group, see `compose.yaml`). If the kernel's TV driver took the
+  RTL-SDR, RustySDR takes it back when opening it.
+- **macOS:** it works without installing anything.
 
-Si el RTL-SDR está en otra máquina, compartilo con `rtl_tcp` y usá `device = "rtl_tcp:IP:1234"`.
+If the RTL-SDR is on another machine, share it with `rtl_tcp` and use `device = "rtl_tcp:IP:1234"`.
 
-## Usar otros SDR (SoapySDR)
+## Using other SDRs (SoapySDR)
 
-Con [SoapySDR](https://github.com/pothosware/SoapySDR) 0.8 se pueden usar SDRplay, Airspy, HackRF, LimeSDR, PlutoSDR,
-BladeRF, USRP y cualquier otro equipo que tenga un módulo. RustySDR busca la biblioteca al usarla: no hace falta para
-compilar ni para el RTL-SDR.
+With [SoapySDR](https://github.com/pothosware/SoapySDR) 0.8 you can use SDRplay, Airspy, HackRF, LimeSDR, PlutoSDR, BladeRF, USRP and any
+other device that has a module. RustySDR looks for the library when it needs it: it is not required to build, nor for the RTL-SDR.
 
-1. Instalá SoapySDR y el módulo de tu equipo, y comprobá que `SoapySDRUtil --find` lo vea.
-   - **Linux (Debian/Ubuntu):** `apt install libsoapysdr0.8 soapysdr-tools soapysdr0.8-module-airspy` (o el tuyo).
-   - **Windows:** el instalador de [PothosSDR](https://downloads.myriadrf.org/builds/PothosSDR/).
-   - **macOS:** `brew install soapysdr` y el módulo del equipo. Para SDRplay, ver [más abajo](#sdrplay-en-mac).
-   - **Docker:** la imagen ya trae Airspy, BladeRF, HackRF, LimeSDR, Red Pitaya y SoapyRemote.
-   - **SDRplay:** necesita además su API, que es cerrada y se baja de su sitio, y el módulo SoapySDRPlay3.
-2. En Configuración → Receptores, elegí **SoapySDR** y después el equipo. Aparecen sus antenas, sus etapas de ganancia y
-   sus anchos de banda.
+1. Install SoapySDR and the module for your device, and check that `SoapySDRUtil --find` sees it.
+   - **Linux (Debian/Ubuntu):** `apt install libsoapysdr0.8 soapysdr-tools soapysdr0.8-module-airspy` (or yours).
+   - **Windows:** the [PothosSDR](https://downloads.myriadrf.org/builds/PothosSDR/) installer.
+   - **macOS:** `brew install soapysdr` and the module for the device. For SDRplay, see [below](#sdrplay-on-a-mac).
+   - **Docker:** the image already includes Airspy, BladeRF, HackRF, LimeSDR, Red Pitaya and SoapyRemote.
+   - **SDRplay:** it also needs its API, which is closed and downloaded from its site, and the SoapySDRPlay3 module.
+2. In Settings → Receivers and profiles, choose **SoapySDR** and then the device. Its antennas, gain stages and bandwidths show up.
 
-Si el equipo no tiene el ancho de banda de un perfil, RustySDR usa el siguiente más grande y lo convierte. Si la
-biblioteca está en otra carpeta, indicala con la variable `RSDR_SOAPY_LIB`.
+If the device does not have the bandwidth of a profile, RustySDR uses the next larger one and converts it. If the library is in another
+folder, point to it with the `RSDR_SOAPY_LIB` variable.
 
-Este driver está probado contra una biblioteca simulada, todavía no con equipos reales.
+This driver has been tested against a simulated library, not yet with real devices.
 
-### SDRplay en Mac
+### SDRplay on a Mac
 
-Los RSP (RSP1, RSP1A, RSP2, RSPduo, RSPdx…) no andan con solo enchufarlos: necesitan SoapySDR, el módulo SoapySDRPlay3 y la API de
-SDRplay. Hace falta RustySDR 0.1.2 o más nuevo.
+The RSPs (RSP1, RSP1A, RSP2, RSPduo, RSPdx…) do not work just by plugging them in: they need SoapySDR, the SoapySDRPlay3 module and the
+SDRplay API. You need RustySDR 0.1.2 or newer.
 
-**Mac con Intel:**
+**Intel Mac:**
 
-1. Instalá [MacPorts](https://www.macports.org/install.php) para tu versión de macOS.
-2. En la Terminal: `sudo port install SoapySDRPlay3`. Instala también SoapySDR y la API de SDRplay.
-3. Reiniciá la Mac con el equipo enchufado y ejecutá `SoapySDRUtil --find`. Tiene que aparecer con `driver = sdrplay`; si no
-   aparece, el problema está en la instalación y no en RustySDR.
-4. En RustySDR: Configuración → Receptores → **SoapySDR**, y elegí el equipo. No se elige solo: `device = "auto"` busca nada más que
-   RTL-SDR.
+1. Install [MacPorts](https://www.macports.org/install.php) for your version of macOS.
+2. In the Terminal: `sudo port install SoapySDRPlay3`. It also installs SoapySDR and the SDRplay API.
+3. Restart the Mac with the device plugged in and run `SoapySDRUtil --find`. It has to show up with `driver = sdrplay`; if it does not,
+   the problem is in the installation and not in RustySDR.
+4. In RustySDR: Settings → Receivers and profiles → **SoapySDR**, and choose the device. It is not chosen by itself: `device = "auto"`
+   only looks for an RTL-SDR.
 
-**Mac con Apple Silicon:** el paquete de la API que trae MacPorts es solo para Intel. Hay que instalar la
-[API de SDRplay](https://www.sdrplay.com/api/) y SoapySDR (`brew install soapysdr`), y compilar el módulo
-[SoapySDRPlay3](https://github.com/pothosware/SoapySDRPlay3). Después, los pasos 3 y 4.
+**Apple Silicon Mac:** the API package that MacPorts brings is only for Intel. You have to install the
+[SDRplay API](https://www.sdrplay.com/api/) and SoapySDR (`brew install soapysdr`), and build the
+[SoapySDRPlay3](https://github.com/pothosware/SoapySDRPlay3) module. Then, steps 3 and 4.
 
-Si RustySDR no lo encuentra, el motivo aparece al elegir SoapySDR: «no está instalado» o «no se pudo cargar», con el detalle.
+If RustySDR cannot find it, the reason shows up when you choose SoapySDR: whether it is not installed or it could not be loaded, with the
+details.
 
-## Filtro, bandas y favoritos
+## Settings from the web
 
-La **curva amarilla** sobre la escala es el filtro, con sus dos cortes en Hz. En USB, LSB, CW, AM, SAM y NFM se puede
-correr sin cambiar la frecuencia sintonizada, para esquivar una señal vecina:
+The **Settings** button, at the top right (or `http://localhost:8073/settings`). There you choose the hardware (RTL-SDR over USB, rtl_tcp,
+SoapySDR or simulated), the gain (automatic/AGC or fixed), the ppm correction, the bias-T, and the profiles of each receiver (2 m, 40 m,
+FM…): centre frequency, bandwidth, start mode, start frequency and tuning step. **Save and apply** rewrites `config.toml` and restarts the
+receivers without stopping the server; only the address, the port and the OpenWebRX compatibility need a restart.
 
-- arrastrando la curva (desde el medio se corre entera; desde un borde cambia solo ese lado), o
-- con la **rueda sobre el espectro** o la escala. Sobre la cascada, la rueda sigue cambiando la frecuencia.
-- El **clic del medio** vuelve al filtro normal del modo. **Ctrl+rueda** hace zoom.
+### Whose it is and where it is
 
-La casilla **Espectro** lo muestra u oculta (sin él, la cascada usa todo el alto y el filtro se mueve desde la curva).
-Las casillas **Bandas** y **Favoritos** muestran u ocultan el plan de bandas y las frecuencias conocidas (amarillo:
-favoritos; verde: modos digitales); un clic en una la sintoniza. Son los que trae OpenWebRX+
-([origen](crates/rsdr-server/data/openwebrxplus/README.md)), según la región ITU de la ubicación configurada.
+In **Settings → General** you fill in the call sign or licence, the name or nickname and the location. The point is marked on the map or
+found by address; the **city, state and country** and the **height above sea level** are filled in by themselves, and you can correct
+them. With that, visitors see the details in the top bar, along with the grid square (`GF05te`): on smaller screens, at the foot, and on
+the phone, inside the menu. They also go to the map and to public listings. Everything is optional, and the point can be a nearby one.
 
-### Emisoras de onda corta
+Addresses and cities come from [OpenStreetMap](https://www.openstreetmap.org/copyright) (Nominatim) and the height, from
+[Open-Meteo](https://open-meteo.com/) (Copernicus DEM), which is free for non-commercial use. The queries are made by the browser of the
+person configuring it, and only when searching or marking a point. With `server.geocoder` you choose another Nominatim-compatible server,
+or none (`""`).
 
-La casilla **Emisoras** marca en celeste las que están al aire en este momento, y sobre la cascada dice cuáles transmiten en la
-frecuencia sintonizada: nombre, idioma, desde dónde, hacia dónde y hasta qué hora. En el **Mapa** se ven las plantas
-transmisoras, con un buscador por nombre, idioma, país o frecuencia; al tocar una frecuencia se sintoniza en el receptor. El escáner
-también las recorre, si están a la vista.
+When you update RustySDR, new default profiles are added by themselves at the end of the list. The ones you already have are not touched,
+and the ones you deleted do not come back. A receiver that only has profiles of your own stays as it is.
 
-Los horarios son los de [EiBi](http://www.eibispace.de/), que son de uso libre. El servidor los baja la primera vez que alguien
-prende la casilla y después una vez por semana (`eibi.csv`, junto a `config.toml`). Que una emisora figure no asegura que se
-la reciba. El modo no viene en la lista: es AM en radiodifusión y USB en las bandas de barcos y aviones.
+The settings are protected with a user and password (`users.json`, next to `config.toml`; same format as OpenWebRX+, so you can copy the
+one from an existing installation). The first user is created:
 
-### Compartir lo que se está viendo
+- by opening the settings screen **from the same computer** (`http://127.0.0.1:8073/settings`), or
+- from the console: `rustysdr user add admin` (in Docker: `docker compose exec rustysdr rustysdr user add admin`).
 
-El botón de compartir, al lado de la frecuencia, arma un enlace. Puede llevar **todo como lo ves** (perfil, frecuencia, modo,
-filtro, paso, squelch, reducción de ruido, volumen, zoom, contraste, colores, idioma, qué se muestra y si estás escuchando) o
-**solo la sintonía**. Lo que trae el enlace vale para esa visita: no cambia lo que cada uno tiene guardado. Si hay que cambiar el
-perfil y hay otras personas conectadas, antes pregunta.
+Other commands: `rustysdr user list`, `rustysdr user passwd <name>`, `rustysdr user remove <name>`.
 
-La dirección también se puede escribir a mano, y cambiarla no corta el audio. Todo es opcional, y lo que no está no se toca:
+## Filter, bands and bookmarks
 
-| Dirección | Qué hace |
+The **yellow curve** over the scale is the filter, with its two edges in Hz. In USB, LSB, CW, AM, SAM and NFM you can move it without
+changing the tuned frequency, to dodge a neighbouring signal:
+
+- by dragging the curve (from the middle it moves as a whole; from an edge, only that side changes), or
+- with the **wheel over the spectrum** or the scale. Over the waterfall, the wheel still changes the frequency.
+- The **middle click** goes back to the normal filter of the mode. **Ctrl+wheel** zooms.
+
+The **Spectrum** checkbox shows or hides it (without it, the waterfall uses the whole height and the filter is moved from the curve). The
+**Bands** and **Bookmarks** checkboxes show or hide the band plan and the well-known frequencies (yellow: bookmarks; green: digital
+modes); clicking one tunes to it. They are the ones that OpenWebRX+ includes
+([source](crates/rsdr-server/data/openwebrxplus/README.md)), according to the ITU region of the configured location.
+
+### Shortwave stations
+
+The **Stations** checkbox marks in light blue the ones on the air at that moment, and over the waterfall it says which ones transmit on the
+tuned frequency: name, language, from where, towards where and until what time. On the **Map** you can see the transmitter sites, with a
+search by name, language, country or frequency; tapping a frequency tunes the receiver to it. The scanner also goes through them, if they
+are shown.
+
+The schedules are those of [EiBi](http://www.eibispace.de/), free to use. The server downloads them the first time somebody ticks the
+checkbox and then once a week (`eibi.csv`, next to `config.toml`). A station being listed does not mean that you will receive it. The mode
+is not in the list: it is AM for broadcasting and USB in the ship and aircraft bands.
+
+### Sharing what you are seeing
+
+The share button, next to the frequency, makes a link. It can carry **everything as you see it** (profile, frequency, mode, filter, step,
+squelch, noise reduction, volume, zoom, contrast, colours, language, what is shown and whether you are listening) or **only the tuning**.
+What the link brings applies to that visit: it does not change what each person has saved. If the profile has to change and there are other
+people connected, it asks first.
+
+You can also type the address by hand, and changing it does not interrupt the audio. Everything is optional, and what is missing is left as
+it is:
+
+| Address | What it does |
 |---|---|
-| `/#freq=7.1` | Va a 7,1 MHz y deja el modo como está. Si el perfil no llega, pasa a uno que sí |
-| `/#freq=7.1&mode=lsb` | También cambia el modo |
-| `/#profile=VHF+marina&freq=156.8` | Elige el perfil por su nombre |
+| `/#freq=7.1` | Goes to 7.1 MHz and keeps the mode. If the profile does not reach, it switches to one that does |
+| `/#freq=7.1&mode=lsb` | Also changes the mode |
+| `/#profile=VHF+marina&freq=156.8` | Chooses the profile by its name |
 
-Las direcciones de antes, como `/?freq=9420000&mode=am` (en Hz), siguen andando.
+The older addresses, such as `/?freq=9420000&mode=am` (in Hz), still work.
 
-### Elegir el perfil
+### Choosing the profile
 
-La lista de perfiles tiene un buscador que filtra mientras escribís: por nombre, por modo o por frecuencia. Con una frecuencia
-muestra los perfiles que la cubren, y cada cifra achica el rango: `14` son los de 14 MHz y también los de 140 a 149; `14.2`, solo los
-que llegan a 14,2. También entiende rangos (`7-10`) y kHz (`7074`). Con las flechas y Enter se elige sin usar el mouse.
+The profile list has a search box that filters as you type: by name, mode or frequency. With a frequency it shows the profiles that cover
+it, and each digit narrows the range: `14` means those at 14 MHz and also those from 140 to 149; `14.2`, only those that reach 14.2. It also
+understands ranges (`7-10`) and kHz (`7074`). With the arrows and Enter you can choose without the mouse.
 
-### Favoritos propios
+### Your own bookmarks
 
-El botón de la cinta, al lado de la frecuencia, guarda lo que estás escuchando con un nombre y una nota. Los tuyos se ven en rosa
-sobre el espectro y en la lista del botón; si uno queda fuera de la banda visible, al elegirlo se pasa solo a un perfil que lo
-incluya. Hay que iniciar sesión: se guardan en el servidor (`bookmarks.json`), así están también en el celular. Los ve solo su
-dueño, salvo los marcados con «Que lo vean todos».
+The ribbon button, next to the frequency, saves what you are listening to with a name and a note. Yours show up in pink over the spectrum
+and in the button's list; if one is outside the visible band, choosing it switches to a profile that includes it. You have to sign in: they
+are kept on the server (`bookmarks.json`), so you also have them on your phone. Only their owner sees them, except those marked with "Let
+every visitor see it".
 
-## En el celular
+## On the phone
 
-La misma página se acomoda sola a la pantalla:
+The same page adapts to the screen:
 
-- **Tocar** la cascada sintoniza; **◀ ▶** mueven la frecuencia de a un paso (mantenerlos apretados repite).
-- **Pellizcar** con dos dedos hace zoom, y con zoom, arrastrar mueve la vista.
-- El filtro se corre arrastrando la curva amarilla.
-- El botón de los controles deslizantes, abajo a la derecha, abre filtro, paso, squelch, reducción de ruido y volumen. Los botones **SQ** (squelch) y **NR**
-  (reducción de ruido) pasan por tres estados: apagado, a mano y automático. Mover el control deslizante lo pone a mano.
-- El menú (las tres rayas) tiene el perfil, el mapa, la configuración, el idioma y qué partes se muestran.
-- **Ahorro de datos** (en el menú) viene prendido: la cascada llega con el detalle justo para la pantalla y se pausa con
-  la página oculta, mientras el audio sigue. Vale también para el ancho de banda de tu servidor.
+- **Tapping** the waterfall tunes; **◀ ▶** move the frequency one step at a time (holding them repeats).
+- **Pinching** with two fingers zooms, and when zoomed in, dragging moves the view.
+- The filter is moved by dragging the yellow curve.
+- The sliders button, at the bottom right, opens filter, step, squelch, noise reduction and volume. The **SQ** (squelch) and **NR** (noise
+  reduction) buttons go through three states: off, manual and automatic. Moving the slider sets it to manual.
+- The menu (the three lines) has the profile, the map, the settings, the language and which parts are shown.
+- **Data saver** (in the menu) is on by default: the waterfall arrives with just enough detail for the screen and pauses while the page is
+  hidden, and the audio goes on. It also saves bandwidth on your server.
 
-## Reducción de ruido
+## Noise reduction
 
-El botón **NR** baja el ruido de fondo en SSB, AM, FM angosta y CW. A mano, el control deslizante elige cuánto (15 dB es un buen
-punto de partida); en automático se ajusta solo a la señal: a las débiles las limpia más y a las fuertes casi no las toca. En la voz se mezclan un filtro que sigue el ruido de cada frecuencia y una red neuronal
-([RNNoise](https://github.com/xiph/rnnoise), en su [versión para Rust](https://github.com/jneem/nnnoiseless)); en CW se usa
-solo el filtro. Se procesa en el servidor, agrega 32 ms de retraso y cada oyente lo prende por su cuenta. Los
-decodificadores reciben siempre el audio original. No es para música: los tonos largos se van apagando.
+The **NR** button lowers the background noise in SSB, AM, narrow FM and CW. By hand, the slider chooses how much (15 dB is a good starting
+point); in automatic it adjusts itself to the signal: it cleans weak ones more and hardly touches strong ones. For voice it mixes a filter
+that follows the noise at each frequency with a neural network ([RNNoise](https://github.com/xiph/rnnoise), in its
+[Rust version](https://github.com/jneem/nnnoiseless)); for CW it uses only the filter. It runs on the server, adds a 32 ms delay and each
+listener turns it on for themselves. The decoders always get the original audio. It is not for music: long tones fade away.
 
-## Temas de color
+## Broadcast FM: RDS
 
-El botón **Colores** cambia los colores de la página (Noche, Negro, Gris, Claro, Verde, Ámbar y Rojo nocturno) y los de la cascada
-(diez paletas, entre ellas Turbo, Viridis e Inferno). Cada uno elige los suyos y quedan guardados en su navegador; valen
-también para el mapa y la configuración.
+When you listen to an FM station in **WFM**, the name of the station, the type of programme and the text it sends, usually the song, show up
+over the spectrum. There is nothing to choose: if the station transmits RDS and it arrives well, it appears in a few seconds (the text may
+take a little longer). The programme types are those of the European standard; the United States and Canada use another list.
 
-## FM comercial: RDS
+## Going back in time
 
-Al escuchar una FM en **WFM**, sobre el espectro aparecen el nombre de la radio, el tipo de programa y el texto que manda, que suele
-ser la canción. No hay que elegir nada: si la radio transmite RDS y llega bien, sale en unos segundos (el texto puede
-tardar un poco más). Los tipos de programa son los de la norma europea; en Estados Unidos y Canadá usan otra lista.
+In **Settings → General** you can set memory aside to keep the last few minutes of the whole band (it is off by default). With that, the
+circular arrow button, next to the modes, goes back 15 seconds each time you press it, and the bar that appears lets you go to any stored
+moment. As the whole band is stored, you can hear what happened **on another frequency or in another mode**, digital ones included. **Back
+to live** ends it.
 
-## Modos de texto: CW, RTTY, PSK31 y NAVTEX
+- Each person uses it separately: the others stay live.
+- At a width of 2 MHz it uses about 250 MB per minute. It never takes more than half of the computer's memory.
+- It stores while the receiver is on, and it is emptied when the profile changes or a minute after the last person leaves.
+- What is decoded while going back shows up in the list, but does not go to the map or to the reports.
 
-Se decodifican dentro de RustySDR, sin programas aparte, y el texto aparece en el panel de la derecha. Hay que
-sintonizar el **centro** de la señal; conviene acercar el zoom.
+## Recording and scanning
 
-| Modo | Uso | Precisión necesaria |
+**REC** records what you are listening to and, when you stop, downloads a file with the UTC time, the frequency and the mode in its name.
+The recording is built in your browser: it takes no space on the server, and the volume does not affect it. The format is chosen in
+**Settings → General → Recordings (REC)**: WAV, MP3, FLAC (same as WAV, but smaller) or Opus (the smallest). If the browser cannot record in
+the chosen one, it saves as WAV and tells you.
+
+**IQ** records the signal before demodulation, to decode it again or analyse it with SDR#, SDR++, HDSDR, GNU Radio and others. It is off by
+default: you turn it on in **Settings → General → Raw IQ**, with the maximum width (from 12 to 768 kHz) and whether visitors can use it. The
+button shows up next to REC; you can tune to something else while it records. It downloads a two-channel WAV (I and Q) with the frequency in
+its name and inside it. At 48 kHz it is 12 MB per minute.
+
+**SCAN** looks for signals in the visible band and stays on the first one it finds; 3 seconds after it ends, it goes on. It can go through
+all the bookmarks, only yours, or every channel according to the tuning step. **Skip** ignores a signal for two minutes. As it looks at the
+waterfall, it checks all the frequencies at once, without tuning to them one by one.
+
+## Colour themes
+
+The **Colours** button changes the colours of the page (Night, Black, Gray, Light, Green, Amber and Night red) and those of the waterfall
+(ten palettes, among them Turbo, Viridis and Inferno). Each person chooses their own and they are kept in their browser; they also apply to
+the map and the settings.
+
+## Status
+
+The **Status** button shows or hides, at the bottom left, the statistics of the connection and the server: buffered audio, samples played,
+audio and total traffic of this browser, CPU of the computer (with temperature on Linux) and listeners connected.
+
+## FT8, WSPR, JS8, APRS, AIS and the map
+
+Choose **FT8**, **FT4** or **WSPR** in the digital modes (or a profile such as "FT8 20 m"): the USB audio of each UTC cycle (15 s, 7.5 s or
+2 min) is decoded with the programs of [WSJT-X](https://wsjt.sourceforge.io/wsjtx.html) (`jt9` and `wsprd`), as in OpenWebRX. The messages
+show up in a panel next to the waterfall, and the stations with a locator are placed on the **Map** (`/map`), with filters by mode, band and
+period.
+
+![FT8 messages next to the waterfall](site/img/en/ft8.webp)
+
+- **Docker:** the image already includes `jt9` and `wsprd`.
+- **Windows, macOS, Linux:** install WSJT-X; RustySDR looks for it in the PATH and in the usual folders (`C:\WSJT\wsjtx\bin`,
+  `/Applications/wsjtx.app`, `/usr/bin`). If it is somewhere else, set the folder in Settings → General. You can also see there whether it
+  found them.
+- The background map is chosen from a list: OpenStreetMap, OpenTopoMap, those of Esri (including satellite), those of CARTO and those of
+  Stadia. Each person sees the one they chose; the initial one is set in **Settings → General → Map**. CARTO and Stadia ask for a key, free
+  of charge, that you enter there: without a working one, their maps are not listed.
+- **QTH squares (Maidenhead)** draws the locator grid, finer as you zoom in: `GF`, `GF05`, `GF05te`.
+- The stations on the map are kept for 24 h (configurable) in `spots.jsonl`, next to `config.toml`.
+- It decodes while there is somebody in that mode, even with the audio off.
+
+**JT65, JT9, Q65, FST4, FST4W** and **MSK144** work the same way, also with `jt9`. Q65, FST4 and FST4W have cycles of different lengths
+depending on the band: the most used ones are listened to at once (Q65: 30A, 60A, 60C and 120E; FST4: 15, 30, 60 and 120 s; FST4W: 120 and
+300 s).
+
+**JS8** (keyboard conversations, like [JS8Call](https://github.com/js8call/js8call)) is decoded inside RustySDR, at its four speeds at once.
+Long texts take several cycles: each part is shown as it arrives, with the callsign of the sender in front, in grey.
+
+**APRS** ("APRS" mode, over NFM; "APRS 2 m" profile on 144.930 MHz) is decoded inside RustySDR, without external programs: 1200 baud AFSK
+demodulator, AX.25 frames and APRS packets (normal, compressed and Mic-E positions, objects, items, status, messages and weather). The
+stations show up on the map at their exact position, with the drawing of their symbol (car, house, repeater, weather station…).
+
+**AIS** ("AIS" mode; "AIS (barcos)" profile centred on 162 MHz) is also decoded in Rust: both channels (161.975 and 162.025 MHz) at once,
+straight from the IQ of the receiver, wherever you are tuned within the profile. It understands class A and B positions, ship data (name,
+callsign, type, destination), base stations and buoys. On the map each ship is an arrow pointing to its heading. Each message is also shown
+as an `!AIVDM` NMEA sentence.
+
+The message panel of the digital modes is hidden and reopened with the tab on its left edge (decoding goes on even when closed).
+
+## Text modes: CW, RTTY, PSK31 and NAVTEX
+
+They are decoded inside RustySDR, without other programs, and the text shows up in the panel on the right. You have to tune to the
+**centre** of the signal; zooming in helps.
+
+| Mode | Use | Accuracy needed |
 | --- | --- | --- |
-| CW Decoder | Telegrafía (Morse), de 8 a 45 palabras por minuto | unos 60 Hz: se ajusta solo al tono más fuerte |
-| RTTY 45/170 | Radioaficionados | unos 20 Hz, entre los dos tonos |
-| RTTY 50/450 | Servicio meteorológico alemán (por ejemplo 10.100,8 kHz) | unos 20 Hz, entre los dos tonos |
-| RTTY 50/85 | Otros servicios | unos 20 Hz, entre los dos tonos |
-| PSK31 / PSK63 | Radioaficionados (por ejemplo desde 14.070 kHz) | unos 30 / 60 Hz: se ajusta solo a la señal más fuerte |
-| NAVTEX | Avisos a los barcos (518 y 490 kHz, 4.209,5 kHz) y demás SITOR-B | unos 20 Hz, entre los dos tonos |
+| CW Decoder | Telegraphy (Morse), from 8 to 45 words per minute | about 60 Hz: it adjusts itself to the strongest tone |
+| RTTY 45/170 | Amateur radio | about 20 Hz, between the two tones |
+| RTTY 50/450 | German weather service (for example 10,100.8 kHz) | about 20 Hz, between the two tones |
+| RTTY 50/85 | Other services | about 20 Hz, between the two tones |
+| PSK31 / PSK63 | Amateur radio (for example from 14,070 kHz) | about 30 / 60 Hz: it adjusts itself to the strongest signal |
+| NAVTEX | Notices to ships (518 and 490 kHz, 4,209.5 kHz) and other SITOR-B | about 20 Hz, between the two tones |
 
-En NAVTEX, `_` marca un carácter que llegó dañado y no se pudo corregir.
+In NAVTEX, `_` marks a character that arrived damaged and could not be corrected.
 
-### Toda la banda a la vez: los skimmers
+### The whole band at once: the skimmers
 
-**CW Skimmer** y **RTTY Skimmer** (45 baudios, 170 Hz) leen a la vez todas las estaciones que haya hasta 22 kHz para cada
-lado de la frecuencia sintonizada. El panel las muestra ordenadas por frecuencia, con el indicativo de quien transmite,
-si se pudo reconocer, y lo último que mandó. Al tocar una se la sintoniza y pasa a CW Decoder o a RTTY 45/170. Hace falta un
-perfil de 200 kHz o más. Dos estaciones de CW a menos de unos 100 Hz pueden aparecer como una sola.
+**CW Skimmer** and **RTTY Skimmer** (45 baud, 170 Hz) read at once every station up to 22 kHz to each side of the tuned frequency. The panel
+shows them sorted by frequency, with the callsign of the sender, if it could be recognised, and the last thing it sent. Tapping one tunes to
+it and switches to CW Decoder or RTTY 45/170. It needs a profile of 200 kHz or more. Two CW stations less than about 100 Hz apart may show
+up as one.
 
-## Imágenes: SSTV
+## Images: SSTV
 
-**SSTV USB** (por ejemplo 14.230 kHz), **SSTV LSB** (7.171 y 3.845 kHz) y **SSTV FM** (2 m, y la Estación Espacial en
-145.800 kHz cuando transmite) reciben imágenes sin programas aparte. No hay que elegir el formato: se reconoce solo
-(Martin, Scottie, Robot y PD), se corrigen hasta 150 Hz de error de sintonía y la imagen se endereza. Si se sintoniza
-con la transmisión empezada, se recibe desde ahí.
+**SSTV USB** (for example 14,230 kHz), **SSTV LSB** (7,171 and 3,845 kHz) and **SSTV FM** (2 m, and the Space Station on 145,800 kHz when it
+transmits) receive images without other programs. There is no need to choose the format: it is recognised by itself (Martin, Scottie, Robot
+and PD), tuning errors of up to 150 Hz are corrected and the image is straightened. If you tune in after the transmission has started, it is
+received from there on.
 
-La imagen aparece renglón por renglón en el panel de la derecha, y al terminar se guarda como PNG en la carpeta
-`images`, junto a `config.toml` (se conservan las últimas 500, y las ven todos los que entran a la web). Las que llegan
-muy cortadas, menos de un quinto, no se guardan.
+The image appears line by line in the panel on the right, and when it ends it is saved as PNG in the `images` folder, next to `config.toml`
+(the last 500 are kept, and everybody who opens the page can see them). Those that arrive badly cut, less than a fifth, are not saved.
 
-## Fax meteorológico
+## Weather fax
 
-**Fax** recibe los mapas del tiempo que varias estaciones transmiten en HF (los favoritos traen sus frecuencias, ya
-corridas 1,9 kHz como hace falta en USB). La imagen aparece a medida que llega y se guarda como las de SSTV. Una carta
-tarda unos 10 minutos. Si se llega con la transmisión empezada se recibe desde ahí, pero el borde puede quedar corrido:
-dónde empieza cada renglón se avisa solo al principio. Lo que dura menos de medio minuto no se guarda.
+**Fax** receives the weather charts that several stations transmit on HF (the bookmarks include their frequencies, already shifted by
+1.9 kHz as USB needs). The image appears as it arrives and is saved like the SSTV ones. A chart takes about 10 minutes. If you arrive after
+the transmission has started it is received from there on, but the edge may be shifted: where each line begins is only announced at the
+start. Anything shorter than half a minute is not saved.
 
-## Satélites meteorológicos: Meteor
+## Weather satellites: Meteor
 
-**Meteor LRPT** recibe las fotos que los satélites rusos Meteor-M mandan en 137,9 y 137,1 MHz mientras pasan, sin
-programas aparte. El perfil «Satélites Meteor» ya viene con las dos frecuencias. La imagen aparece a medida que llega; al
-terminar el pase se guardan cada canal en blanco y negro y una versión en colores, junto con las de SSTV.
+**Meteor LRPT** receives the pictures that the Russian Meteor-M satellites send on 137.9 and 137.1 MHz as they pass, without other programs.
+The "Satélites Meteor" profile already comes with both frequencies. The image appears as it arrives; when the pass ends, each channel is
+saved in black and white along with a colour version, next to the SSTV ones.
 
-Cada satélite pasa varias veces por día, unos 10 minutos por vez: los horarios están en **Más → Satélites** (ver abajo). Hace falta una antena para 137 MHz con vista al cielo (una V con dos varillas de 53 cm
-alcanza). El corrimiento de frecuencia por la velocidad del satélite se corrige solo. En los pases de sur a norte la imagen
-sale cabeza abajo. También anda en segundo plano, así no hay que estar esperando. No se decodifica el modo de 80.000
-símbolos por segundo que estos satélites usan a veces.
+Each satellite passes several times a day, about 10 minutes each time: the schedule is in **More → Satellites** (see below). You need an
+antenna for 137 MHz with a view of the sky (a V made of two 53 cm rods is enough). The frequency shift caused by the speed of the satellite
+is corrected automatically. On south-to-north passes the image comes out upside down. It also works in the background, so you do not have to
+wait for it. The 80,000 symbols per second mode that these satellites sometimes use is not decoded.
 
-### Próximos pases y recepción automática
+### Next passes and automatic reception
 
-En **Configuración → Satélites** se prende el cálculo de los pases, que viene apagado y necesita la ubicación del receptor. **Más →
-Satélites** muestra cuánto falta para el próximo, por qué parte del cielo cruza y los de los próximos tres días; el mapa muestra dónde
-están. Vienen cargados los dos Meteor-M en servicio y la Estación Espacial Internacional, y se pueden agregar otros con su número de
-NORAD.
+**Settings → Satellites** turns on the calculation of the passes, which is off by default and needs the location of the receiver. **More →
+Satellites** shows how long until the next one, which part of the sky it crosses and those of the next three days; the map shows where they
+are. The two Meteor-M in service and the International Space Station come loaded, and you can add others with their NORAD number.
 
-Con **Recibirlos automáticamente**, en cada pase el receptor cambia solo al perfil que hace falta, aunque no haya nadie conectado:
+With **Receive them automatically**, on each pass the receiver switches by itself to the profile it needs, even with nobody connected:
 
-- Las imágenes (LRPT y SSTV) quedan con las demás, los paquetes APRS de la Estación van al mapa y los modos que se escuchan se graban en
-  **Grabaciones**. La frecuencia se va corrigiendo por la velocidad del satélite.
-- Los pases van antes que las grabaciones y el segundo plano. Si hay gente en otro perfil, el pase se pierde, salvo que se elija
-  **Cambiar de perfil aunque haya gente**. Si pasan dos a la vez y no entran en el mismo perfil, se recibe el que pasa más alto.
-- Las órbitas se bajan de [Celestrak](https://celestrak.org) dos veces por día y quedan en `orbits.json`. No se manda ningún dato del
-  receptor: los pases se calculan en tu equipo.
+- The images (LRPT and SSTV) go with the others, the APRS packets of the Station go to the map and the modes that are listened to are
+  recorded in **Recordings**. The frequency is corrected along the way for the speed of the satellite.
+- Passes go before recordings and background work. If there are people on another profile, the pass is missed, unless you choose to change
+  the profile even if there are people. If two pass at once and do not fit in the same profile, the one that passes higher is received.
+- The orbits are downloaded from [Celestrak](https://celestrak.org) twice a day and kept in `orbits.json`. No data about the receiver is
+  sent: the passes are calculated on your computer.
 
-## Radio digital: DMR, YSF, D-Star, NXDN, P25, TETRA y M17
+## Digital radio: DMR, YSF, D-Star, NXDN, P25, TETRA and M17
 
-En **DMR** el panel muestra quién habla en cada canal de tiempo, a qué grupo o radio, el nombre que manda la radio si lo
-manda, el código de color y si la llamada va cifrada o es de emergencia. Abajo quedan las llamadas anteriores. Anda con
-repetidores y en directo; hay que sintonizar el centro de la señal, con hasta unos 2 kHz de error.
+In **DMR** the panel shows who is talking on each time slot, to which group or radio, the name the radio sends if it does, the colour code
+and whether the call is encrypted or an emergency. Previous calls stay below. It works with repeaters and in direct mode; you have to tune
+to the centre of the signal, within about 2 kHz.
 
-En **YSF** (System Fusion, el C4FM de Yaesu) muestra el indicativo de quien habla, a quién llama y el repetidor, también si
-se agarra la transmisión empezada.
+In **YSF** (System Fusion, Yaesu's C4FM) it shows the callsign of who is talking, who they are calling and the repeater, even if you catch
+the transmission after it started.
 
-En **D-Star** (la voz digital de Icom) muestra lo mismo, y además el mensaje corto que manda la radio. Si se agarra la
-transmisión empezada, el indicativo puede tardar en aparecer o faltar, porque no todas las radios lo repiten.
+In **D-Star** (Icom's digital voice) it shows the same, plus the short message that the radio sends. If you catch the transmission after it
+started, the callsign may take a while to appear or be missing, because not all radios repeat it.
 
-En **NXDN** (Kenwood NEXEDGE e Icom IDAS) muestra quién habla y a qué grupo, el número de red (RAN) y si va cifrada.
-**NXDN** es el de canales de 6,25 kHz, y **NXDN 12.5k**, el de 12,5. En las redes con canal de control también se ve a
-qué canal pasa cada llamada, si se escucha ese canal.
+In **NXDN** (Kenwood NEXEDGE and Icom IDAS) it shows who is talking and to which group, the network number (RAN) and whether it is
+encrypted. **NXDN** is the one with 6.25 kHz channels, and **NXDN 12.5k**, the one with 12.5. On networks with a control channel you can also
+see which channel each call goes to, if you listen to that channel.
 
-En **P25** (APCO-25, la de policías, bomberos y servicios en América y Oceanía) muestra quién habla y a qué grupo, el código
-de la red (NAC) y si va cifrada o es de emergencia. Si se escucha el canal de control de una red, se ve además a qué
-frecuencia pasa cada llamada, con un botón para sintonizarla. Es la fase 1: las llamadas de la fase 2, que reparte el canal en dos
-tiempos, se ven en el canal de control pero no se pueden oír. En algunos países escuchar a estos servicios está prohibido.
+In **P25** (APCO-25, used by police, fire departments and services in the Americas and Oceania) it shows who is talking and to which group,
+the network code (NAC) and whether it is encrypted or an emergency. If you listen to the control channel of a network, you also see which
+frequency each call goes to, with a button to tune to it. It is phase 1: phase 2 calls, which split the channel in two time slots, are seen
+on the control channel but cannot be heard. In some countries listening to these services is forbidden.
 
-En **TETRA** (la de policías, transportes y empresas en buena parte del mundo) muestra la red, la zona y las antenas vecinas, quién
-habla y a qué grupo en cada uno de los cuatro canales de tiempo, y los mensajes cortos: textos, posiciones y estados. Conviene escuchar el
-canal de control: desde ahí se ve a qué frecuencia pasa cada llamada. Las redes que cifran la señal, que son muchas, dejan ver
-poco más que la red y que alguien habla. La voz no se puede oír, porque su códec no se puede distribuir. En algunos países escuchar a
-estos servicios está prohibido.
+In **TETRA** (used by police, transport and companies in much of the world) it shows the network, the area and the neighbouring sites, who is
+talking and to which group on each of the four time slots, and the short messages: texts, positions and statuses. It is best to listen to
+the control channel: from there you see which frequency each call goes to. Networks that encrypt the signal, and there are many, show little
+more than the network and the fact that somebody is talking. The voice cannot be heard, because its codec cannot be distributed. In some
+countries listening to these services is forbidden.
 
-En **M17**, la radio digital abierta de los radioaficionados, muestra los indicativos y los mensajes de texto, y la voz se
-oye sin instalar nada: su códec (Codec 2) es libre y viene incluido.
+In **M17**, the open digital radio of radio amateurs, it shows the callsigns and the text messages, and the voice is heard without installing
+anything: its codec (Codec 2) is free and comes included.
 
-La **voz** de los demás va comprimida con AMBE o IMBE, un códec propietario que RustySDR no incluye. Para oírla hace falta
-[codecserver](https://github.com/jketterl/codecserver), el mismo programa que usa OpenWebRX, con un chip AMBE (por
-ejemplo, un dongle USB) o una biblioteca equivalente. Corre en Linux, en la misma máquina o en otra de la red, con el
-servidor TCP prendido (`[server:tcp]` en su configuración). Su dirección va en Configuración → General, o en
-`config.toml`:
+The **voice** of the others is compressed with AMBE or IMBE, a proprietary codec that RustySDR does not include. To hear it you need
+[codecserver](https://github.com/jketterl/codecserver), the same program that OpenWebRX uses, with an AMBE chip (for example, a USB dongle)
+or an equivalent library. It runs on Linux, on the same machine or another one on the network, with its TCP server turned on (`[server:tcp]`
+in its configuration). Its address goes in Settings → General, or in `config.toml`:
 
 ```toml
 [decoders]
 codecserver = "192.168.1.20:1073"
 ```
 
-RustySDR solo se conecta mientras alguien escucha uno de estos modos. En DMR, si hablan dos a la vez se oye al primero, o
-al canal que elijas con «Solo este». Las llamadas cifradas quedan en silencio. Sin codecserver el panel funciona igual, y en el audio se oye
-el zumbido de la señal.
+RustySDR only connects while somebody is listening to one of these modes. In DMR, if two people talk at once you hear the first one, or the
+time slot you choose. Encrypted calls stay silent. Without codecserver the panel works just the same, and the audio is the buzz of the
+signal.
 
-## Pagers: POCSAG y FLEX
+## Pagers: POCSAG and FLEX
 
-En **POCSAG** el panel muestra los mensajes de pagers: la dirección del pager, el texto o los números, y la velocidad, que
-se detecta sola (512, 1200 o 2400). Las letras que no se pudieron leer salen como �. Los avisos sin mensaje se ven con el
-botón «Avisos».
+In **POCSAG** the panel shows the pager messages: the address of the pager, the text or the numbers, and the speed, which is detected
+automatically (512, 1200 or 2400). Letters that could not be read come out as �. A button shows the alerts without a message.
 
-En **FLEX** es igual (1600, 3200 o 6400). Además se ve a qué pagers va cada mensaje de grupo, y los mensajes largos que
-llegan en partes se muestran enteros cuando llega la última.
+**FLEX** is the same (1600, 3200 or 6400). You also see which pagers each group message goes to, and long messages that arrive in parts are
+shown whole when the last one arrives.
 
-Los mensajes van sin cifrar y pueden traer datos personales, por ejemplo de hospitales o emergencias. En muchos países no
-se pueden divulgar: tenelo en cuenta si tu RustySDR está abierto a otras personas.
+The messages are not encrypted and may carry personal data, for example from hospitals or emergency services. In many countries they must
+not be disclosed: keep it in mind if your RustySDR is open to other people.
 
-## Aviones: ADS-B, ACARS, VDL2 y HFDL
+## Aircraft: ADS-B, ACARS, VDL2 and HFDL
 
-Todos se decodifican dentro de RustySDR, sin programas aparte.
+All of them are decoded inside RustySDR, without other programs.
 
-- **ADS-B** (1090 MHz; perfil «ADS-B (aviones)», de 2,4 MHz) lee la posición, la altura, la velocidad, el rumbo, el vuelo
-  y el código de cada avión, y lo muestra en la lista y en el mapa, apuntando hacia donde va. Los aviones salen del mapa a
-  los 10 minutos y no se guardan. El perfil tiene que estar centrado en 1090 MHz y tener al menos 2 MHz de ancho.
-- **UAT 978** es lo mismo para los aviones chicos de Estados Unidos, en 978 MHz; en el resto del mundo no se usa. Necesita
-  un perfil centrado ahí, de 2 MHz o más. Los partes del tiempo que manda tierra no se muestran.
-- **ACARS** son mensajes de texto cortos entre los aviones y las aerolíneas, en AM (por ejemplo 131,550 MHz). Las letras
-  dañadas se corrigen si son pocas; si no, el mensaje no se muestra.
-- **VDL2** es la versión digital, más rápida (136,975 MHz y vecinas). Se ven los mensajes ACARS que lleva adentro y los
-  avisos de conexión, que a veces traen la posición del avión. Los demás datos de la red no se interpretan.
-- **HFDL** es lo mismo en onda corta, y por eso llega de aviones a miles de kilómetros, sobre todo cruzando océanos. Los
-  favoritos traen las frecuencias de cada estación de tierra; cada una transmite un aviso cada 32 segundos, así que en
-  menos de un minuto se sabe si llega. Muchos mensajes traen la posición, que se ve en el mapa.
+- **ADS-B** (1090 MHz; "ADS-B (aviones)" profile, 2.4 MHz wide) reads the position, altitude, speed, heading, flight and code of each
+  aircraft, and shows it in the list and on the map, pointing where it is going. Aircraft leave the map after 10 minutes and are not stored.
+  The profile has to be centred on 1090 MHz and be at least 2 MHz wide.
+- **UAT 978** is the same for small aircraft in the United States, on 978 MHz; it is not used in the rest of the world. It needs a profile
+  centred there, 2 MHz wide or more. The weather reports sent from the ground are not shown.
+- **ACARS** are short text messages between aircraft and airlines, in AM (for example 131.550 MHz). Damaged letters are corrected if there
+  are few; if not, the message is not shown.
+- **VDL2** is the digital, faster version (136.975 MHz and nearby). You see the ACARS messages it carries and the connection notices, which
+  sometimes bring the position of the aircraft. The other data of the network is not interpreted.
+- **HFDL** is the same on short wave, which is why it arrives from aircraft thousands of kilometres away, mostly crossing oceans. The
+  bookmarks include the frequencies of each ground station; each one sends a notice every 32 seconds, so in less than a minute you know
+  whether it arrives. Many messages bring the position, which is shown on the map.
 
-En ACARS, VDL2 y HFDL el botón «Sin texto» muestra también las pruebas de enlace y los avisos de las estaciones.
+In ACARS, VDL2 and HFDL a button also shows the messages without text: link tests and notices from the stations.
 
-## Llamadas y alertas: DSC, SELCAL, tonos y EAS
+## Calls and alerts: DSC, SELCAL, tones and EAS
 
-- **DSC HF** (por ejemplo 8.414,5 kHz) y **DSC VHF** (canal 70, 156,525 MHz) son las llamadas digitales de los barcos:
-  quién llama a quién, en qué canal van a hablar, y los pedidos de socorro, que salen resaltados y con su posición en el
-  mapa.
-- **SELCAL AM** y **SELCAL USB** muestran el código de cuatro letras con el que las torres llaman a cada avión en HF.
-- **DTMF/ZVEI** lee los tonos de teléfono y las llamadas de cinco tonos que usan algunos handys (ZVEI, CCIR, EEA y EIA).
-- **EAS** lee las alertas de emergencia de las radios de Estados Unidos y Canadá: el tipo, las zonas y hasta cuándo valen.
+- **DSC HF** (for example 8,414.5 kHz) and **DSC VHF** (channel 70, 156.525 MHz) are the digital calls of ships: who calls whom, on which
+  channel they are going to talk, and distress calls, which are highlighted and have their position on the map.
+- **SELCAL AM** and **SELCAL USB** show the four-letter code that control towers use to call each aircraft on HF.
+- **DTMF/ZVEI** reads telephone tones and the five-tone calls that some handheld radios use (ZVEI, CCIR, EEA and EIA).
+- **EAS** reads the emergency alerts of radio stations in the United States and Canada: the type, the areas and until when they are valid.
 
-## Globos meteorológicos: radiosondas
+## Weather balloons: radiosondes
 
-**Sonde** sigue a los globos que los servicios meteorológicos largan una o dos veces por día, casi siempre a las 0 y a las 12
-UTC, y que transmiten entre 400 y 406 MHz. Reconoce solo los modelos más comunes: **RS41** (Vaisala), **DFM06, DFM09 y DFM17**
-(Graw), **M10 y M20** (Meteomodem) y **MTS01** (Meteosis). El perfil «Radiosondas (globos)» muestra de 401,8 a 404,2 MHz: hay
-que sintonizar la señal en la cascada. Las DFM tardan unos segundos más en
-aparecer, porque mandan su número de a pedazos.
+**Sonde** follows the balloons that weather services launch once or twice a day, almost always at 0 and 12 UTC, and that transmit between 400
+and 406 MHz. It recognises the most common models by itself: **RS41** (Vaisala), **DFM06, DFM09 and DFM17** (Graw), **M10 and M20**
+(Meteomodem) and **MTS01** (Meteosis). The "Radiosondas (globos)" profile shows from 401.8 to 404.2 MHz: you have to tune to the signal on
+the waterfall. The DFMs take a few seconds longer to appear, because they send their number in pieces.
 
-El panel y el mapa muestran la posición, la altura y hasta dónde llegó, si sube o baja, la velocidad, el rumbo y, según el
-modelo, la temperatura, la humedad y la presión. Los formatos se conocen por el trabajo de
-[rs1729](https://github.com/rs1729/RS) y de [DF9DQ](https://github.com/einergehtnochrein/ra-firmware).
+The panel and the map show the position, the altitude and how high it got, whether it goes up or down, the speed, the heading and, depending
+on the model, the temperature, humidity and pressure. The formats are known thanks to the work of [rs1729](https://github.com/rs1729/RS) and
+[DF9DQ](https://github.com/einergehtnochrein/ra-firmware).
 
-## LoRa: APRS, Meshtastic, MeshCore y otras redes
+## LoRa: APRS, Meshtastic, MeshCore and other networks
 
-**LoRa** recibe las redes de mensajes y de sensores que usan esa modulación. Sintonizá la frecuencia de la red: la velocidad
-(SF7 a SF12), el ancho (62,5 a 500 kHz) y de qué red es se reconocen solos.
+**LoRa** receives the message and sensor networks that use that modulation. Tune to the frequency of the network: the speed (SF7 to SF12),
+the width (62.5 to 500 kHz) and which network it is are recognised automatically.
 
-| Red | Dónde | Qué se lee |
+| Network | Where | What is read |
 |---|---|---|
-| APRS por LoRa | 433,775 MHz (868 MHz en algunos países) | Todo: posiciones, mensajes, clima y estado |
-| Meshtastic | 919,875 MHz en la Argentina, 906,875 en Estados Unidos, 869,525 en Europa | Quién le habla a quién, y los canales con la clave pública de fábrica: mensajes, nombres, posiciones y telemetría |
-| MeshCore | 910,525, 923,125 u 869,618 MHz, según el país | Los anuncios de los nodos y el canal público; lo privado queda cifrado |
-| MeshCom | 433,175 MHz | Mensajes y posiciones |
-| LoRaWAN | 915 a 928 MHz, u 868 MHz | Quién transmite y cuánto; el contenido va cifrado con la clave de cada sensor |
-| FANET | 920,8 MHz (868,2 en Europa) | Parapentes, aladeltas y estaciones de viento |
+| APRS over LoRa | 433.775 MHz (868 MHz in some countries) | Everything: positions, messages, weather and status |
+| Meshtastic | 919.875 MHz in Argentina, 906.875 in the United States, 869.525 in Europe | Who talks to whom, and the channels with the factory public key: messages, names, positions and telemetry |
+| MeshCore | 910.525, 923.125 or 869.618 MHz, depending on the country | The node announcements and the public channel; private messages stay encrypted |
+| MeshCom | 433.175 MHz | Messages and positions |
+| LoRaWAN | 915 to 928 MHz, or 868 MHz | Who transmits and how much; the content is encrypted with the key of each sensor |
+| FANET | 920.8 MHz (868.2 in Europe) | Paragliders, hang gliders and wind stations |
 
-Hay dos perfiles: «LoRa APRS 70 cm» y «LoRa 33 cm (Meshtastic)». Si tu red usa otra frecuencia, cambiásela al perfil. Lo que
-trae posición se ve en el mapa. Las estaciones de APRS por LoRa también se pasan a APRS-IS, si está activado. Los nombres de
-los nodos llegan cada varias horas: mientras tanto se ve su número.
+There are two profiles: "LoRa APRS 70 cm" and "LoRa 33 cm (Meshtastic)". If your network uses another frequency, change it in the profile.
+Anything with a position is shown on the map. The LoRa APRS stations are also passed on to APRS-IS, if it is turned on. The names of the
+nodes arrive every few hours: until then you see their number.
 
-## Sensores: ISM
+## Sensors: ISM
 
-**ISM** muestra lo que mandan los termómetros, estaciones meteorológicas, sensores de neumáticos, medidores y otros
-aparatos de 433, 868 y 915 MHz, con el programa [rtl_433](https://github.com/merbanan/rtl_433). La imagen de Docker ya lo
-trae. En una PC, bajalo de [su página](https://github.com/merbanan/rtl_433/releases), descomprimilo e indicá la carpeta en
-Configuración → General (o `rtl_433_path` en `config.toml`); si está en el PATH, lo encuentra solo. Escucha 250 kHz
-alrededor de la frecuencia sintonizada, o 1 MHz por encima de 800 MHz.
+**ISM** shows what thermometers, weather stations, tyre sensors, meters and other devices send on 433, 868 and 915 MHz, with the
+[rtl_433](https://github.com/merbanan/rtl_433) program. The Docker image already includes it. On a PC, download it from
+[its page](https://github.com/merbanan/rtl_433/releases), extract it and set the folder in Settings → General (or `rtl_433_path` in
+`config.toml`); if it is in the PATH, it is found automatically. It listens to 250 kHz around the tuned frequency, or 1 MHz above 800 MHz.
 
-## Estado
+## Visitors and chat
 
-El botón **Estado** muestra u oculta, abajo a la izquierda, las estadísticas de la conexión y del servidor: audio en
-espera, muestras reproducidas, tráfico de audio y total de este navegador, CPU del equipo (con temperatura en Linux) y
-oyentes conectados.
+**Chat** is for the people connected. Signed-in users show up with ✓, and nobody else can have that mark. The messages are not stored on
+disk.
 
-## Compresión del audio
+**Settings → Visitors and chat** shows who is connected, from which address and what they are listening to. From there you can:
 
-En **Configuración → General → Audio** se elige cómo viaja el audio a los navegadores: **ADPCM** (de fábrica, 48 kbit/s por
-persona y 192 en FM comercial) u **Opus**, que suena mejor con menos de la mitad de los datos y tiene tres calidades. Opus lo
-comprime [ropus](https://crates.io/crates/ropus) y usa entre un 2 y un 5 % de un núcleo por persona. Las aplicaciones de
-OpenWebRX siguen recibiendo ADPCM.
+- **disconnect** somebody or **block** their IP address, or a whole network, for a while or forever (`bans.json`);
+- set **limits**: visitors at once (20), minutes of inactivity (15), connections per address and minutes per visit. They do not apply to
+  signed-in users. Inactivity means not touching anything on the page, even while listening: a minute before closing, it asks if there is
+  anybody there. It does not apply from the same computer;
+- send a **notice** to everybody and turn off or clear the chat.
 
-## Volver atrás en el tiempo
+**Access**, on that same screen, has more options. All of them are off by default and do not affect signed-in users:
 
-En **Configuración → General** se puede reservar memoria para guardar los últimos minutos de toda la banda (viene apagado). Con eso,
-el botón de la flecha circular, al lado de los modos, vuelve 15 segundos cada vez que se toca, y la barra que aparece permite ir a
-cualquier momento guardado. Como se guarda la banda entera, se puede oír lo que pasó **en otra frecuencia o en otro modo**, también en
-los digitales. **Volver al vivo** termina.
+- **who can change the profile**: anyone, a visitor only if there is nobody else on that receiver, or only signed-in users;
+- **waterfall for visitors**: full, reduced or minimal, to use less upload bandwidth;
+- **password to listen**: makes the receiver private, including the map and `status.json`. The OpenWebRX apps have nowhere to type it, so
+  they cannot come in;
+- **go back to the first profile** when everyone leaves: half a minute later, and forgetting the last frequency. When off, the receiver stays
+  on the profile and frequency left by the last person, also after a restart;
+- **visiting hours** (in UTC): it warns five minutes before closing, and outside those hours it says when it opens;
+- **welcome message**, which each person sees once.
 
-- Cada persona lo usa por separado: los demás siguen en vivo.
-- A 2 MHz de ancho se usan unos 250 MB por minuto. Nunca se ocupa más de la mitad de la memoria del equipo.
-- Se guarda mientras el receptor está encendido, y se vacía al cambiar de perfil o al minuto de que se fue la última persona.
-- Lo que se decodifica volviendo atrás se ve en la lista, pero no va al mapa ni a los reportes.
+If RustySDR is behind a reverse proxy (nginx, Caddy, Cloudflare…), turn on **There is a reverse proxy**: otherwise, all the visitors show up
+with the address of the proxy. You cannot block your own address, and you can always come in from the same machine.
 
-## Grabar y escanear
+## Background decoding
 
-**REC** graba lo que estás escuchando y, al parar, descarga un archivo con la hora UTC, la frecuencia y el modo en el nombre.
-La grabación se arma en tu navegador: no ocupa lugar en el servidor, y el volumen no la afecta. El formato se elige en
-**Configuración → General → Grabaciones**: WAV, MP3, FLAC (igual al WAV, pero más chico) u Opus (el que menos ocupa). Si el navegador
-no puede grabar en el elegido, guarda en WAV y avisa.
+RustySDR can go on decoding when nobody is connected: it collects ships, aircraft, FT8, WSPR, APRS and the rest, and when you open the map
+they are already there. You turn it on in **Settings → Receivers and profiles → Background**, choosing which profiles to listen to and at
+what time (UTC). It is off by default, because it keeps the receiver on all the time.
 
-**IQ** graba la señal sin demodular, para volver a decodificarla o analizarla con SDR#, SDR++, HDSDR, GNU Radio y otros. Viene
-apagado: se habilita en **Configuración → General → IQ crudo**, con el ancho máximo (de 12 a 768 kHz) y si pueden usarlo los
-visitantes. El botón aparece al lado de REC; mientras graba se puede sintonizar otra cosa. Se descarga un WAV de dos canales
-(I y Q) con la frecuencia en el nombre y adentro. A 48 kHz son 12 MB por minuto.
+- With **All the modes in the band** it decodes at once all those that fit in the profile: in "FT8 20 m", also FT4, WSPR and JS8. Each one
+  uses about 2 % of a core, plus what WSJT-X takes on each cycle.
+- If there are **several profiles at the same time, they take turns** (10 minutes each, configurable).
+- **People have priority:** when somebody connects, the receiver goes back to the usual profile. The background work resumes 30 seconds after
+  the last one leaves. Just looking at the map does not interrupt it, but leaving the receiver page open does.
+- The map shows what is being decoded. The SSTV and fax profiles save their images.
 
-**SCAN** busca señales en la banda visible y se queda en la primera que encuentra; 3 segundos después de que se corta, sigue. Puede
-recorrer todos los favoritos, solo los tuyos, o todos los canales según el paso de sintonía. **Saltear** ignora una señal por dos
-minutos. Como mira la cascada, revisa todas las frecuencias a la vez, sin sintonizarlas de a una.
+## Recordings on the server
 
-## Grabaciones en el servidor
+RustySDR can also record by itself, even with nobody connected. You schedule it in **Settings → Recordings**: the frequency, the mode and
+when (every day, some days or only once, with UTC times). Nothing is scheduled by default.
 
-RustySDR también puede grabar solo, aunque no haya nadie conectado. Se programa en **Configuración → Grabaciones**: la frecuencia, el
-modo y cuándo (todos los días, algunos o una sola vez, con horario en UTC). No hay nada programado de fábrica.
+- **Only when there is a signal:** makes one file per conversation, without the silences. When off, it records the whole time in files of up
+  to one hour.
+- The files go to the `recordings` folder, next to `config.toml`, in Opus or WAV. When they reach the **maximum space** (2 GB) the oldest
+  ones are deleted.
+- **More → Recordings** is where you search, listen to, download and delete them. Only signed-in users see them, unless you allow visitors.
+- The frequency has to fit in some profile of the receiver. If it does not, the same screen offers to create one.
+- **If there are people**, it records anyway as long as the profile they chose reaches that frequency; if it does not, it waits for them to
+  leave. With **Change the profile even if there are people** it does not wait, and nobody can change it until it ends. If there is nobody,
+  recordings go before background work.
 
-- **Solo cuando hay señal:** hace un archivo por conversación, sin los silencios. Si se apaga, graba el horario entero en archivos de
-  hasta una hora.
-- Los archivos quedan en la carpeta `recordings`, junto a `config.toml`, en Opus o en WAV. Al llegar al **espacio máximo** (2 GB) se
-  borran los más viejos.
-- En **Más → Grabaciones** se buscan, escuchan, descargan y borran. Las ve solo quien inició sesión, salvo que se habilite a los
-  visitantes.
-- La frecuencia tiene que entrar en algún perfil del receptor. Si no entra, la misma pantalla ofrece crear uno.
-- **Si hay gente**, se graba igual mientras el perfil que eligieron llegue a esa frecuencia; si no llega, espera a que se vayan. Con
-  **Cambiar de perfil aunque haya gente** no espera, y nadie puede cambiarlo hasta que termine. Si no hay nadie, las grabaciones van
-  antes que el segundo plano.
+## Reports: PSKReporter, WSPRnet, APRS-IS and MQTT
 
-## Visitantes y chat
+RustySDR can tell other sites which stations it receives. You turn it on in **Settings → Reports**, and everything is off by default: what is
+sent is public and carries your callsign. It reports what visitors listen to and also what is decoded in the background.
 
-**Chat** es para los que están conectados. Los usuarios con sesión iniciada aparecen con ✓, y nadie más puede llevar esa marca. Los
-mensajes no se guardan en el disco.
+- **PSKReporter:** FT8, FT4, JS8, WSPR and the other WSJT-X modes, sent every five minutes. Each station goes once per hour, band and mode.
+  CW and RTTY are not reported, because one wrong letter makes a different callsign.
+- **WSPRnet:** each WSPR beacon. Those that do not carry a locator (compound callsigns) cannot be reported.
+- **APRS-IS:** the APRS packets received go to the internet, as a receive-only iGate. You need the APRS-IS passcode of your callsign.
+  Publishing the position of the receiver is separate.
+- **MQTT:** each message of any mode, as JSON and on the topic `rustysdr/<mode>` (`rustysdr/ft8`, `rustysdr/adsb`…), for Home Assistant,
+  Node-RED or other programs. The connection is not encrypted: it is best to have the server on your own network.
 
-En **Configuración → Visitantes y chat** se ve quién está conectado, desde qué dirección y qué escucha. Desde ahí se puede:
+The same screen shows how many reports were sent and whether something fails.
 
-- **desconectar** a alguien o **bloquear** su dirección IP, o una red entera, por un tiempo o para siempre (`bans.json`);
-- poner **límites**: visitantes a la vez (20), minutos de inactividad (15), conexiones por dirección y minutos por visita. No alcanzan
-  a quien inició sesión. La inactividad es no tocar nada en la página, aunque se esté escuchando: un minuto antes de cerrar, pregunta
-  si hay alguien. Desde la misma computadora no se aplica;
-- mandar un **aviso** a todos y apagar o borrar el chat.
+## Statistics
 
-En **Acceso**, en esa misma pantalla, hay más opciones. Vienen todas apagadas y no alcanzan a quien inició sesión:
+You turn them on in **Settings → General** and see them in **More → Statistics**:
 
-- **quién puede cambiar de perfil**: cualquiera, un visitante solo si no hay nadie más en ese receptor, o solo quien inició sesión;
-- **cascada para los visitantes**: completa, reducida o mínima, para gastar menos conexión de subida;
-- **contraseña para escuchar**: hace privado el receptor, incluidos el mapa y `status.json`. Las aplicaciones de OpenWebRX no tienen dónde
-  escribirla, así que no entran;
-- **volver al primer perfil** cuando se van todos;
-- **horario de visitas** (en UTC): avisa cinco minutos antes de cerrar, y fuera de hora dice cuándo abre;
-- **mensaje de bienvenida**, que cada uno ve una vez.
+- **Reception:** stations per day, at what time each band is received, which bands do best and the farthest station of each band and mode. It
+  counts everything decoded, with people or in the background. They can also be shown to visitors.
+- **Visits:** how many there were, how long, at what time, and which profiles and modes were listened to. Only signed-in users see them.
+  Neither addresses nor names are stored, only the totals of each day.
 
-Si RustySDR está detrás de un proxy inverso (nginx, Caddy, Cloudflare…), activá **Hay un proxy inverso**: si no, todos los visitantes
-aparecen con la dirección del proxy. No se puede bloquear la dirección propia, y desde la misma máquina siempre se puede entrar.
+The summaries are kept in `stats.json`, next to `config.toml`, for two years (it can be changed).
 
-## Estadísticas
+## Audio compression
 
-Se prenden en **Configuración → General** y se ven en **Más → Estadísticas**:
+**Settings → General → Audio** is where you choose how the audio travels to the browsers: **ADPCM** (the default, 48 kbit/s per person and
+192 on broadcast FM) or **Opus**, which sounds better with less than half the data and has three qualities. Opus is compressed by
+[ropus](https://crates.io/crates/ropus) and uses between 2 and 5 % of a core per person. The OpenWebRX apps still get ADPCM.
 
-- **Recepción:** estaciones por día, a qué hora se recibe cada banda, qué bandas rinden más y la estación más lejana de cada banda y
-  modo. Cuenta todo lo que se decodifica, con gente o en segundo plano. Se pueden mostrar también a los visitantes.
-- **Visitas:** cuántas hubo, cuánto tiempo, a qué hora, y qué perfiles y modos se escucharon. Las ve solo quien inició sesión. No se
-  guardan direcciones ni nombres, solo los totales de cada día.
+## Tuning together with a radio
 
-Los resúmenes quedan en `stats.json`, junto a `config.toml`, durante dos años (se puede cambiar).
+With [Hamlib](https://hamlib.github.io/) the receiver and a transceiver can follow each other: when you move the frequency or mode of one,
+the other moves too. Start its `rigctld` program with the model of the radio and the port (`rigctld -m 3073 -r COM5`; `rigctld -l` lists the
+models) and turn it on in **Settings → General → Radio**. The **TRX** button shows up next to SCAN, only for signed-in users. It never makes
+the radio transmit.
 
-## Segundo plano
+## Your own add-ons
 
-RustySDR puede seguir decodificando cuando no hay nadie conectado: junta barcos, aviones, FT8, WSPR, APRS y demás, y al entrar
-al mapa ya están. Se prende en **Configuración → Receptores → Segundo plano**, eligiendo qué perfiles escuchar y en qué
-horario (UTC). Viene apagado, porque deja el receptor encendido todo el tiempo.
-
-- Con **Todos los modos de la banda** se decodifican a la vez todos los que entran en el perfil: en «FT8 20 m», también FT4,
-  WSPR y JS8. Cada uno usa cerca de un 2 % de un núcleo, más lo que tarda WSJT-X en cada ciclo.
-- Si hay **varios perfiles a la misma hora, se turnan** (10 minutos cada uno, configurable).
-- **Las personas tienen prioridad:** cuando alguien se conecta, el receptor vuelve al perfil de siempre. El segundo plano sigue
-  30 segundos después de que se va la última. Mirar solo el mapa no lo interrumpe, pero dejar abierta la página del receptor sí.
-- El mapa muestra qué se está decodificando. Los perfiles de SSTV y fax guardan sus imágenes.
-
-## Reportes: PSKReporter, WSPRnet, APRS-IS y MQTT
-
-RustySDR puede avisar a otros sitios qué estaciones recibe. Se prende en **Configuración → Reportes**, y viene todo apagado: lo que
-se manda es público y lleva tu indicativo. Reporta lo que escuchan los visitantes y también lo que se decodifica en segundo plano.
-
-- **PSKReporter:** FT8, FT4, JS8, WSPR y los demás modos de WSJT-X, en un envío cada cinco minutos. Cada estación va una vez por
-  hora, banda y modo. CW y RTTY no se reportan, porque una letra mal copiada da otro indicativo.
-- **WSPRnet:** cada baliza WSPR. Las que no traen locator (indicativos compuestos) no se pueden reportar.
-- **APRS-IS:** los paquetes APRS recibidos pasan a internet, como un iGate de solo recepción. Hace falta el código de APRS-IS de tu
-  indicativo. Publicar la posición del receptor es aparte.
-- **MQTT:** cada mensaje de cualquier modo, en JSON y en el tema `rustysdr/<modo>` (`rustysdr/ft8`, `rustysdr/adsb`…), para Home
-  Assistant, Node-RED u otros programas. La conexión no va cifrada: conviene que el servidor esté en tu red.
-
-La misma pantalla muestra cuántos reportes se mandaron y si algo falla.
-
-## Sintonizar a la par con un equipo de radio
-
-Con [Hamlib](https://hamlib.github.io/) el receptor y un transceptor se pueden seguir: al mover la frecuencia o el modo de uno, se mueve
-el otro. Hay que arrancar su programa `rigctld` con el modelo del equipo y el puerto (`rigctld -m 3073 -r COM5`; `rigctld -l` muestra
-los modelos) y prenderlo en **Configuración → General → Equipo de radio**. Aparece el botón **TRX** junto a SCAN, solo para quien
-inició sesión. Nunca hace transmitir al equipo.
-
-## Agregados propios
-
-Los archivos `.js` y `.css` de la carpeta `plugins`, junto a `config.toml`, se cargan en la página del receptor, en orden alfabético.
-Los ven todos los visitantes, así que conviene poner solo código de confianza. Desde un `.js` se puede usar `window.RustySDR`:
+The `.js` and `.css` files in the `plugins` folder, next to `config.toml`, are loaded on the receiver page, in alphabetical order. All
+visitors get them, so put only code you trust there. From a `.js` you can use `window.RustySDR`:
 
 ```js
-RustySDR.tune(9420000, 'am');            // cambia de perfil si hace falta
+RustySDR.tune(9420000, 'am');            // changes the profile if needed
 RustySDR.state();                        // { freq_hz, mode, low_cut, high_cut, smeter_db, audio }
 RustySDR.subscribe((s) => { document.title = `${s.freq_hz / 1e6} MHz`; });
 ```
 
-Los plugins de OpenWebRX+ no sirven tal cual, porque dependen de su página.
+OpenWebRX+ plugins do not work as they are, because they depend on its page.
 
-## Configuración desde la web
+## Languages
 
-Botón **Configuración** arriba a la derecha (o `http://localhost:8073/settings`). Ahí se elige el hardware
-(RTL-SDR por USB, rtl_tcp o simulado), la ganancia (automática/AGC o fija), la corrección en ppm, el bias-T,
-y los perfiles de cada receptor (2 m, 40 m, FM…): frecuencia central, ancho de banda, modo inicial,
-frecuencia inicial y paso de sintonía. **Guardar y aplicar** reescribe `config.toml` y reinicia los receptores
-sin cortar el servidor; solo la dirección, el puerto y la compatibilidad con OpenWebRX piden reiniciar.
+The interface is in English and Spanish. Each visitor chooses the language with the selector in the top bar (also on the map and in the
+settings) and it is kept in their browser. First-time visitors see the **default language** of Settings → General (`language = "es"` or
+`"en"` in `[server]`); if there is none, that of their browser. The notices and errors of the server arrive in the chosen language; the logs
+stay in Spanish. The names of the default profiles are also in Spanish: you can change them in the settings.
 
-### De quién es y dónde está
+To add a language: copy `web/src/i18n/en.ts`, translate it and add it to `web/src/i18n/index.ts` (TypeScript warns if a text is missing), and
+add the variant in `crates/rsdr-core/src/i18n.rs`.
 
-En **Configuración → General** se cargan la señal distintiva o licencia, el nombre o apodo y la ubicación. El punto se marca en el
-mapa o se busca por dirección; la **ciudad, provincia y país** y la **altura sobre el nivel del mar** se completan solas, y se pueden
-corregir. Con eso, los visitantes ven los datos en la barra de arriba, junto con el cuadro (`GF05te`): en pantallas más
-chicas, al pie, y en el celular, dentro del menú. También van al mapa y a los listados públicos. Todo es opcional, y el punto puede
-ser uno cercano.
+## Development
 
-Las direcciones y ciudades salen de [OpenStreetMap](https://www.openstreetmap.org/copyright) (Nominatim) y la altura, de
-[Open-Meteo](https://open-meteo.com/) (Copernicus DEM), que es gratis para uso no comercial. Las consultas las hace el navegador de
-quien configura, y solo al buscar o al marcar un punto. Con `server.geocoder` se elige otro servidor compatible con Nominatim, o
-ninguno (`""`).
+Full architecture: [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md) (in Spanish).
 
-Al actualizar RustySDR, los perfiles por defecto nuevos se agregan solos al final de la lista. Los que ya tenés no se tocan, y
-los que borraste no vuelven. Un receptor que solo tiene perfiles propios queda como está.
-
-La configuración está protegida con usuario y contraseña (`users.json`, junto a `config.toml`; mismo formato
-que OpenWebRX+, así que se puede copiar el de una instalación existente). El primer usuario se crea:
-
-- entrando a la pantalla de configuración **desde la misma computadora** (`http://127.0.0.1:8073/settings`), o
-- por consola: `rustysdr user add admin` (en Docker: `docker compose exec rustysdr rustysdr user add admin`).
-
-Otros comandos: `rustysdr user list`, `rustysdr user passwd <nombre>`, `rustysdr user remove <nombre>`.
-
-## Idiomas
-
-La interfaz está en castellano e inglés. Cada visitante elige el idioma con el selector de la barra superior
-(también en el mapa y en la configuración) y queda guardado en su navegador. Quien entra por primera vez ve el
-**idioma predeterminado** de Configuración → General (`language = "es"` o `"en"` en `[server]`); si no hay uno,
-el de su navegador. Los avisos y errores del servidor llegan en el idioma elegido; los registros (logs) quedan
-en castellano.
-
-Para sumar un idioma: copiar `web/src/i18n/en.ts`, traducirlo y agregarlo en `web/src/i18n/index.ts`
-(TypeScript avisa si falta algún texto), y agregar la variante en `crates/rsdr-core/src/i18n.rs`.
-
-## FT8, WSPR, JS8, APRS, AIS y mapa
-
-Elegí **FT8**, **FT4** o **WSPR** en los modos digitales (o un perfil como «FT8 20 m»): el audio USB de cada ciclo
-UTC (15 s, 7,5 s o 2 min) se decodifica con los programas de [WSJT-X](https://wsjt.sourceforge.io/wsjtx.html)
-(`jt9` y `wsprd`), igual que en OpenWebRX. Los mensajes aparecen en un panel junto a la cascada, y las estaciones
-con locator se ubican en el **Mapa** (`/map`), con filtros por modo, banda y período.
-
-- **Docker:** la imagen ya trae `jt9` y `wsprd`.
-- **Windows, macOS, Linux:** instalá WSJT-X; RustySDR lo busca en el PATH y en las carpetas habituales
-  (`C:\WSJT\wsjtx\bin`, `/Applications/wsjtx.app`, `/usr/bin`). Si está en otro lado, indicá la carpeta en
-  Configuración → General. Ahí también se ve si los encontró.
-- El mapa de fondo se elige en una lista: OpenStreetMap, OpenTopoMap, los de Esri (con el satelital), los de CARTO y los de
-  Stadia. Cada uno ve el que eligió; el que se ve de entrada se pone en **Configuración → General → Mapa**. Los de CARTO
-  y los de Stadia piden una clave, gratuita, que se pone ahí mismo: sin una que sirva, no aparecen en la lista.
-- **Cuadros QTH (Maidenhead)** dibuja la grilla de locators, más fina a medida que se acerca el mapa: `GF`, `GF05`, `GF05te`.
-- Las estaciones del mapa se guardan 24 h (configurable) en `spots.jsonl`, junto a `config.toml`.
-- Se decodifica mientras haya alguien en ese modo, aunque no tenga el audio prendido.
-
-**JT65, JT9, Q65, FST4, FST4W** y **MSK144** andan igual, también con `jt9`. Q65, FST4 y FST4W tienen ciclos de distinta
-duración según la banda: se escuchan las más usadas a la vez (Q65: 30A, 60A, 60C y 120E; FST4: 15, 30, 60 y 120 s; FST4W:
-120 y 300 s).
-
-**JS8** (conversaciones por teclado, como [JS8Call](https://github.com/js8call/js8call)) se decodifica dentro de RustySDR,
-en sus cuatro velocidades a la vez. Los textos largos van en varios ciclos: cada parte se muestra al llegar, con el
-indicativo de quien la manda adelante, en gris.
-
-**APRS** (modo «APRS», sobre NFM; perfil «APRS 2 m» en 144,930 MHz) se decodifica dentro de RustySDR, sin
-programas externos: demodulador AFSK 1200 baudios, tramas AX.25 y paquetes APRS (posiciones normales,
-comprimidas y Mic-E, objetos, ítems, estado, mensajes y clima). Las estaciones aparecen en el mapa en su
-posición exacta, con el dibujo de su símbolo (auto, casa, repetidora, estación meteorológica…).
-
-**AIS** (modo «AIS»; perfil «AIS (barcos)» centrado en 162 MHz) también se decodifica en Rust: los dos canales
-(161,975 y 162,025 MHz) a la vez, directo del IQ del receptor, sin importar dónde estés sintonizado dentro del
-perfil. Se interpretan posiciones de clase A y B, datos del barco (nombre, indicativo, tipo, destino), estaciones
-base y boyas. En el mapa cada barco es una flecha que apunta a su rumbo. Cada mensaje se muestra también como
-sentencia NMEA `!AIVDM`.
-
-El panel de mensajes de los modos digitales se oculta y se vuelve a abrir con la pestaña de su borde izquierdo
-(la decodificación sigue aunque esté cerrado).
-
-## Docker
+### Trying it
 
 ```bash
-docker compose up -d
-# abrir http://localhost:8073
+# 1. Build the web page (it gets embedded in the binary)
+cd web
+npm install
+npm run build
+cd ..
+
+# 2. Server: open http://localhost:8073
+cargo run -p rustysdr
+
+# 3. Desktop app (same interface in its own window)
+cd apps/desktop
+npx @tauri-apps/cli@2 dev
 ```
 
-Usa la última versión publicada, para PC o ARM de 64 bits (Raspberry Pi). Para actualizar:
-`docker compose pull && docker compose up -d`. Para compilar la imagen con el código de la carpeta: `docker compose up -d --build`.
+The desktop app needs neither a browser nor a separate server: it brings its own inside. The settings, the map and the other pages open in
+their own window, and links to other sites, in your browser. It keeps its configuration apart from the web version, in
+`%APPDATA%\io.github.rustysdr.desktop` (Windows), `~/Library/Application Support/io.github.rustysdr.desktop` (macOS) or
+`~/.config/io.github.rustysdr.desktop` (Linux). If the port is taken, it uses the next free one. To build the installer for your system:
+`npx @tauri-apps/cli@2 build` in `apps/desktop`.
 
-La configuración vive en `./data/config.toml` (ver [config.example.toml](config.example.toml)).
-Cualquier valor se puede pisar con variables de entorno: `RSDR_SERVER__PORT=8080`, `RSDR_SERVER__NAME="Mi receptor"`.
+To work on the interface with instant reload: leave `cargo run -p rustysdr` running and, in another terminal, `cd web && npm run dev` (it
+opens http://localhost:5173 and forwards the API to the server).
 
-## Tests
+### Requirements
+
+- [Rust](https://rustup.rs) stable (1.88 or newer).
+- [Node.js](https://nodejs.org) 22.
+- For the desktop app, the Tauri requirements for your system: <https://v2.tauri.app/start/prerequisites/> (on Windows: Microsoft C++ Build
+  Tools and WebView2, which already comes with Windows 10/11).
+
+### Structure
+
+| Folder | Contents |
+| --- | --- |
+| `crates/rsdr-core` | Configuration (`config.toml`), readable frequencies and protocol v2 |
+| `crates/rsdr-dsp` | Waterfall FFT, filters, demodulators, AGC and ADPCM codec |
+| `crates/rsdr-device` | Drivers: RTL-SDR over USB (pure Rust), rtl_tcp, SoapySDR and simulated |
+| `crates/rsdr-server` | HTTP/WebSocket server with the web page embedded and OpenWebRX+ compatibility at `/ws/` |
+| `apps/rustysdr` | Server binary |
+| `apps/desktop` | Desktop app with Tauri 2 |
+| `web/` | Web interface in React + TypeScript + Vite (WebGL2 waterfall) |
+| `docker/` | Dockerfile |
+| `site/` | Project website and screenshots |
+
+### Tests
 
 ```bash
 cargo test
 cargo clippy --workspace
-cargo run --release -p rsdr-dsp --example bench   # CPU por oyente y por modo
+cargo run --release -p rsdr-dsp --example bench   # CPU per listener and per mode
 cd web && npm run typecheck
 ```
 
-## Publicar una versión
+### Project website
+
+It lives in `site/`: the texts in `en.mjs` and `es.mjs`, and the screenshots in `img/`. `node site/build.mjs` builds it in `site/dist`, and
+each push to `main` that touches it publishes it on GitHub Pages ([web.yml](.github/workflows/web.yml)).
+
+### Releasing a version
 
 ```bash
-node version.mjs parche   # arreglos: 0.1.0 → 0.1.1 (también: menor, mayor)
+node version.mjs parche   # fixes: 0.1.0 → 0.1.1 (also: menor = minor, mayor = major)
 git push
 ```
 
-El número está solo en `Cargo.toml`; el comando lo sube y hace el commit. Con cada push a `main`, GitHub corre las pruebas y, si el
-número es nuevo, arma los instaladores y la imagen de Docker y publica todo junto, con la lista de commits como novedades
-([versiones.yml](.github/workflows/versiones.yml)). Si algo falla, no se publica nada: se corrige y se vuelve a subir, sin cambiar el número.
+The number is only in `Cargo.toml`; the command raises it and makes the commit. With each push to `main`, GitHub runs the tests and, if the
+number is new, builds the installers and the Docker image and publishes everything together, with the list of commits as the release notes
+([versiones.yml](.github/workflows/versiones.yml)). If something fails, nothing is published: fix it and push again, without changing the
+number.
 
-## Licencia
+## Licence
 
-AGPL-3.0-or-later, igual que OpenWebRX+. El diccionario de JS8 es el de JS8Call, © Jordan Sherer KN4CRD, GPL-3.0.
+AGPL-3.0-or-later, like OpenWebRX+. The JS8 dictionary is that of JS8Call, © Jordan Sherer KN4CRD, GPL-3.0.

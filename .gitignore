@@ -19,3 +19,6 @@ orbits.json
 stats.json*
 backups/
 /data/
+
+# Web del proyecto, ya armada (node site/build.mjs)
+/site/dist/
