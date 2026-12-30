@@ -248,7 +248,7 @@ export function GeneralSection({
             onChange={(e) => update((c) => void (c.decoders.wsjt_path = e.target.value.trim() || null))}
           />
         </Field>
-        <p>
+        <p className="hint">
           {g.sensorsIntro1}{' '}
           <a href="https://github.com/merbanan/rtl_433/releases" target="_blank" rel="noreferrer">
             rtl_433
