@@ -319,6 +319,11 @@ impl ReceiverHandle {
 
     /// Guarda la sintonía de quien acaba de usar el receptor.
     pub fn remember(&self, profile: usize, tuning: Tuning) {
+        // En un pase de satélite o una grabación el perfil no lo eligió nadie: al terminar se
+        // vuelve al de antes, con la frecuencia que tenía.
+        if self.chosen.load(Ordering::Relaxed) != profile {
+            return;
+        }
         let name = self
             .profiles
             .get(profile)
@@ -605,5 +610,40 @@ impl Worker {
                 }));
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn remembers_only_the_chosen_profile() {
+        let dir = tempfile::tempdir().unwrap();
+        let profile = |n| {
+            format!("[[receiver.profile]]\nname = '{n}'\ncenter = '7 MHz'\nsample_rate = '1 MHz'\n")
+        };
+        let config = Config::from_toml_str(&format!(
+            "[[receiver]]\nid = 'rtl'\ndevice = 'simulated'\n{}{}{}",
+            profile("a"),
+            profile("b"),
+            profile("c"),
+        ))
+        .unwrap();
+        let cfg = config.receivers[0].clone();
+        let saved = Arc::new(StateFile::open(dir.path().join("state.json")));
+        let rx = ReceiverHandle::start(cfg, &config, saved).unwrap();
+        let tuning = |offset_hz| {
+            let mode = ListenMode::analog(Mode::Lsb);
+            let mut p = crate::listener::params_for(mode);
+            p.offset_hz = offset_hz;
+            Tuning::from_params(&p, mode)
+        };
+        assert!(rx.select_profile(1));
+        rx.remember(1, tuning(-5_000.0));
+        // Un pase de satélite puso otro perfil, y alguien sintoniza ahí.
+        rx.remember(2, tuning(7_000.0));
+        assert_eq!(rx.last_tuning(1), Some(tuning(-5_000.0)));
+        rx.shutdown();
     }
 }
