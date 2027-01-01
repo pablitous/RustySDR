@@ -1,6 +1,7 @@
 //! Servidor HTTP/WebSocket de RustySDR. Lo usan el binario `rustysdr` (servidor y Docker) y la app de escritorio.
 
 mod admin;
+mod aircraft;
 mod assets;
 mod audio;
 pub mod auth;
@@ -50,6 +51,7 @@ pub struct Live {
     pub tools: Arc<decode::wsjt::Tools>,
     pub spots: Arc<decode::spots::SpotStore>,
     pub images: Arc<decode::images::ImageStore>,
+    pub(crate) aircraft: Arc<aircraft::AircraftList>,
     /// Qué se está decodificando sin oyentes, por receptor.
     background: BTreeMap<String, background::Status>,
     /// En qué andan las grabaciones programadas, por receptor.
@@ -62,6 +64,7 @@ impl Live {
         saved: &Arc<persist::StateFile>,
         spots: &Arc<decode::spots::SpotStore>,
         images: &Arc<decode::images::ImageStore>,
+        aircraft: &Arc<aircraft::AircraftList>,
         recordings: &Arc<recordings::Store>,
         satellites: &Arc<satellites::Satellites>,
     ) -> anyhow::Result<Self> {
@@ -102,6 +105,7 @@ impl Live {
                 rx: rx.clone(),
                 tools: tools.clone(),
                 images: images.clone(),
+                aircraft: aircraft.clone(),
                 spots: spots.clone(),
                 recordings: recordings.clone(),
                 satellites: satellites.clone(),
@@ -121,6 +125,7 @@ impl Live {
             tools,
             spots: spots.clone(),
             images: images.clone(),
+            aircraft: aircraft.clone(),
         })
     }
 
@@ -140,6 +145,7 @@ pub struct AppState {
     pub saved: Arc<persist::StateFile>,
     pub spots: Arc<decode::spots::SpotStore>,
     pub images: Arc<decode::images::ImageStore>,
+    pub(crate) aircraft: Arc<aircraft::AircraftList>,
     pub(crate) broadcasts: broadcasts::Broadcasts,
     pub(crate) rig: rig::Rig,
     pub(crate) reports: reports::Reports,
@@ -173,6 +179,7 @@ impl AppState {
             &self.saved,
             &self.spots,
             &self.images,
+            &self.aircraft,
             &self.recordings,
             &self.satellites,
         )?;
@@ -226,6 +233,7 @@ pub async fn serve(
         }
     });
     tokio::spawn(state.satellites.clone().refresh());
+    tokio::spawn(state.aircraft.clone().keep_fresh());
     tokio::spawn(statistics::run(state.clone()));
     let saved = state.saved.clone();
     let statistics = state.statistics.clone();
@@ -278,6 +286,7 @@ pub fn state(mut config: Config, config_path: PathBuf) -> anyhow::Result<AppStat
     let images = Arc::new(decode::images::ImageStore::open(
         decode::images::ImageStore::path_for(&config_path),
     ));
+    let aircraft = Arc::new(aircraft::AircraftList::open(&config_path));
     let bookmarks =
         bookmarks::BookmarkStore::open(bookmarks::BookmarkStore::path_for(&config_path));
     let recordings = Arc::new(recordings::Store::open(
@@ -309,6 +318,7 @@ pub fn state(mut config: Config, config_path: PathBuf) -> anyhow::Result<AppStat
             &saved,
             &spots,
             &images,
+            &aircraft,
             &recordings,
             &satellites,
         )?)),
@@ -317,6 +327,7 @@ pub fn state(mut config: Config, config_path: PathBuf) -> anyhow::Result<AppStat
         statistics,
         spots,
         images,
+        aircraft,
         config_path,
         users,
         sessions,
@@ -341,6 +352,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v2/ws", get(ws::handler))
         .route("/api/v2/map/ws", get(ws::map_handler))
         .merge(admin::routes())
+        .merge(aircraft::routes())
         .merge(bookmarks::routes())
         .merge(recordings::routes())
         .merge(satellites::routes())

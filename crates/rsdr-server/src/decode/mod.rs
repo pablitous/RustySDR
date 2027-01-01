@@ -316,6 +316,7 @@ pub struct Context {
     pub rx: Arc<ReceiverHandle>,
     pub tools: Arc<wsjt::Tools>,
     pub images: Arc<images::ImageStore>,
+    pub aircraft: Arc<crate::aircraft::AircraftList>,
     /// Dirección de codecserver.
     pub codecserver: Option<String>,
     pub tx: mpsc::Sender<DspOutput>,

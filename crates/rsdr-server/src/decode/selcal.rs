@@ -161,12 +161,28 @@ fn code(first: [f32; 2], second: [f32; 2]) -> Option<String> {
     if unique.len() < 4 {
         return None;
     }
-    // Dentro de cada par, las letras en orden y después los números.
-    for pair in found.as_chunks_mut::<2>().0 {
+    Some(written(&mut found))
+}
+
+/// Cómo se escribe: dentro de cada par, las letras en orden y después los números.
+fn written(code: &mut [u8; 4]) -> String {
+    for pair in code.as_chunks_mut::<2>().0 {
         pair.sort_by_key(|c| (c.is_ascii_digit(), *c));
     }
-    let s = String::from_utf8_lossy(&found).into_owned();
-    Some(format!("{}-{}", &s[..2], &s[2..]))
+    let s = String::from_utf8_lossy(code);
+    format!("{}-{}", &s[..2], &s[2..])
+}
+
+/// Un código escrito por una persona (`abcd`, `AB-CD`), como lo escribe el decodificador.
+pub fn normalize(code: &str) -> Option<String> {
+    let found: Vec<u8> = code
+        .bytes()
+        .filter(|c| !matches!(c, b'-' | b' '))
+        .map(|c| c.to_ascii_uppercase())
+        .collect();
+    let mut found: [u8; 4] = found.try_into().ok()?;
+    let good = (0..4).all(|i| LETTERS.contains(&found[i]) && !found[..i].contains(&found[i]));
+    good.then(|| written(&mut found))
 }
 
 /// La letra de tono más parecido, y la diferencia en proporción.

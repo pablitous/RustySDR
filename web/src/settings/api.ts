@@ -234,6 +234,16 @@ export interface Visitors {
   bans: { net: string; note: string; since: number; until: number | null }[];
 }
 
+/** La lista propia se suma a la base, o la reemplaza. */
+export type SelcalUse = 'add' | 'replace';
+
+export interface SelcalStatus {
+  base: { aircraft: number; fetched: number } | null;
+  own: { aircraft: number; mode: SelcalUse } | null;
+  /** Líneas del archivo recién cargado que no se entendieron. */
+  skipped: number[];
+}
+
 export interface ConfigResponse {
   config: Config;
   path: string;
@@ -314,6 +324,11 @@ export const api = {
   clearChat: () => call<unknown>('DELETE', '/api/v2/admin/chat'),
   restore: (backup: unknown) =>
     call<{ restored: boolean; restart_required: boolean }>('POST', '/api/v2/admin/restore', backup),
+  selcal: () => call<SelcalStatus>('GET', '/api/v2/admin/selcal'),
+  /** Sin `csv`, solo cambia cómo se usa la lista que ya está. */
+  selcalLoad: (mode: SelcalUse, csv?: string) => call<SelcalStatus>('POST', '/api/v2/admin/selcal', { mode, csv }),
+  selcalRemove: () => call<SelcalStatus>('DELETE', '/api/v2/admin/selcal'),
+  selcalDownload: () => call<SelcalStatus>('POST', '/api/v2/admin/selcal/download'),
   changePassword: (current: string, next: string) =>
     call<unknown>('POST', '/api/v2/admin/password', { current, new: next }),
 };

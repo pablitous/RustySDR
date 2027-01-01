@@ -7,6 +7,7 @@
 //! oyentes (lo hace [`crate::receiver`]) y acá se suelta todo hasta que se vayan.
 
 use crate::ReceiverHandle;
+use crate::aircraft::AircraftList;
 use crate::bandplan;
 use crate::decode::images::ImageStore;
 use crate::decode::spots::SpotStore;
@@ -45,6 +46,7 @@ pub struct Shared {
     pub rx: Arc<ReceiverHandle>,
     pub tools: Arc<Tools>,
     pub images: Arc<ImageStore>,
+    pub aircraft: Arc<AircraftList>,
     pub spots: Arc<SpotStore>,
     pub recordings: Arc<Store>,
     pub satellites: Arc<Satellites>,
@@ -484,6 +486,7 @@ async fn decode(
         rx,
         tools,
         images,
+        aircraft,
         spots,
         ..
     } = shared;
@@ -492,6 +495,7 @@ async fn decode(
         rx: rx.clone(),
         tools,
         images,
+        aircraft,
         codecserver: None,
         tx: tx.clone(),
     };

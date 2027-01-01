@@ -1,4 +1,5 @@
 import { MapCard } from './MapCard';
+import { SelcalCard } from './SelcalCard';
 import { StatisticsCard } from './StatisticsCard';
 import { Suspense, lazy, useState } from 'react';
 import { formatHz, parseHz, type Config, type ConfigResponse } from './api';
@@ -303,6 +304,8 @@ export function GeneralSection({
           </select>
         </Field>
       </section>
+
+      <SelcalCard />
 
       <MapCard config={config} update={update} />
 

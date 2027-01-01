@@ -41,6 +41,7 @@ Una parte del manual se leyó resumida: conviene confirmar los detalles antes de
   923 MHz y LoRa a SF7 en 868 MHz) y con señales generadas para el resto de las velocidades. El contenido de Meshtastic,
   MeshCom y FANET se probó con tramas armadas según su documentación: falta verlo con tramas del aire.
 - [x] SELCALL (cinco tonos), DTMF y SELCAL de aviones
+- [x] Qué avión tiene cada código SELCAL, con lista propia en CSV
 - [x] EAS
 - [x] Aviones en 978 MHz (UAT), que se usan en Estados Unidos. Los mensajes están comparados con los de dump978, pero
   falta probarlo con una grabación de la señal.

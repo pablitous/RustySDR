@@ -484,7 +484,10 @@ In ACARS, VDL2 and HFDL a button also shows the messages without text: link test
 
 - **DSC HF** (for example 8,414.5 kHz) and **DSC VHF** (channel 70, 156.525 MHz) are the digital calls of ships: who calls whom, on which
   channel they are going to talk, and distress calls, which are highlighted and have their position on the map.
-- **SELCAL AM** and **SELCAL USB** show the four-letter code that control towers use to call each aircraft on HF.
+- **SELCAL AM** and **SELCAL USB** show the four-letter code that control towers use to call each aircraft on HF. Next to it you see which aircraft has that
+  code: registration, type and airline (several, if they share it). The list is the one published by
+  [HFAero](https://github.com/HFAero/HFAero-SELCAL-Database-Releases): the server downloads it the first time somebody uses SELCAL and
+  updates it once a week. In Settings → General you can update it right away and load your own CSV, either added to that list or replacing it.
 - **DTMF/ZVEI** reads telephone tones and the five-tone calls that some handheld radios use (ZVEI, CCIR, EEA and EIA).
 - **EAS** reads the emergency alerts of radio stations in the United States and Canada: the type, the areas and until when they are valid.
 

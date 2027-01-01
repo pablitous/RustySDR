@@ -2,9 +2,11 @@
 //! Cada aviso es un título y una lista de datos, en los dos idiomas, y todos se muestran igual.
 
 use super::{Context, Decoder, DigitalMode, dsc, eas, selcal, tones, wsjt};
+use crate::aircraft::AircraftList;
 use crate::dsp::DspOutput;
 use rsdr_core::Text;
 use rsdr_core::protocol::{Decoded, Report};
+use std::sync::Arc;
 use tokio::sync::mpsc;
 
 /// Un aviso recibido.
@@ -77,14 +79,22 @@ pub struct NoticeMode {
     mode: DigitalMode,
     inner: Box<dyn NoticeDecoder>,
     tx: mpsc::Sender<DspOutput>,
+    /// Para decir de qué avión es cada código, en SELCAL.
+    aircraft: Option<Arc<AircraftList>>,
 }
 
 impl NoticeMode {
     pub fn new(mode: DigitalMode, inner: Box<dyn NoticeDecoder>, ctx: &Context) -> Self {
+        let selcal = matches!(mode, DigitalMode::Selcal | DigitalMode::SelcalUsb);
+        let aircraft = selcal.then(|| ctx.aircraft.clone());
+        if let Some(a) = &aircraft {
+            a.refresh();
+        }
         Self {
             mode,
             inner,
             tx: ctx.tx.clone(),
+            aircraft,
         }
     }
 }
@@ -94,7 +104,11 @@ impl Decoder for NoticeMode {
         let audio: Vec<f32> = pcm.iter().map(|&s| s as f32 / 32768.0).collect();
         let mut found = Vec::new();
         self.inner.process(&audio, &mut found);
-        for n in found {
+        for mut n in found {
+            if let Some(a) = &self.aircraft {
+                let code = n.msg.clone();
+                a.identify(&code, &mut n);
+            }
             let d = n.decoded(self.mode, dial, wsjt::now_ms());
             // Si el oyente no da abasto, se pierde el mensaje en vez de trabar el audio.
             let _ = self.tx.try_send(DspOutput::Decoded(Box::new(d)));

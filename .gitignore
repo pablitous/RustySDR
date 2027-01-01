@@ -11,6 +11,8 @@ state.json
 sessions.json
 spots.jsonl
 eibi.csv
+selcal.csv
+selcal-base.csv
 bans.json
 bookmarks.json
 /images/

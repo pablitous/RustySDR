@@ -6,7 +6,7 @@
 use crate::AppState;
 use crate::auth::{LISTEN_COOKIE, LISTEN_TTL, SESSION_COOKIE, SESSION_TTL, UserError};
 use crate::clients::{Net, client_ip};
-use axum::extract::{ConnectInfo, FromRequestParts, Path, Query, State};
+use axum::extract::{ConnectInfo, DefaultBodyLimit, FromRequestParts, Path, Query, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header, request::Parts};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{delete, get, post};
@@ -32,7 +32,11 @@ pub fn routes() -> Router<Arc<AppState>> {
         .route("/api/v2/admin/users/{name}", delete(remove_user))
         .route("/api/v2/admin/password", post(change_password))
         .route("/api/v2/admin/backup", get(download_backup))
-        .route("/api/v2/admin/restore", post(restore_backup))
+        .route(
+            "/api/v2/admin/restore",
+            // La copia puede traer una lista de aviones grande.
+            post(restore_backup).layer(DefaultBodyLimit::max(32 * 1024 * 1024)),
+        )
         .route("/api/v2/admin/clients", get(list_clients))
         .route("/api/v2/admin/clients/{id}", delete(kick_client))
         .route("/api/v2/admin/bans", post(add_ban).delete(remove_ban))
@@ -60,6 +64,7 @@ pub(crate) async fn with_lang(
     LANG.scope(lang, next.run(req)).await
 }
 
+#[derive(Debug)]
 pub struct ApiError(pub StatusCode, pub Text);
 
 impl IntoResponse for ApiError {
@@ -692,6 +697,7 @@ async fn download_backup(admin: Admin, State(app): State<Arc<AppState>>) -> Resp
         "state": app.saved.snapshot(),
         "bookmarks": app.bookmarks.export(),
         "bans": app.clients.bans(),
+        "selcal": app.aircraft.own(),
     });
     tracing::info!("{} descargó una copia de seguridad", admin.user);
     (
@@ -725,6 +731,9 @@ struct Backup {
     bookmarks: Option<crate::bookmarks::ByUser>,
     #[serde(default)]
     bans: Option<Vec<crate::clients::Ban>>,
+    /// La lista propia de aviones por SELCAL.
+    #[serde(default)]
+    selcal: Option<crate::aircraft::Own>,
 }
 
 /// Restaura una copia de seguridad. Antes guarda en `backups/` lo que había.
@@ -770,6 +779,9 @@ async fn restore_backup(
     }
     if let Some(bans) = b.bans {
         app.clients.replace_bans(bans).map_err(internal)?;
+    }
+    if let Some(own) = b.selcal {
+        app.aircraft.set_own(own)?;
     }
     if let Some(state) = b.state {
         app.saved.replace(state).map_err(|e| {

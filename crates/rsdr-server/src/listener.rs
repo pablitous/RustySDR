@@ -1,6 +1,7 @@
 //! Estado de un oyente, común a los dos protocolos: receptor elegido, demodulación, audio y
 //! decodificación de modos digitales.
 
+use crate::aircraft::AircraftList;
 use crate::decode::images::ImageStore;
 use crate::decode::wsjt::{self, Tools};
 use crate::decode::{Context, Decoder, DigitalMode, ListenMode};
@@ -59,6 +60,7 @@ pub struct Listener {
     profile: Option<usize>,
     tools: Arc<Tools>,
     images: Arc<ImageStore>,
+    aircraft: Arc<AircraftList>,
     codecserver: Option<String>,
     voice: VoiceBuffer,
     voice_slot: Option<u8>,
@@ -87,6 +89,7 @@ impl Listener {
                 profile: None,
                 tools: live.tools.clone(),
                 images: live.images.clone(),
+                aircraft: live.aircraft.clone(),
                 codecserver: live
                     .config
                     .decoders
@@ -138,6 +141,7 @@ impl Listener {
                 rx: self.rx.clone(),
                 tools: self.tools.clone(),
                 images: self.images.clone(),
+                aircraft: self.aircraft.clone(),
                 codecserver: self.codecserver.clone(),
                 tx: self.tx.clone(),
             };
