@@ -697,6 +697,7 @@ async fn download_backup(admin: Admin, State(app): State<Arc<AppState>>) -> Resp
         "state": app.saved.snapshot(),
         "bookmarks": app.bookmarks.export(),
         "bans": app.clients.bans(),
+        "api_keys": app.api_keys.export(),
         "selcal": app.aircraft.own(),
     });
     tracing::info!("{} descargó una copia de seguridad", admin.user);
@@ -731,6 +732,9 @@ struct Backup {
     bookmarks: Option<crate::bookmarks::ByUser>,
     #[serde(default)]
     bans: Option<Vec<crate::clients::Ban>>,
+    /// Las claves de la API, sin la parte secreta.
+    #[serde(default)]
+    api_keys: Option<Vec<crate::public_api::ApiKey>>,
     /// La lista propia de aviones por SELCAL.
     #[serde(default)]
     selcal: Option<crate::aircraft::Own>,
@@ -779,6 +783,10 @@ async fn restore_backup(
     }
     if let Some(bans) = b.bans {
         app.clients.replace_bans(bans).map_err(internal)?;
+    }
+    if let Some(keys) = b.api_keys {
+        backup_file(app.api_keys.path(), "api_keys", "json");
+        app.api_keys.replace(keys).map_err(internal)?;
     }
     if let Some(own) = b.selcal {
         app.aircraft.set_own(own)?;

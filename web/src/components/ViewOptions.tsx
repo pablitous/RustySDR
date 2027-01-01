@@ -10,6 +10,8 @@ export function ViewOptions() {
   const showBands = useApp((s) => s.showBands);
   const showMarks = useApp((s) => s.showMarks);
   const showStations = useApp((s) => s.showStations);
+  const showOthers = useApp((s) => s.showOthers);
+  const sharesTuning = useApp((s) => s.others !== null);
   const problem = useBroadcasts((s) => s.error);
   const dataSaver = useApp((s) => s.dataSaver);
   const set = useApp((s) => s.set);
@@ -41,6 +43,12 @@ export function ViewOptions() {
         {t.stations.label}
         {showStations && problem && <span className="bad"><Icon name="warning" size={14} /></span>}
       </label>
+      {sharesTuning && (
+        <label className="check" title={t.others.title}>
+          <input type="checkbox" checked={showOthers} onChange={(e) => setVisible({ showOthers: e.target.checked })} />
+          {t.others.label}
+        </label>
+      )}
       <label className="check saver" title={t.waterfall.saverTitle}>
         <input type="checkbox" checked={dataSaver} onChange={(e) => setDataSaver(e.target.checked)} />
         {t.waterfall.saver}

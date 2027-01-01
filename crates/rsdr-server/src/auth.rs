@@ -382,7 +382,7 @@ fn now_secs() -> u64 {
         .unwrap_or(0)
 }
 
-fn token_hash(token: &str) -> String {
+pub(crate) fn token_hash(token: &str) -> String {
     use sha2::Digest;
     hex::encode(sha2::Sha256::digest(token.as_bytes()))
 }

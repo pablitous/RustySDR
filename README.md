@@ -62,7 +62,7 @@ website.
 - **Getting started:** [Download](#download) · [Docker](#docker) · [RTL-SDR](#using-your-rtl-sdr) · [Other SDRs](#using-other-sdrs-soapysdr) · [Settings](#settings-from-the-web)
 - **Listening:** [Filter, bands and bookmarks](#filter-bands-and-bookmarks) · [Phone](#on-the-phone) · [Noise](#noise-reduction) · [RDS](#broadcast-fm-rds) · [Going back](#going-back-in-time) · [Record and scan](#recording-and-scanning) · [Colours](#colour-themes)
 - **Decoding:** [FT8, APRS, AIS and the map](#ft8-wspr-js8-aprs-ais-and-the-map) · [Text](#text-modes-cw-rtty-psk31-and-navtex) · [SSTV](#images-sstv) · [Fax](#weather-fax) · [Meteor](#weather-satellites-meteor) · [Digital radio](#digital-radio-dmr-ysf-d-star-nxdn-p25-tetra-and-m17) · [Pagers](#pagers-pocsag-and-flex) · [Aircraft](#aircraft-ads-b-acars-vdl2-and-hfdl) · [Calls and alerts](#calls-and-alerts-dsc-selcal-tones-and-eas) · [Radiosondes](#weather-balloons-radiosondes) · [LoRa](#lora-aprs-meshtastic-meshcore-and-other-networks) · [Sensors](#sensors-ism)
-- **Server:** [Visitors and chat](#visitors-and-chat) · [Background](#background-decoding) · [Recordings](#recordings-on-the-server) · [Reports](#reports-pskreporter-wsprnet-aprs-is-and-mqtt) · [Statistics](#statistics) · [Audio](#audio-compression) · [Radio](#tuning-together-with-a-radio) · [Add-ons](#your-own-add-ons) · [Languages](#languages)
+- **Server:** [Visitors and chat](#visitors-and-chat) · [Background](#background-decoding) · [Recordings](#recordings-on-the-server) · [Reports](#reports-pskreporter-wsprnet-aprs-is-and-mqtt) · [API](#api-for-other-programs) · [Statistics](#statistics) · [Audio](#audio-compression) · [Radio](#tuning-together-with-a-radio) · [Add-ons](#your-own-add-ons) · [Languages](#languages)
 - [**Development**](#development)
 
 ## Download
@@ -532,6 +532,11 @@ nodes arrive every few hours: until then you see their number.
 **Chat** is for the people connected. Signed-in users show up with ✓, and nobody else can have that mark. The messages are not stored on
 disk.
 
+On the waterfall, the **light blue lines** mark the frequencies the others are listening to on that receiver, and how many they are if there is
+more than one. Click a line to go to that frequency, in the same mode. Only people who are listening or decoding show up, without saying who
+they are. Each person can hide them with the **Listeners** checkbox, and you can turn them off for everybody in **Settings → Visitors and
+chat**.
+
 **Settings → Visitors and chat** shows who is connected, from which address and what they are listening to. From there you can:
 
 - **disconnect** somebody or **block** their IP address, or a whole network, for a while or forever (`bans.json`);
@@ -596,6 +601,19 @@ sent is public and carries your callsign. It reports what visitors listen to and
   Node-RED or other programs. The connection is not encrypted: it is best to have the server on your own network.
 
 The same screen shows how many reports were sent and whether something fails.
+
+## API for other programs
+
+**Settings → API** is where you turn on the API (it is off by default), choose what can be queried and create the keys. For now, you can query
+the **ships** received by AIS:
+
+```bash
+curl -H "Authorization: Bearer YOUR_KEY" "http://localhost:8073/api/public/v1/ships?minutes=30"
+```
+
+Each key has its own limit of requests per minute and per day, and you can change or delete it at any time. It is shown only once, when you
+create it: `api_keys.json` keeps just its hash. The requests of the day are counted in memory, so they start from zero after a restart. That
+same screen has the explanation for whoever is going to use it. The API also works with a password to listen: the key is enough.
 
 ## Statistics
 

@@ -18,6 +18,7 @@ mod legacy;
 mod listener;
 pub mod persist;
 mod plugins;
+mod public_api;
 mod receiver;
 mod recordings;
 mod reports;
@@ -150,6 +151,7 @@ pub struct AppState {
     pub(crate) rig: rig::Rig,
     pub(crate) reports: reports::Reports,
     pub(crate) bookmarks: bookmarks::BookmarkStore,
+    pub(crate) api_keys: public_api::ApiKeys,
     pub(crate) recordings: Arc<recordings::Store>,
     pub(crate) satellites: Arc<satellites::Satellites>,
     pub(crate) clients: Arc<clients::Clients>,
@@ -289,6 +291,7 @@ pub fn state(mut config: Config, config_path: PathBuf) -> anyhow::Result<AppStat
     let aircraft = Arc::new(aircraft::AircraftList::open(&config_path));
     let bookmarks =
         bookmarks::BookmarkStore::open(bookmarks::BookmarkStore::path_for(&config_path));
+    let api_keys = public_api::ApiKeys::open(public_api::ApiKeys::path_for(&config_path))?;
     let recordings = Arc::new(recordings::Store::open(
         recordings::Store::path_for(&config_path),
         &config.recordings,
@@ -311,6 +314,7 @@ pub fn state(mut config: Config, config_path: PathBuf) -> anyhow::Result<AppStat
         rig: rig::Rig::default(),
         reports,
         bookmarks,
+        api_keys,
         clients,
         started: config.server.clone(),
         live: RwLock::new(Arc::new(Live::start(
@@ -354,6 +358,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .merge(admin::routes())
         .merge(aircraft::routes())
         .merge(bookmarks::routes())
+        .merge(public_api::routes())
         .merge(recordings::routes())
         .merge(satellites::routes())
         .merge(statistics::routes())
@@ -379,7 +384,8 @@ fn is_private(path: &str) -> bool {
         "/api/v2/ws",
         "/api/v2/map/ws",
     ];
-    let own = ["/api/v2/auth/", "/api/v2/admin/"];
+    // La API pública pide una clave, que vale también con contraseña.
+    let own = ["/api/v2/auth/", "/api/v2/admin/", "/api/public/"];
     let data = path.starts_with("/api/") || path == "/status.json" || path == "/ws/";
     data && !OPEN.contains(&path) && !own.iter().any(|p| path.starts_with(p))
 }

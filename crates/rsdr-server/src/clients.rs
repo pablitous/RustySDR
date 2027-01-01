@@ -4,7 +4,7 @@
 //! solo están en memoria.
 
 use rsdr_core::config::{AccessConfig, ProfileChange};
-use rsdr_core::protocol::ChatLine;
+use rsdr_core::protocol::{ChatLine, Tuned};
 use rsdr_core::{Text, text};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, VecDeque};
@@ -164,6 +164,9 @@ pub struct ClientInfo {
     pub freq: u64,
     pub mode: String,
     pub audio: bool,
+    /// Está oyendo o decodificando, y no solo con la página abierta.
+    #[serde(skip)]
+    pub listening: bool,
 }
 
 struct Entry {
@@ -181,6 +184,8 @@ pub struct Clients {
     bans: Mutex<Vec<Ban>>,
     chat: Mutex<VecDeque<ChatLine>>,
     chat_events: broadcast::Sender<ChatLine>,
+    /// Avisa que alguien sintonizó otra cosa, entró o se fue.
+    moves: watch::Sender<()>,
     allowance: Mutex<BTreeMap<IpAddr, Allowance>>,
     /// Intentos de la contraseña para escuchar.
     attempts: Mutex<BTreeMap<IpAddr, Allowance>>,
@@ -238,6 +243,7 @@ impl Clients {
             bans: Mutex::new(bans),
             chat: Default::default(),
             chat_events: broadcast::channel(64).0,
+            moves: watch::channel(()).0,
             allowance: Default::default(),
             attempts: Default::default(),
         }
@@ -285,6 +291,7 @@ impl Clients {
                     freq: 0,
                     mode: String::new(),
                     audio: false,
+                    listening: false,
                 },
                 bye: tx,
             },
@@ -315,6 +322,11 @@ impl Clients {
     pub fn list(&self) -> Vec<ClientInfo> {
         let entries = self.entries.lock().unwrap();
         entries.values().map(|e| e.info.clone()).collect()
+    }
+
+    /// Cambia cada vez que alguien sintoniza otra cosa, entra o se va.
+    pub fn moves(&self) -> watch::Receiver<()> {
+        self.moves.subscribe()
     }
 
     /// Cierra una conexión. `false` si ya no estaba.
@@ -471,6 +483,7 @@ impl Seat {
         if let Some(e) = self.clients.entries.lock().unwrap().get_mut(&self.id) {
             f(&mut e.info);
         }
+        self.clients.moves.send_replace(());
     }
 
     /// Si puede poner ese perfil, o por qué no. Pasarse a un receptor que ya está en ese perfil no
@@ -526,6 +539,28 @@ impl Seat {
             .filter(|e| e.info.id != self.id)
             .filter(|e| e.info.receiver_id == receiver || e.info.receiver_id.is_empty())
             .count()
+    }
+
+    /// Qué escuchan los demás en el mismo receptor, por frecuencia. No dice quiénes son.
+    pub fn tuned_others(&self) -> Vec<Tuned> {
+        let entries = self.clients.entries.lock().unwrap();
+        let Some(me) = entries.get(&self.id) else {
+            return Vec::new();
+        };
+        let mut tuned = BTreeMap::<(u64, &str), usize>::new();
+        for e in entries.values().map(|e| &e.info) {
+            if e.id != self.id && e.listening && e.receiver_id == me.info.receiver_id {
+                *tuned.entry((e.freq, &e.mode)).or_default() += 1;
+            }
+        }
+        tuned
+            .into_iter()
+            .map(|((freq, mode), count)| Tuned {
+                freq,
+                mode: mode.into(),
+                count,
+            })
+            .collect()
     }
 
     /// Tocó algo: vuelve a contar desde cero.
@@ -631,6 +666,7 @@ impl Visitor {
 impl Drop for Seat {
     fn drop(&mut self) {
         self.clients.entries.lock().unwrap().remove(&self.id);
+        self.clients.moves.send_replace(());
     }
 }
 
@@ -829,6 +865,42 @@ mod tests {
         assert_eq!(a.others("uno"), 1, "recién entra: todavía no se sabe dónde");
         b.update(|i| i.receiver_id = "dos".into());
         assert_eq!((a.others("uno"), a.others("dos")), (0, 1));
+    }
+
+    #[test]
+    fn what_the_others_listen_to() {
+        let c = clients();
+        let free = AccessConfig::default();
+        let enter = || c.enter(ip("10.0.0.1"), None, &free).ok().unwrap();
+        let tune = |s: &Seat, receiver: &str, freq, listening| {
+            s.update(|i| {
+                i.receiver_id = receiver.into();
+                i.freq = freq;
+                i.mode = "usb".into();
+                i.listening = listening;
+            })
+        };
+        let seats: Vec<_> = (0..6).map(|_| enter()).collect();
+        tune(&seats[0], "uno", 7_100_000, true);
+        tune(&seats[1], "uno", 7_200_000, true);
+        tune(&seats[2], "uno", 7_074_000, true);
+        tune(&seats[3], "uno", 7_200_000, true);
+        tune(&seats[4], "dos", 7_150_000, true);
+        tune(&seats[5], "uno", 7_050_000, false);
+        let seen = |s: &Seat| -> Vec<_> {
+            let tuned = s.tuned_others().into_iter();
+            tuned.map(|t| (t.freq, t.count)).collect()
+        };
+        // Ni uno mismo, ni otro receptor, ni quien solo tiene la página abierta.
+        assert_eq!(seen(&seats[0]), [(7_074_000, 1), (7_200_000, 2)]);
+        assert_eq!(seen(&seats[4]), []);
+
+        let mut moves = c.moves();
+        assert!(!moves.has_changed().unwrap());
+        drop(seats.into_iter().nth(1));
+        assert!(moves.has_changed().unwrap(), "también avisa al irse");
+        moves.mark_unchanged();
+        assert!(!moves.has_changed().unwrap());
     }
 
     #[test]

@@ -92,6 +92,22 @@ a.station-label:hover { color: var(--text); }
   position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px;
   background: rgb(var(--mark-rgb) / 0.7); pointer-events: none;
 }
+/* Lo que escuchan los demás. La línea es fina, pero se puede apretar un poco a los costados. */
+.waterfall .other {
+  all: unset; position: absolute; top: 0; bottom: 0; width: 11px; margin-left: -5.5px; cursor: pointer; touch-action: none;
+}
+.other::before {
+  content: ''; position: absolute; top: 0; bottom: 0; left: 4.5px; width: 2px;
+  background: rgb(var(--others-rgb) / 0.85); box-shadow: 0 0 2px rgb(0 0 0 / 0.6);
+}
+.other:hover::before, .other:focus-visible::before { left: 3.5px; width: 4px; background: var(--others); }
+.waterfall .other.here { pointer-events: none; }
+.other-tag {
+  position: absolute; top: calc(var(--spectrum) - 24px); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 3px;
+  padding: 2px 5px; border-radius: 9px; background: rgb(var(--bg-rgb) / 0.85); border: 1px solid rgb(var(--others-rgb) / 0.6);
+  color: var(--others); font-size: 11px; line-height: 1.2; font-variant-numeric: tabular-nums;
+}
+.other:focus-visible .other-tag { outline: 2px solid var(--others); }
 
 .footer {
   display: flex; justify-content: space-between; gap: 16px; padding: 6px 16px;
@@ -441,6 +457,13 @@ code { font-size: 12px; background: rgb(var(--muted-rgb) / 0.12); padding: 1px 5
 .row-actions .chip { padding: 6px 9px; }
 .chip.add { align-self: flex-start; }
 .chip.danger:hover:not(:disabled) { border-color: var(--bad); color: var(--bad); }
+.new-key { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; border: 1px solid var(--ok); border-radius: 8px; font-size: 14px; }
+.new-key code { font-size: 13px; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+.key-actions { display: flex; flex: none; gap: 6px; }
+.api-help p, .api-help li { font-size: 14px; }
+.api-help pre {
+  margin: 0; padding: 10px 12px; overflow-x: auto; border-radius: 8px; background: rgb(var(--muted-rgb) / 0.12); font-size: 12px; line-height: 1.5;
+}
 .user-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .user-list li { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
 

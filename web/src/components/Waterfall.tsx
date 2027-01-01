@@ -10,6 +10,8 @@ import { tuneSteps } from '../steps';
 import { zoomAround, zoomAt, zoomTo, justRestored, startView, viewKey } from '../zoom';
 import { useT } from '../i18n';
 import { useDataSaver } from '../useDataSaver';
+import type { ModeName, Tuned } from '../protocol';
+import { Others, tuneTo } from './Others';
 import { RdsInfo } from './RdsInfo';
 import { StationInfo } from './StationInfo';
 import { ViewOptions } from './ViewOptions';
@@ -43,6 +45,8 @@ export function Waterfall() {
     center: number;
     moved: boolean;
     grip: Grip | null;
+    /** La línea de otro oyente donde empezó el clic. */
+    other: Pick<Tuned, 'freq' | 'mode'> | null;
     low: number;
     high: number;
   } | null>(null);
@@ -160,7 +164,9 @@ export function Waterfall() {
       return;
     }
     const grip = ((ev.target as HTMLElement).dataset.grip as Grip | undefined) ?? null;
-    drag.current = { x: ev.clientX, center: view.center, moved: false, grip, low: lowCut, high: highCut };
+    const line = (ev.target as HTMLElement).closest<HTMLElement>('.other')?.dataset;
+    const other = line ? { freq: Number(line.freq), mode: line.mode as ModeName } : null;
+    drag.current = { x: ev.clientX, center: view.center, moved: false, grip, other, low: lowCut, high: highCut };
   };
   const onPointerMove = (ev: React.PointerEvent<HTMLDivElement>) => {
     if (pointers.current.has(ev.pointerId)) pointers.current.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
@@ -195,6 +201,10 @@ export function Waterfall() {
     const d = drag.current;
     drag.current = null;
     if (!d || d.moved || !rx) return;
+    if (d.other) {
+      tuneTo(d.other);
+      return;
+    }
     connection.tune(snapOffset(rx.center_hz, offsetAt(ev.clientX), currentStep(useApp.getState())));
   };
 
@@ -235,6 +245,7 @@ export function Waterfall() {
           </>
         )}
       </div>
+      <Others lo={view.lo} span={view.span} />
       <div className="tune-marker" style={{ left: `${pos(tunedOffset)}%` }} />
       <RdsInfo />
       <StationInfo />

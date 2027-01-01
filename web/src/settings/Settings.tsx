@@ -8,19 +8,20 @@ import { ReportsSection } from './ReportsSection';
 import { SatellitesSection } from './SatellitesSection';
 import { RecordingsSection } from './RecordingsSection';
 import { VisitorsSection } from './VisitorsSection';
+import { ApiSection } from './ApiSection';
 import { BackupSection } from './BackupSection';
 import { Login } from './Login';
 import { LangSelect } from '../components/LangSelect';
 import { t as getT, useT } from '../i18n';
 import { Icon } from '../components/Icon';
 
-type Tab = 'general' | 'receivers' | 'recordings' | 'satellites' | 'reports' | 'visitors' | 'users' | 'backup';
+type Tab = 'general' | 'receivers' | 'recordings' | 'satellites' | 'reports' | 'visitors' | 'api' | 'users' | 'backup';
 
-const TABS: Tab[] = ['general', 'receivers', 'recordings', 'satellites', 'reports', 'visitors', 'users', 'backup'];
+const TABS: Tab[] = ['general', 'receivers', 'recordings', 'satellites', 'reports', 'visitors', 'api', 'users', 'backup'];
 /** La pestaña va en la dirección (`/settings#visitors`): sigue ahí al recargar y con el botón de atrás. */
 const tabHere = (): Tab => TABS.find((id) => location.hash === `#${id}`) ?? 'general';
 /** Las que cambian `config.toml`: llevan la barra para guardar. */
-const CONFIG_TABS: Tab[] = ['general', 'receivers', 'recordings', 'satellites', 'reports', 'visitors'];
+const CONFIG_TABS: Tab[] = ['general', 'receivers', 'recordings', 'satellites', 'reports', 'visitors', 'api'];
 
 /** Pantalla de configuración (`/settings`): pide iniciar sesión y edita config.toml. */
 export function Settings() {
@@ -201,6 +202,7 @@ function Editor({ onSessionLost }: { onSessionLost: () => void }) {
           <ReportsSection config={draft} saved={loaded.config} update={update} onError={handle} />
         )}
         {tab === 'visitors' && <VisitorsSection config={draft} update={update} onError={handle} />}
+        {tab === 'api' && <ApiSection config={draft} saved={loaded.config} update={update} onError={handle} />}
         {(tab === 'users' || tab === 'backup') && result && (
           <div className={`banner ${result.ok ? 'info' : ''}`}>{result.text}</div>
         )}

@@ -20,6 +20,9 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::sync::broadcast::error::RecvError;
 
+/// Cada cuánto se cuenta, como mucho, qué escuchan los demás: al girar la perilla cambia muchas veces por segundo.
+const TUNED_EVERY: Duration = Duration::from_millis(500);
+
 /// FFT de la cascada del audio: a 12 kHz, 5,9 Hz por punto (los tonos de FT8 están a 6,25).
 const AUDIO_FFT: usize = 2048;
 /// dBFS que van de 0 a 255 en esa cascada; el contraste lo ajusta la página.
@@ -204,6 +207,11 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>, who: Visitor) -> any
     };
     let chat_on = app.config.access.chat;
     let mut chat = clients.chat_events();
+    let mut moves = clients.moves();
+    moves.mark_changed();
+    let mut tuned = None;
+    let mut tuned_tick = tokio::time::interval(TUNED_EVERY);
+    tuned_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
 
     let modes = crate::decode::mode_list();
     socket
@@ -271,6 +279,16 @@ async fn session(mut socket: WebSocket, app: Arc<AppState>, who: Visitor) -> any
                     && (chat_on || line.notice)
                 {
                     socket.send(text(&ServerMessage::Chat(line))).await?;
+                }
+            }
+            _ = tuned_tick.tick(), if access.show_tuning => {
+                if moves.has_changed()? {
+                    moves.mark_unchanged();
+                    let others = seat.tuned_others();
+                    if tuned.as_ref() != Some(&others) {
+                        socket.send(text(&ServerMessage::Tuned { others: others.clone() })).await?;
+                        tuned = Some(others);
+                    }
                 }
             }
             changed = state.changed() => {

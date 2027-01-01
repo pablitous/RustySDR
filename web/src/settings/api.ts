@@ -158,6 +158,7 @@ export interface AccessCfg {
   max_per_ip: number;
   session_minutes: number;
   chat: boolean;
+  show_tuning: boolean;
   trust_proxy: boolean;
   profile_change: ProfileChange;
   reset_profile: boolean;
@@ -217,6 +218,23 @@ export interface Config {
   satellites: SatellitesCfg;
   /** `keep_days`: 0 = todos. */
   statistics: { enabled: boolean; public: boolean; keep_days: number };
+  /** Qué se puede consultar desde otros programas. */
+  api: { enabled: boolean; ships: boolean };
+}
+
+/** En los límites, 0 = sin límite. */
+export interface ApiKeySettings {
+  name: string;
+  per_minute: number;
+  per_day: number;
+}
+
+export interface ApiKeyInfo extends ApiKeySettings {
+  id: string;
+  created: number;
+  /** Consultas de hoy (UTC), y la última (ms). */
+  today: number;
+  last: number | null;
 }
 
 export interface Visitors {
@@ -320,6 +338,11 @@ export const api = {
   ban: (net: string, note: string, hours: number | null) =>
     call<Visitors>('POST', '/api/v2/admin/bans', { net, note, hours }),
   unban: (net: string) => call<Visitors>('DELETE', '/api/v2/admin/bans', { net }),
+  apiKeys: () => call<{ keys: ApiKeyInfo[] }>('GET', '/api/v2/admin/api-keys'),
+  createApiKey: (s: ApiKeySettings) => call<{ key: string; keys: ApiKeyInfo[] }>('POST', '/api/v2/admin/api-keys', s),
+  changeApiKey: (id: string, s: ApiKeySettings) =>
+    call<{ keys: ApiKeyInfo[] }>('PUT', `/api/v2/admin/api-keys/${id}`, s),
+  removeApiKey: (id: string) => call<{ keys: ApiKeyInfo[] }>('DELETE', `/api/v2/admin/api-keys/${id}`),
   announce: (text: string) => call<unknown>('POST', '/api/v2/admin/chat', { text }),
   clearChat: () => call<unknown>('DELETE', '/api/v2/admin/chat'),
   restore: (backup: unknown) =>

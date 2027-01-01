@@ -150,6 +150,11 @@ pub enum ServerMessage {
     },
     /// Mensaje nuevo en el chat.
     Chat(ChatLine),
+    /// Qué escuchan los demás en el mismo receptor: la lista entera, cada vez que cambia. No llega
+    /// si está apagado en la configuración.
+    Tuned {
+        others: Vec<Tuned>,
+    },
     /// En `seconds` se cierra la visita por inactividad, si no llega un `active`.
     Idle {
         seconds: u32,
@@ -290,6 +295,14 @@ pub struct ChatLine {
     pub verified: bool,
     /// Es un aviso de la administración.
     pub notice: bool,
+}
+
+/// Una frecuencia que se está escuchando, y cuántos la escuchan.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct Tuned {
+    pub freq: u64,
+    pub mode: String,
+    pub count: usize,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]

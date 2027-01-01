@@ -62,7 +62,7 @@ sitio.
 - **Empezar:** [Descargar](#descargar) · [Docker](#docker) · [RTL-SDR](#usar-tu-rtl-sdr) · [Otros SDR](#usar-otros-sdr-soapysdr) · [Configuración](#configuración-desde-la-web)
 - **Escuchar:** [Filtro, bandas y favoritos](#filtro-bandas-y-favoritos) · [Celular](#en-el-celular) · [Ruido](#reducción-de-ruido) · [RDS](#fm-comercial-rds) · [Volver atrás](#volver-atrás-en-el-tiempo) · [Grabar y escanear](#grabar-y-escanear) · [Colores](#temas-de-color)
 - **Decodificar:** [FT8, APRS, AIS y mapa](#ft8-wspr-js8-aprs-ais-y-mapa) · [Texto](#modos-de-texto-cw-rtty-psk31-y-navtex) · [SSTV](#imágenes-sstv) · [Fax](#fax-meteorológico) · [Meteor](#satélites-meteorológicos-meteor) · [Radio digital](#radio-digital-dmr-ysf-d-star-nxdn-p25-tetra-y-m17) · [Pagers](#pagers-pocsag-y-flex) · [Aviones](#aviones-ads-b-acars-vdl2-y-hfdl) · [Llamadas y alertas](#llamadas-y-alertas-dsc-selcal-tonos-y-eas) · [Radiosondas](#globos-meteorológicos-radiosondas) · [LoRa](#lora-aprs-meshtastic-meshcore-y-otras-redes) · [Sensores](#sensores-ism)
-- **Servidor:** [Visitantes y chat](#visitantes-y-chat) · [Segundo plano](#segundo-plano) · [Grabaciones](#grabaciones-en-el-servidor) · [Reportes](#reportes-pskreporter-wsprnet-aprs-is-y-mqtt) · [Estadísticas](#estadísticas) · [Audio](#compresión-del-audio) · [Equipo de radio](#sintonizar-a-la-par-con-un-equipo-de-radio) · [Agregados](#agregados-propios) · [Idiomas](#idiomas)
+- **Servidor:** [Visitantes y chat](#visitantes-y-chat) · [Segundo plano](#segundo-plano) · [Grabaciones](#grabaciones-en-el-servidor) · [Reportes](#reportes-pskreporter-wsprnet-aprs-is-y-mqtt) · [API](#api-para-otros-programas) · [Estadísticas](#estadísticas) · [Audio](#compresión-del-audio) · [Equipo de radio](#sintonizar-a-la-par-con-un-equipo-de-radio) · [Agregados](#agregados-propios) · [Idiomas](#idiomas)
 - [**Desarrollo**](#desarrollo)
 
 ## Descargar
@@ -547,6 +547,10 @@ alrededor de la frecuencia sintonizada, o 1 MHz por encima de 800 MHz.
 **Chat** es para los que están conectados. Los usuarios con sesión iniciada aparecen con ✓, y nadie más puede llevar esa marca. Los
 mensajes no se guardan en el disco.
 
+Sobre la cascada, las **líneas celestes** marcan qué frecuencias escuchan los demás en ese receptor, y cuántos son si hay más de uno. Un
+clic en una línea lleva a esa frecuencia, en el mismo modo. Se ve solo a quien está oyendo o decodificando, sin decir quién es. Cada uno
+las oculta con la casilla **Oyentes**, y se apagan para todos en **Configuración → Visitantes y chat**.
+
 En **Configuración → Visitantes y chat** se ve quién está conectado, desde qué dirección y qué escucha. Desde ahí se puede:
 
 - **desconectar** a alguien o **bloquear** su dirección IP, o una red entera, por un tiempo o para siempre (`bans.json`);
@@ -612,6 +616,19 @@ se manda es público y lleva tu indicativo. Reporta lo que escuchan los visitant
   Assistant, Node-RED u otros programas. La conexión no va cifrada: conviene que el servidor esté en tu red.
 
 La misma pantalla muestra cuántos reportes se mandaron y si algo falla.
+
+## API para otros programas
+
+En **Configuración → API** se habilita la API (viene apagada), se marca qué se puede consultar y se crean las claves. Por ahora se pueden
+consultar los **barcos** recibidos por AIS:
+
+```bash
+curl -H "Authorization: Bearer TU_CLAVE" "http://localhost:8073/api/public/v1/ships?minutes=30"
+```
+
+Cada clave tiene su límite de consultas por minuto y por día, y se puede cambiar o borrar en cualquier momento. Se muestra una sola vez, al
+crearla: en `api_keys.json` queda solo su hash. Las consultas del día se cuentan en memoria, así que al reiniciar empiezan de cero. En esa
+misma pantalla está la explicación para quien la va a usar. La API anda también con contraseña para escuchar: alcanza con la clave.
 
 ## Estadísticas
 

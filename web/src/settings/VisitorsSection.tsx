@@ -205,6 +205,12 @@ export function VisitorsSection({
       <section className="card">
         <h2>{v_.chat}</h2>
         <Toggle label={v_.chatOn} checked={a.chat} onChange={(v) => set({ chat: v })} hint={v_.chatHint} />
+        <Toggle
+          label={v_.showTuning}
+          checked={a.show_tuning}
+          onChange={(v) => set({ show_tuning: v })}
+          hint={v_.showTuningHint}
+        />
         <form
           className="row"
           onSubmit={(e) => {

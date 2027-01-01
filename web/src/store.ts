@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type { RecordFormat } from './encoders';
 import { tuningStep } from './tuning';
-import type { Bandplan, Bookmark, CallInfo, CellInfo, ChatLine, CallModeName, Decoded, DigitalMode, ImageInfo, ModeInfo, ModeName, ProfileChange, RdsInfo, ReceiverInfo, ReceiverState, Rewind, Station } from './protocol';
+import type { Bandplan, Bookmark, CallInfo, CellInfo, ChatLine, CallModeName, Decoded, DigitalMode, ImageInfo, ModeInfo, ModeName, ProfileChange, RdsInfo, ReceiverInfo, ReceiverState, Rewind, Station, Tuned } from './protocol';
 
 /** Letras que se guardan de cada modo de texto. */
 export const MAX_TEXT = 20_000;
@@ -51,6 +51,8 @@ export interface AppStore {
   /** Emisoras de onda corta al aire (EiBi). */
   showStations: boolean;
   showMarks: boolean;
+  /** Qué escuchan los demás. */
+  showOthers: boolean;
   /** Panel de estado (estadísticas de la conexión y del servidor). */
   showStatus: boolean;
   /** Ahorro de datos: la cascada llega con el detalle justo para la pantalla. */
@@ -89,6 +91,8 @@ export interface AppStore {
   error: string | null;
   /** Mensajes del chat; `null` si está apagado. */
   chat: ChatLine[] | null;
+  /** Qué escuchan los demás en este receptor; `null` si está apagado en la configuración. */
+  others: Tuned[] | null;
   /** Formato de las grabaciones, según la configuración del servidor. */
   recordFormat: RecordFormat;
   /** Ancho máximo del IQ crudo que se puede bajar (kHz); 0 = no se puede. */
@@ -139,6 +143,7 @@ export const useApp = create<AppStore>((set) => ({
   showStations: localStorage.getItem('rustysdr.stations') === 'on',
   showBands: localStorage.getItem('rustysdr.bands') !== 'off',
   showMarks: localStorage.getItem('rustysdr.marks') !== 'off',
+  showOthers: localStorage.getItem('rustysdr.others') !== 'off',
   showStatus: localStorage.getItem('rustysdr.status') === 'on',
   // En el celular viene prendido, porque suele estar con datos móviles.
   dataSaver:
@@ -163,6 +168,7 @@ export const useApp = create<AppStore>((set) => ({
   rewind: null,
   error: null,
   chat: null,
+  others: null,
   recordFormat: 'wav',
   iqKhz: 0,
   station: null,
@@ -183,6 +189,7 @@ const VISIBLE_KEYS = {
   showBands: 'rustysdr.bands',
   showMarks: 'rustysdr.marks',
   showStations: 'rustysdr.stations',
+  showOthers: 'rustysdr.others',
   showStatus: 'rustysdr.status',
 } as const;
 

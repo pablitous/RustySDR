@@ -157,6 +157,13 @@ export interface Rewind {
   delay: number | null;
 }
 
+/** Una frecuencia que escuchan otros, y cuántos son. */
+export interface Tuned {
+  freq: number;
+  mode: ModeName;
+  count: number;
+}
+
 export interface ChatLine {
   /** ms desde 1970. */
   time: number;
@@ -504,6 +511,8 @@ export type ServerMessage =
   | { type: 'iq_start'; freq: number; rate: number; time: number }
   | { type: 'iq_end'; message: string }
   | ({ type: 'chat' } & ChatLine)
+  /** Qué escuchan los demás en el mismo receptor: la lista entera. */
+  | { type: 'tuned'; others: Tuned[] }
   | { type: 'locked' }
   | { type: 'closing'; seconds: number }
   /** `opens`: fuera de horario, cuándo vuelve a abrir (ms). */

@@ -368,6 +368,7 @@ impl Listener {
             i.freq = self.dial();
             i.mode = self.mode.name().into();
             i.audio = self.want_audio;
+            i.listening = self.want_audio || self.digital().is_some();
         });
     }
 

@@ -21,6 +21,7 @@ const GLYPHS = {
   chat: line('M5 5h14a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 17h-8l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 5 5z'),
   colors: ring(12, 12, 8.5) + solid('M12 3.5a8.5 8.5 0 0 1 0 17z'),
   share: ring(18, 5, 3) + ring(6, 12, 3) + ring(18, 19, 3) + line('M8.6 10.5l6.8-4M8.6 13.5l6.8 4'),
+  headphones: line('M4 15v-2.5a8 8 0 0 1 16 0V15M4 14h3.5v6H6a2 2 0 0 1-2-2zM20 14h-3.5v6H18a2 2 0 0 0 2-2z'),
   bookmark: line('M7 4h10v16l-5-4-5 4z'),
   sound: line(`${SPEAKER}M16.2 8.7a4.7 4.7 0 0 1 0 6.6M19 5.9a8.6 8.6 0 0 1 0 12.2`),
   muted: line(`${SPEAKER}M16.2 9.6l4.8 4.8M21 9.6l-4.8 4.8`),

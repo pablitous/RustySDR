@@ -29,6 +29,17 @@ pub struct Config {
     /// Pases de satélites.
     pub satellites: SatellitesConfig,
     pub statistics: StatisticsConfig,
+    /// Consultas desde otros programas.
+    pub api: ApiConfig,
+}
+
+/// La API con claves, y qué se puede consultar.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct ApiConfig {
+    pub enabled: bool,
+    /// Los barcos recibidos por AIS.
+    pub ships: bool,
 }
 
 /// Qué se oyó y qué escucharon los visitantes, día por día.
@@ -392,6 +403,8 @@ pub struct AccessConfig {
     pub session_minutes: u32,
     /// Chat entre los conectados.
     pub chat: bool,
+    /// Mostrarles a los conectados en qué frecuencia escuchan los demás, sin decir quién es cada uno.
+    pub show_tuning: bool,
     /// Hay un proxy inverso adelante: la dirección del visitante es la que informa el proxy
     /// (`X-Forwarded-For`). Sin proxy tiene que quedar apagado, porque cualquiera podría inventarla.
     pub trust_proxy: bool,
@@ -480,6 +493,7 @@ impl Default for AccessConfig {
             idle_minutes: 15,
             session_minutes: 0,
             chat: true,
+            show_tuning: true,
             trust_proxy: false,
             profile_change: ProfileChange::Everyone,
             reset_profile: false,

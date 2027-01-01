@@ -90,6 +90,7 @@ class Connection {
         image: image?.done ? image : null,
         signal: null,
         rewind: null,
+        others: null,
         voiceSlot: null,
         calls: calls.map((c) => (c.end === null ? { ...c, end: Date.now() } : c)),
       });
@@ -408,6 +409,9 @@ class Connection {
         if (line.notice) app.set({ announcement: line.text });
         break;
       }
+      case 'tuned':
+        app.set({ others: msg.others });
+        break;
       case 'idle':
         app.set({ idleEnds: Date.now() + msg.seconds * 1000 });
         break;

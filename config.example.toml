@@ -43,6 +43,7 @@ max_per_ip = 0            # conexiones desde una misma dirección
 idle_minutes = 15         # minutos sin tocar nada hasta que se cierra la visita (avisa un minuto antes)
 session_minutes = 0       # minutos que dura cada visita
 chat = true               # chat entre los conectados
+show_tuning = true        # mostrar en la cascada qué escuchan los demás, sin decir quiénes son
 trust_proxy = false       # true solo si hay un proxy inverso adelante (toma la dirección de X-Forwarded-For)
 profile_change = "everyone"  # quién cambia de perfil: everyone, alone (si no hay nadie más) o users (con sesión)
 reset_profile = false     # volver al primer perfil cuando se van todos
@@ -111,6 +112,11 @@ downlinks = [{ freq = "145.8 MHz", mode = "sstvfm" }, { freq = "145.825 MHz", mo
 enabled = false
 public = false            # true = los visitantes ven las de recepción (las de visitas, nunca)
 keep_days = 730           # cuántos días se guardan; 0 = todos
+
+# API para otros programas. Las claves se crean en Configuración → API.
+[api]
+enabled = false
+ships = false             # los barcos recibidos por AIS: /api/public/v1/ships
 
 # Cada mensaje decodificado, en JSON, en el tema rustysdr/<modo>.
 [reports.mqtt]
